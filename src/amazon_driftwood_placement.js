@@ -3,10 +3,12 @@ import {
   amazonSeabedHeight,
   amazonIslandBounds,
   amazonIslandCeiling,
+  amazonCentralChannel,
+  AMAZON_LAYOUT,
 } from "./amazon_config.js";
-const gates = [-330, -650, -940];
+const gates = AMAZON_LAYOUT.crossings;
 /** 在原有岸边避让河石；沿地形转动沉木及胶囊，保持中央和横向通路畅通。 */
-export function fitAmazonDriftwood(item, rocks) {
+export function fitAmazonDriftwood(item, rocks, geometry) {
   const [ox, , oz] = item.p,
     scale = item.s[0],
     sin = Math.sin(item.yaw),
@@ -24,6 +26,9 @@ export function fitAmazonDriftwood(item, rocks) {
   candidates.sort((a, b) => a.cost - b.cost);
   const nearby = rocks.filter((r) => Math.hypot(r.p[0] - ox, r.p[2] - oz) < 65);
   let best;
+  const skin = geometry?.attributes.position;
+  const vertex = new THREE.Vector3();
+  let skinAttempts = 0;
   for (const { lateral, along, turn } of candidates) {
     const x = ox + cos * lateral + sin * along,
       z = oz - sin * lateral + cos * along,
@@ -45,7 +50,7 @@ export function fitAmazonDriftwood(item, rocks) {
     if (
       offsets.some(
         (p) =>
-          Math.abs(x + p.x) < 36 ||
+          Math.abs(x + p.x - amazonCentralChannel(z + p.z).center) < 36 ||
           gates.some((g) => Math.abs(z + p.z - g) < 24),
       )
     )
@@ -73,9 +78,9 @@ export function fitAmazonDriftwood(item, rocks) {
       const cr = Math.cos(rock.yaw),
         sr = Math.sin(rock.yaw),
         axes = [
-          rock.s[0] * 1.14 + 0.9 * scale,
-          rock.s[1] * 0.65 * 1.14 + 0.9 * scale,
-          rock.s[2] * 1.14 + 0.9 * scale,
+          rock.s[0] * 1.14 + item.collider.radius,
+          rock.s[1] * 0.65 * 1.14 + item.collider.radius,
+          rock.s[2] * 1.14 + item.collider.radius,
         ];
       if (
         pts.some((p) => {
@@ -94,6 +99,35 @@ export function fitAmazonDriftwood(item, rocks) {
       }
     }
     if (!overlap) {
+      // 中心轴会漏掉斜岸侧缘；用同一个完整HF表面确认轻埋和真实落地。
+      if (skin) {
+        if (++skinAttempts > 48) break;
+        let minimum = Infinity;
+        let legalSkin = true;
+        for (let i = 0; i < skin.count; i++) {
+          vertex
+            .fromBufferAttribute(skin, i)
+            .multiplyScalar(scale)
+            .applyQuaternion(rotation);
+          const px = x + vertex.x;
+          const py = y + vertex.y;
+          const pz = z + vertex.z;
+          const gap = py - amazonSeabedHeight(px, pz);
+          minimum = Math.min(minimum, gap);
+          const bounds = amazonIslandBounds(pz);
+          if (
+            gap < -0.85 * scale ||
+            (bounds &&
+              px > bounds.left &&
+              px < bounds.right &&
+              py > amazonIslandCeiling(px, pz) - 0.025)
+          ) {
+            legalSkin = false;
+            break;
+          }
+        }
+        if (!legalSkin || minimum > 0.15 * scale) continue;
+      }
       best = { x, y, z, yaw, pitch, rotation };
       break;
     }

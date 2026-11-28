@@ -79,9 +79,13 @@ npm run build
 
 ## Project notes
 
+- [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
+- [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
+
 - [Current release — v0.11.32](docs/release_v0_11_32.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
+- [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)
 - [Development rules](AGENTS.md) · [Asset quality standard](docs/asset_quality_standard.md)
 - [Localization](docs/localization.md) · [Audio sources](docs/audio_sources.md) · [Verification records](docs/verification.md)
 - [Earlier detailed README and development history](https://github.com/stanatny/abyssal/blob/ef6a6a2345329370d553a87d97389b869ac22cfe/README.md)

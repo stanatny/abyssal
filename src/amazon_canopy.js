@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {
-  amazonChannels,
+  amazonWaterways,
   amazonSurfaceHeight,
   AMAZON_WORLD as W,
 } from "./amazon_config.js";
@@ -72,11 +72,12 @@ export function* createAmazonCanopySteps(
           kind = hash % 100 < 27 ? "palm" : "kapok",
           sin = Math.sin(yaw),
           cos = Math.cos(yaw);
-        const channel = amazonChannels(pz).sort(
+        const channel = amazonWaterways(pz).sort(
             (a, b) => Math.abs(px - a.center) - Math.abs(px - b.center),
           )[0],
           inland = Math.sign(px - channel.center) || 1;
-        const clampX = (v) => THREE.MathUtils.clamp(v, -465, 465),
+        const clampX = (v) =>
+            THREE.MathUtils.clamp(v, W.minX - 15, W.maxX + 15),
           clampZ = (v) => THREE.MathUtils.clamp(v, W.minZ + 15, W.maxZ - 15),
           originX = clampX(px),
           originZ = clampZ(pz);

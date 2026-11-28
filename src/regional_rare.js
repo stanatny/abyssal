@@ -5,11 +5,22 @@ import {
 } from "./odyssey_config.js";
 import { WORLD } from "./world_config.js";
 import { BERMUDA_WORLD } from "./bermuda_config.js";
-import { AMAZON_WORLD } from "./amazon_config.js";
+import {
+  AMAZON_WORLD,
+  amazonAnchor,
+  amazonSeabedHeight,
+} from "./amazon_config.js";
 import { EUROPA_WORLD, europaWorldPoint } from "./europa_config.js";
 import { MARIANA_WORLD } from "./mariana_config.js";
 import { PENGLAI_WORLD } from "./penglai_config.js";
 import { RARE_PURSUIT_RULES } from "./regional_rare_pursuit.js";
+
+// 稀有鱼留在西侧静水，不继承已变成陆地的旧河湾坐标。
+function amazonRarePoint(z, depth, lateral) {
+  const point = amazonAnchor(-1, z, depth, lateral);
+  point[1] = Math.max(point[1], amazonSeabedHeight(point[0], z) + 12);
+  return point;
+}
 
 export const ECOSYSTEM_EN = { 通用生存规则: "Shared survival rules" };
 function copy(zh, en) {
@@ -74,7 +85,7 @@ const definitions = [
     "jade_arowana",
     copy("翡翠银龙鱼", "Jade Arowana"),
     "#77cdb0",
-    [-230, -76, -410],
+    amazonRarePoint(-500, 70, -25),
     copy(
       "西支流沉根后的静水湾",
       "The quiet backwater behind western-branch roots",
@@ -130,9 +141,9 @@ const searchAreas = {
     [-65, -410, -325],
   ],
   amazon: [
-    [-230, -76, -410],
-    [-210, -85, -475],
-    [-225, -66, -330],
+    amazonRarePoint(-500, 70, -25),
+    amazonRarePoint(-570, 85, 15),
+    amazonRarePoint(-660, 95, -20),
   ],
   europa: [
     [135, -122, -195],

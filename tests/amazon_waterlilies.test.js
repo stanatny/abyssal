@@ -32,8 +32,8 @@ test("waterlily skin and separate flowers fit the open water, with bounded per-i
   let count = 0,
     triangles = 0;
   try {
-    assert.equal(s.layout.leaves.length, 230);
-    assert.ok(s.layout.flowers.length >= 10 && s.layout.flowers.length <= 20);
+    assert.equal(s.layout.leaves.length, 408);
+    assert.equal(s.layout.flowers.length, 34);
     for (const n of s.root.children) {
       assert.ok(n.isInstancedMesh);
       assert.ok(n.geometry.index.count / 3 < 6500);

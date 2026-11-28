@@ -89,6 +89,8 @@ export const ODYSSEY_LORDS = Object.freeze(
       label: t("六首噬礁者 · 斯库拉", "Six-headed Reefmaw · Scylla"),
       western: true,
       mythic: true,
+      worldNavigation: true,
+      navigationRecovery: "swim",
       length: 54,
       floorClearance: 24,
       health: 210,

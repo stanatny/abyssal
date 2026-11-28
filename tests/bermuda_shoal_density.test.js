@@ -282,7 +282,23 @@ test("Unmodified regional registries retain their independent complete pre-densi
         6,
       );
       t.diagnostic(
-        "Odyssey intentional redesign: independent pre-density fixture retained; current 22-kind/665-stock coverage and actual placement are checked by odyssey_map_ecology_20261124.test.js.",
+        "Odyssey intentional redesign: independent pre-density fixture retained; current 22-kind/677-stock coverage and actual placement are checked by odyssey_map_ecology_20261124.test.js.",
+      );
+      continue;
+    }
+    // 亚马逊扩图也保留旧参考；独立扩图测试继续核对完整育幼区、食物和地形。
+    if (region === "amazon") {
+      const actual = getRegionSpecies(region);
+      assert.deepEqual(
+        actual.map((s) => s.kind),
+        expected.map((s) => s.kind),
+      );
+      assert.equal(
+        actual.reduce((n, s) => n + s.population, 0),
+        1129,
+      );
+      t.diagnostic(
+        "Amazon intentional redesign: independent nursery/ecology/terrain contracts are checked by amazon_expansion_ecology.test.js.",
       );
       continue;
     }

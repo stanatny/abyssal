@@ -4,6 +4,7 @@ import {
   amazonIslandCeiling,
   amazonSurfaceHeight,
   amazonSeabedHeight,
+  AMAZON_LAYOUT,
 } from "./amazon_config.js";
 import { addAmazonEarthFinish } from "./amazon_surface_finish.js";
 
@@ -17,8 +18,9 @@ export function* createAmazonIslandSteps(parent, resources, colliders) {
   const root = new THREE.Group();
   root.name = "hollow_rainforest_island";
   parent.add(root);
-  for (let start = -1230; start < -110; start += 40) {
-    const end = Math.min(-110, start + 40),
+  const { islandMinZ, islandMaxZ } = AMAZON_LAYOUT;
+  for (let start = islandMinZ; start < islandMaxZ; start += 40) {
+    const end = Math.min(islandMaxZ, start + 40),
       rows = Math.ceil((end - start) / 2),
       cols = 64,
       p = [],
@@ -72,7 +74,7 @@ export function* createAmazonIslandSteps(parent, resources, colliders) {
     root.add(mesh);
     yield "hollow-island-cap";
   }
-  for (let z = -1226; z < -110; z += 4) {
+  for (let z = islandMinZ + 4; z < islandMaxZ; z += 4) {
     const bounds = amazonIslandBounds(z),
       x = (bounds.left + bounds.right) * 0.5,
       half = (bounds.right - bounds.left) * 0.5;
@@ -113,7 +115,7 @@ export function* createAmazonIslandSteps(parent, resources, colliders) {
   }
   columnGeometry.setAttribute("color", new THREE.Float32BufferAttribute(cc, 3));
   columnGeometry.computeVertexNormals();
-  for (const z of [-245, -435, -555, -785, -1035, -1145]) {
+  for (const z of [-245, -535, -735, -1165, -1395, -1805, -2025, -2155]) {
     const bounds = amazonIslandBounds(z);
     for (const side of [-1, 1]) {
       const x = side < 0 ? bounds.left + 27 : bounds.right - 27;

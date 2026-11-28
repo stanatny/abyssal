@@ -5,7 +5,7 @@ import {
   TITAN_WHOLE_WRIST_PITCH,
   TITAN_WHOLE_MAX_MOTION,
 } from "./bermuda_titan_whole_asset.js";
-import { createStaticColliderGrid } from "./static_collider_grid.js";
+import { createBermudaTitanSweptIndex } from "./bermuda_titan_swept_index.js";
 
 // 真实三角片的最小包围球，圆钝/锐角分支都完整包含同一张可见皮肤。
 function enclosingSphere(points, padding, scratch) {
@@ -165,7 +165,7 @@ export function createBermudaTitanWhole(
     }
   }
   const padding = contactCache?.padding ?? 0.0001;
-  // 最大腕位移先包住所有动面顶点和其包围球；远处查询不触发逐姿态29k索引构造。
+  // 最大腕位移先包住所有动面顶点和其包围球；远处查询不触发精确姿态拟合。
   const dynamicBounds = new THREE.Box3();
   for (const row of faceRows)
     if (row.moving)
@@ -234,7 +234,14 @@ export function createBermudaTitanWhole(
       (row.moving ? dynamicRestContacts : staticContacts).push(
         getPosedContact(row.index),
       );
-    reference = null;
+    sweptIndex?.dispose();
+    sweptIndex = createBermudaTitanSweptIndex({
+      asset,
+      near,
+      skeleton,
+      contactCache,
+      dynamicRestContacts,
+    });
   }
   function setGuard(value) {
     const next = THREE.MathUtils.clamp(value, 0, 1);
@@ -245,18 +252,7 @@ export function createBermudaTitanWhole(
     root.updateMatrixWorld(true);
     skeleton.update();
   }
-  let reference = null;
-  const pivot = new THREE.Vector3(...TITAN_WHOLE_WRIST_PIVOT);
-  let weightedRadius = 0;
-  for (let i = 0; i < asset.weights.length; i++)
-    if (asset.weights[i])
-      weightedRadius = Math.max(
-        weightedRadius,
-        asset.weights[i] *
-          new THREE.Vector3()
-            .fromBufferAttribute(asset.geometry.attributes.position, i)
-            .distanceTo(pivot),
-      );
+  let sweptIndex = null;
   syncPlacement();
   function queryDynamicContacts(
     start,
@@ -276,31 +272,7 @@ export function createBermudaTitanWhole(
           Math.min(start.y, end.y) - broadMargin > dynamicBounds.max.y))
     )
       return [];
-    let delta = reference
-      ? 2 *
-        Math.sin(
-          (Math.abs(guard - reference.guard) * TITAN_WHOLE_WRIST_PITCH) / 2,
-        ) *
-        weightedRadius
-      : Infinity;
-    if (!reference || delta > 0.006) {
-      const contacts = dynamicRestContacts.map((c) => getPosedContact(c.index));
-      let maxRadius = 0;
-      for (const c of contacts) maxRadius = Math.max(maxRadius, c.radius);
-      reference = {
-        guard,
-        contacts,
-        maxRadius,
-        grid: createStaticColliderGrid(contacts, { cellSize: 0.02 }),
-      };
-      delta = 0;
-    }
-    if (delta) delta += 1e-6;
-    const extra = Math.min(
-        reference.maxRadius + 2 * delta,
-        delta + 2 * Math.sqrt(delta * (reference.maxRadius + delta)),
-      ),
-      margin = queryPadding + Math.sqrt(3) * radius + 1e-7,
+    const margin = queryPadding + Math.sqrt(3) * radius + 1e-7,
       useY = Number.isFinite(start.y) && Number.isFinite(end.y),
       bounds = {
         minX: Math.min(start.x, end.x) - margin,
@@ -310,38 +282,14 @@ export function createBermudaTitanWhole(
         minZ: Math.min(start.z, end.z) - margin,
         maxZ: Math.max(start.z, end.z) + margin,
       },
-      dx = end.x - start.x,
-      dy = end.y - start.y,
-      dz = end.z - start.z,
-      lengthSq = dx * dx + dy * dy + dz * dz,
-      candidates = reference.grid.query(start, end, {
+      candidates = sweptIndex.query(start, end, {
         radius,
-        padding: queryPadding + extra + 1e-7,
+        padding: queryPadding,
+        segment: segment && useY,
       }),
       result = [];
-    for (const old of candidates) {
-      if (segment && useY) {
-        const t =
-            lengthSq > 0
-              ? THREE.MathUtils.clamp(
-                  ((old.x - start.x) * dx +
-                    (old.y - start.y) * dy +
-                    (old.z - start.z) * dz) /
-                    lengthSq,
-                  0,
-                  1,
-                )
-              : 0,
-          reach = old.radius + Math.sqrt(3) * extra + margin;
-        if (
-          (old.x - start.x - t * dx) ** 2 +
-            (old.y - start.y - t * dy) ** 2 +
-            (old.z - start.z - t * dz) ** 2 >
-          reach * reach
-        )
-          continue;
-      }
-      const c = getPosedContact(old.index);
+    for (const candidate of candidates) {
+      const c = getPosedContact(candidate.index);
       if (
         c.x + c.radius < bounds.minX ||
         c.x - c.radius > bounds.maxX ||
@@ -408,6 +356,9 @@ export function createBermudaTitanWhole(
     get poseVersion() {
       return version;
     },
+    get dynamicIndexStats() {
+      return sweptIndex?.stats ?? null;
+    },
     setGuard,
     setAwareness(value) {
       awarenessUniform.value = THREE.MathUtils.clamp(value, 0, 1);
@@ -439,7 +390,8 @@ export function createBermudaTitanWhole(
     dispose() {
       if (disposed) return;
       disposed = true;
-      reference = null;
+      sweptIndex?.dispose();
+      sweptIndex = null;
       posed.clear();
       posedFaces.clear();
       staticContacts.length = 0;

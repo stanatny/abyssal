@@ -3,7 +3,11 @@ import { createAmazonCanopySteps } from "./amazon_canopy.js";
 import { acquireAmazonRoot, bendAmazonRoot } from "./amazon_root_asset.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { amazonChannels, amazonSurfaceHeight } from "./amazon_config.js";
+import {
+  amazonWaterways,
+  amazonSurfaceHeight,
+  AMAZON_WORLD as W,
+} from "./amazon_config.js";
 import { addSurfaceDetail } from "./ocean_visuals.js";
 
 /** 分块雨林、板根和淹没木材；资源归地图所有，动画仅更新共享时间。 */
@@ -64,35 +68,51 @@ export function* createAmazonForestSteps(parent, resources, colliders) {
   keep({ dispose: roots.release });
   submerged.userData.prepareMaterials = roots.prepare;
   void roots.prepare();
-  const rootParts = [],
-    rockParts = [];
-  const rockMaterial = keep(
-    new THREE.MeshStandardMaterial({ color: "#8f7251", roughness: 0.96 }),
-  );
+  const rootChunks = new Map(),
+    rockMaterial = keep(
+      new THREE.MeshStandardMaterial({ color: "#8f7251", roughness: 0.96 }),
+    );
   addSurfaceDetail(rockMaterial, "stone", 0.7);
-  for (let index = 0; index < 28; index++) {
+  const stations = Math.ceil((-185 - (W.minZ + 90)) / 39);
+  for (let index = 0; index < stations; index++) {
     const z = -185 - index * 39;
-    for (const channel of amazonChannels(z)) {
-      const edge =
-        channel.center + (index % 2 ? 1 : -1) * channel.halfWidth * 1.02;
-      const ground = amazonSurfaceHeight(edge, z);
-      const start = new THREE.Vector3(
-        edge + (index % 2 ? 7 : -7),
-        Math.max(8, ground) + 4,
-        z,
-      );
-      const points = [
-        start,
-        new THREE.Vector3(edge, Math.max(3, ground) - 3, z - 7),
-        new THREE.Vector3(
-          edge + (index % 2 ? -10 : 10),
-          Math.max(-24, ground - 20),
-          z - 14,
+    for (const channel of amazonWaterways(z)) {
+      const bankSign = channel.tributary ? channel.side : index % 2 ? 1 : -1;
+      let edge = channel.center + bankSign * channel.halfWidth * 1.02,
+        ground = amazonSurfaceHeight(edge, z);
+      for (let fit = 0; fit < 8 && ground < 6; fit++) {
+        edge += bankSign * 6;
+        ground = amazonSurfaceHeight(edge, z);
+      }
+      if (ground < 6 || edge < W.minX + 8 || edge > W.maxX - 8) continue;
+      const key = `${Math.floor(edge / 180)},${Math.floor(z / 180)}`;
+      if (!rootChunks.has(key))
+        rootChunks.set(key, { roots: [], rocks: [], x: edge, z, root: null });
+      const chunk = rootChunks.get(key),
+        gateway = index % 9 === 4,
+        spread = gateway ? 1.65 : 1,
+        start = new THREE.Vector3(
+          edge + bankSign * 7,
+          Math.max(8, ground) + 4,
+          z,
         ),
-      ];
-      const curve = new THREE.CatmullRomCurve3(points);
-      const g = bendAmazonRoot(roots.geometry, curve, 0.9 + (index % 3) * 0.3);
-      rootParts.push(keep(g));
+        points = [
+          start,
+          new THREE.Vector3(
+            edge - bankSign * 3 * spread,
+            Math.max(3, ground) - 3,
+            z - 7 * spread,
+          ),
+          new THREE.Vector3(
+            edge - bankSign * 10 * spread,
+            Math.max(-34, ground - 20 * spread),
+            z - 14 * spread,
+          ),
+        ],
+        curve = new THREE.CatmullRomCurve3(points),
+        radius = (0.9 + (index % 3) * 0.3) * (gateway ? 1.35 : 1),
+        geometry = keep(bendAmazonRoot(roots.geometry, curve, radius));
+      chunk.roots.push(geometry);
       let previous = curve.getPoint(0);
       for (let i = 1; i <= 8; i++) {
         const point = curve.getPoint(i / 8);
@@ -101,17 +121,18 @@ export function* createAmazonForestSteps(parent, resources, colliders) {
           kind: "flooded_root",
           a: previous.clone(),
           b: point.clone(),
-          radius: 1.0 + (index % 3) * 0.3,
+          radius: radius + 0.1,
         });
         previous = point;
       }
-      // 礁状河石只沿坡脚出现，主河道保持宽敞。
-      const rock = new THREE.IcosahedronGeometry(1, 2);
+      // 河石贴住岸脚，不挤入主航道和领主的深水转身空间。
+      const rock = keep(new THREE.IcosahedronGeometry(1, 2));
       rock.scale(4 + (index % 4), 2.5, 5);
       rock.translate(edge, ground + 1, z + 9);
-      rockParts.push(keep(rock));
+      chunk.rocks.push(rock);
       colliders.push({
         type: "ellipsoid",
+        kind: "riverbank_root_rock",
         x: edge,
         y: ground + 1,
         z: z + 9,
@@ -120,25 +141,34 @@ export function* createAmazonForestSteps(parent, resources, colliders) {
     }
     if (index % 4 === 3) yield "flooded-roots";
   }
-  for (const [parts, mat] of [
-    [rootParts, roots.material],
-    [rockParts, rockMaterial],
-  ]) {
-    const geometry = keep(mergeGeometries(parts));
-    parts.forEach((g) => {
-      g.dispose();
-      resources.delete(g);
-    });
-    const mesh = new THREE.Mesh(geometry, mat);
-    mesh.name =
-      parts === rootParts ? "riverbank_roots_hf" : "riverbank_root_rocks";
-    submerged.add(mesh);
+  for (const chunk of rootChunks.values()) {
+    const group = new THREE.Group();
+    group.name = "flooded_bank_root_chunk";
+    submerged.add(group);
+    chunk.root = group;
+    for (const [parts, material, name] of [
+      [chunk.roots, roots.material, "riverbank_roots_hf"],
+      [chunk.rocks, rockMaterial, "riverbank_root_rocks"],
+    ]) {
+      const geometry = keep(mergeGeometries(parts));
+      parts.forEach((g) => {
+        g.dispose();
+        resources.delete(g);
+      });
+      parts.length = 0;
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      group.add(mesh);
+    }
   }
   return {
     root,
     update(t, position, reducedMotion = false) {
       time.value = reducedMotion ? 0 : t;
       arboreal.update(t, position, reducedMotion);
+      for (const chunk of rootChunks.values())
+        chunk.root.visible =
+          Math.hypot(chunk.x - position.x, chunk.z - position.z) < 300;
       const distance = position.y > -8 ? 560 : 220;
       for (const chunk of chunks) {
         const range = Math.hypot(chunk.x - position.x, chunk.z - position.z);
@@ -153,6 +183,8 @@ export function* createAmazonForestSteps(parent, resources, colliders) {
       chunks: chunks.length,
       trees: trees.length,
       monkeys: arboreal.actors.length,
+      rootStations: stations,
+      rootChunks: rootChunks.size,
     },
   };
 }

@@ -110,10 +110,16 @@ test("Rootjaw charge uses the physical player/core contact, can be dodged and ob
       results.push({ scenario, fps, health: p.health, hits, phases });
       if (scenario === "stand") {
         const chargeHits = hits.filter((h) => h.phase === "attack");
-        assert.equal(chargeHits.length, 1);
-        assert.equal(chargeHits[0].amount, 42);
-        assert.equal(chargeHits[0].phaseHit, true);
-        assert.equal(chargeHits[0].cycle, 1);
+        // The expanded basin admits both complete charges. Each attack may
+        // settle only one physical hit, even after invulnerability expires.
+        assert.equal(chargeHits.length, 2);
+        for (const cycle of [1, 2]) {
+          const cycleHits = chargeHits.filter((hit) => hit.cycle === cycle);
+          assert.equal(cycleHits.length, 1);
+          assert.equal(cycleHits[0].amount, 42);
+          assert.equal(cycleHits[0].phaseHit, true);
+        }
+        assert.equal(p.health, 16);
         assert.equal(phases.filter((s) => s === "attack").length, 2);
         assert.equal(phases.filter((s) => s === "recover").length, 2);
       } else {

@@ -1,3 +1,4 @@
+import { getTitanLavaSheetTopology } from "./bermuda_titan_sheet_topology.js";
 import { bodyOffsets } from "./collision.js";
 import { titanBreathContact } from "./bermuda_titan_rules.js";
 import * as THREE from "three";
@@ -578,6 +579,63 @@ export function createTitanLavaSheet(
 }
 
 function sheetTopology(
+  vertices,
+  rows,
+  columns,
+  rowParameters = Array.from({ length: rows }, (_, i) => i),
+) {
+  const template = getTitanLavaSheetTopology(
+    rows,
+    columns,
+    CUBE_TETRA,
+    TETRA_FACES,
+  );
+  if (!template)
+    return legacySheetTopology(vertices, rows, columns, rowParameters);
+  const tetrahedra = [],
+    cells = [],
+    boundary = [];
+  for (const source of template) {
+    const { row, column } = source,
+      cv = source.ids.map((index) => vertices[index]);
+    cells.push({
+      row: Math.floor(rowParameters[row] + 1e-8),
+      gridRow: row,
+      column,
+      vertices: cv,
+      tetrahedra: CUBE_TETRA,
+      bounds: boundsOf(cv),
+      nearMouth: rowParameters[row] < 1 - 1e-8,
+      allowLanding: rowParameters[row] >= 11,
+    });
+    for (const sourceTetra of source.tetrahedra) {
+      let tet = sourceTetra.ids.slice(),
+        mask = sourceTetra.boundaryMask;
+      const v = tet.map((index) => vertices[index]);
+      if (dot(sub(v[1], v[0]), cross(sub(v[2], v[0]), sub(v[3], v[0]))) < 0) {
+        tet = [tet[1], tet[0], tet[2], tet[3]];
+        // 原算法交换前两点时，前两个opposite面的位置也交换；按当帧原序发布边界。
+        mask = (mask & 12) | ((mask & 1) << 1) | ((mask & 2) >> 1);
+      }
+      tetrahedra.push(tet);
+      for (let opposite = 0; opposite < 4; opposite++) {
+        if (!(mask & (1 << opposite))) continue;
+        const face = TETRA_FACES[opposite].map((index) => tet[index]),
+          a = vertices[face[0]],
+          b = vertices[face[1]],
+          c = vertices[face[2]];
+        if (
+          dot(cross(sub(b, a), sub(c, a)), sub(vertices[tet[opposite]], a)) > 0
+        )
+          [face[1], face[2]] = [face[2], face[1]];
+        boundary.push(...face);
+      }
+    }
+  }
+  return { tetrahedra, cells, boundary };
+}
+
+function legacySheetTopology(
   vertices,
   rows,
   columns,

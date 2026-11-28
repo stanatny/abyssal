@@ -7,6 +7,9 @@ import {
   amazonChannels,
   AMAZON_WORLD as W,
   AMAZON_BIOMES,
+  AMAZON_LAYOUT,
+  amazonWaterways,
+  amazonCentralChannel,
 } from "./amazon_config.js";
 import { createAmazonForestSteps, broadLeafGeometry } from "./amazon_forest.js";
 import { createAmazonIslandSteps } from "./amazon_island.js";
@@ -35,6 +38,7 @@ export function* createAmazonOceanSteps(parent) {
     scope = constructionScope(root, resources),
     keep = (r) => (resources.add(r), r);
   const colliders = [],
+    floorChunks = [],
     time = { value: 0 };
   let disposed = false;
   const floorMaterial = keep(
@@ -42,43 +46,59 @@ export function* createAmazonOceanSteps(parent) {
   );
   addAmazonEarthFinish(floorMaterial);
   try {
+    // 扩图后按横向小片分割河床，远处看不到的岸线不必整行提交渲染。
     for (let z = W.minZ; z < W.maxZ; z += 65) {
-      const size = Math.min(65, W.maxZ - z),
-        geometry = keep(
-          new THREE.PlaneGeometry(960, size, 240, Math.ceil(size / 3)),
-        );
-      geometry.rotateX(-Math.PI / 2);
-      geometry.translate(0, 0, z + size / 2);
-      const p = geometry.attributes.position,
-        colors = [],
-        sand = new THREE.Color("#a5986e"),
-        mud = new THREE.Color("#61563e"),
-        land = new THREE.Color("#665b39"),
-        c = new THREE.Color();
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i),
-          zz = p.getZ(i),
-          y = amazonSeabedHeight(x, zz);
-        p.setY(i, y);
-        c.copy(y > 4 ? land : sand).lerp(
-          mud,
-          (Math.sin(x * 0.04 + zz * 0.06) + 1) * 0.18 + (y < -170 ? 0.25 : 0),
-        );
-        if (y > -45 && y < 12)
-          c.multiplyScalar(
-            0.78 + Math.sin(y * 0.36 + Math.sin(zz * 0.1)) * 0.12,
+      const sizeZ = Math.min(65, W.maxZ - z);
+      for (let x = W.minX - 30; x < W.maxX + 30; x += 240) {
+        const sizeX = Math.min(240, W.maxX + 30 - x),
+          geometry = keep(
+            new THREE.PlaneGeometry(
+              sizeX,
+              sizeZ,
+              Math.ceil(sizeX / 4),
+              Math.ceil(sizeZ / 3),
+            ),
           );
-        c.toArray(colors, colors.length);
+        geometry.rotateX(-Math.PI / 2);
+        geometry.translate(x + sizeX / 2, 0, z + sizeZ / 2);
+        const p = geometry.attributes.position,
+          colors = [],
+          sand = new THREE.Color("#a5986e"),
+          mud = new THREE.Color("#61563e"),
+          land = new THREE.Color("#665b39"),
+          c = new THREE.Color();
+        for (let i = 0; i < p.count; i++) {
+          const px = p.getX(i),
+            zz = p.getZ(i),
+            y = amazonSeabedHeight(px, zz);
+          p.setY(i, y);
+          c.copy(y > 4 ? land : sand).lerp(
+            mud,
+            (Math.sin(px * 0.04 + zz * 0.06) + 1) * 0.18 +
+              (y < -170 ? 0.25 : 0),
+          );
+          if (y > -45 && y < 12)
+            c.multiplyScalar(
+              0.78 + Math.sin(y * 0.36 + Math.sin(zz * 0.1)) * 0.12,
+            );
+          c.toArray(colors, colors.length);
+        }
+        geometry.setAttribute(
+          "color",
+          new THREE.Float32BufferAttribute(colors, 3),
+        );
+        geometry.computeVertexNormals();
+        const floorMesh = new THREE.Mesh(geometry, floorMaterial);
+        floorMesh.userData.terrainContact = true;
+        floorMesh.name = "river_lowest_floor";
+        root.add(floorMesh);
+        floorChunks.push({
+          mesh: floorMesh,
+          x: x + sizeX / 2,
+          z: z + sizeZ / 2,
+          radius: Math.hypot(sizeX, sizeZ) / 2,
+        });
       }
-      geometry.setAttribute(
-        "color",
-        new THREE.Float32BufferAttribute(colors, 3),
-      );
-      geometry.computeVertexNormals();
-      const floorMesh = new THREE.Mesh(geometry, floorMaterial);
-      floorMesh.userData.terrainContact = true;
-      floorMesh.name = "river_lowest_floor";
-      root.add(floorMesh);
       yield "riverbed";
     }
     // 外岸保留实心代理；中央岛的顶盖使用独立薄层碰撞，岛下可通行。
@@ -100,9 +120,9 @@ export function* createAmazonOceanSteps(parent) {
               type: "box",
               kind: "river_bank",
               x: start + half,
-              y: -270,
+              y: (34 - W.maxDepth - 30) / 2,
               z,
-              halfSize: { x: half, y: 304, z: 4.1 },
+              halfSize: { x: half, y: (34 + W.maxDepth + 30) / 2, z: 4.1 },
             });
           start = null;
         }
@@ -128,10 +148,14 @@ export function* createAmazonOceanSteps(parent) {
     const waterSurface = createAmazonWaterSurface(root, resources, time);
     const dummy = new THREE.Object3D(),
       leaf = keep(broadLeafGeometry(1, 0.26));
-    const grasses = new THREE.InstancedMesh(leaf, plantMat, 900);
-    for (let i = 0; i < 900; i++) {
-      const z = 115 - ((i * 73.97) % 1380),
-        channel = amazonChannels(z)[i % 2],
+    const grassCount = Math.ceil(
+      (900 * (W.maxX - W.minX) * (W.maxZ - W.minZ)) / (900 * 1490),
+    );
+    const grasses = new THREE.InstancedMesh(leaf, plantMat, grassCount);
+    for (let i = 0; i < grassCount; i++) {
+      const z = W.maxZ - 25 - ((i * 73.97) % (W.maxZ - W.minZ - 100)),
+        waterways = amazonWaterways(z),
+        channel = waterways[i % waterways.length],
         x =
           channel.center +
           (i % 4 < 2 ? -1 : 1) * channel.halfWidth * (0.6 + (i % 9) * 0.017),
@@ -173,30 +197,56 @@ export function* createAmazonOceanSteps(parent) {
     root.add(motes);
     const radarPaths = [-1, 1].map((side) => {
       const points = [[0, 75]];
-      for (let z = -135; z > -1200; z -= 20) {
+      for (let z = -135; z > AMAZON_LAYOUT.minRouteZ; z -= 20) {
         const ch = amazonChannels(z).find((c) => c.side === side);
         points.push([ch.center, z]);
       }
-      points.push([0, -1270]);
+      points.push([0, -2265]);
       return points;
     });
-    for (const z of [-330, -650, -940]) {
+    const centralPath = [];
+    for (let z = -185; z >= AMAZON_LAYOUT.islandMinZ + 35; z -= 20)
+      centralPath.push([amazonCentralChannel(z).center, z]);
+    radarPaths.push(centralPath);
+    for (const z of AMAZON_LAYOUT.crossings) {
       const channels = amazonChannels(z);
       radarPaths.push([
         [channels[0].center, z],
-        [0, z],
+        [amazonCentralChannel(z).center, z],
         [channels[1].center, z],
       ]);
+    }
+    for (const site of AMAZON_LAYOUT.sidePools) {
+      const points = [];
+      for (
+        let z = site.z - site.halfLength;
+        z <= site.z + site.halfLength;
+        z += 10
+      ) {
+        const branch = amazonWaterways(z).find((c) => c.id === site.id);
+        const main = amazonChannels(z).find((c) => c.side === site.side);
+        points.push([branch?.center ?? main.center, z]);
+      }
+      radarPaths.push(points);
     }
     return scope.finish({
       root,
       rewardAnchor(random = Math.random) {
-        const z = -190 - random() * 1050,
-          channel = amazonChannels(z)[random() < 0.5 ? 0 : 1],
-          x = channel.center + (random() - 0.5) * 35;
+        const z = -190 - random() * 2070,
+          waterways = amazonWaterways(z),
+          channel =
+            waterways[
+              Math.min(
+                waterways.length - 1,
+                Math.floor(random() * waterways.length),
+              )
+            ],
+          x =
+            channel.center +
+            (random() - 0.5) * Math.min(65, channel.halfWidth * 0.5);
         const depth = Math.min(
           -amazonSeabedHeight(x, z) - 12,
-          28 + random() * 180,
+          28 + random() * 620,
         );
         return new THREE.Vector3(x, -depth, z);
       },
@@ -212,6 +262,12 @@ export function* createAmazonOceanSteps(parent) {
       radarPaths,
       update(t, position, _dt, _quality, _camera, reducedMotion = false) {
         time.value = reducedMotion ? 0 : t;
+        // 仅限制横向地板片的远处提交；实际接触采样和实体不随可见性变化。
+        const floorRange = position.y > -8 ? 760 : 420;
+        for (const chunk of floorChunks)
+          chunk.mesh.visible =
+            Math.hypot(chunk.x - position.x, chunk.z - position.z) <
+            floorRange + chunk.radius;
         waterSurface.update(position);
         forest.update(t, position, reducedMotion);
         riverbed.update(t, position);

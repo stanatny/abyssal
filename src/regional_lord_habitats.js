@@ -184,6 +184,7 @@ export function fitRegionalLordHabitats(region, species) {
     species.map((entry) => {
       // 全图栖地已经过最终地形校验，后续重复拟合不能再套回旧的局部补给坐标。
       if (region === "bermuda" && entry.bermudaHabitatRevision) return entry;
+      if (region === "amazon" && entry.amazonHabitatRevision) return entry;
       const homes = HOMES[region]?.[entry.kind];
       if (
         region === "hawaii" &&

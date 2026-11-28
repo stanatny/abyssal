@@ -1,3 +1,4 @@
+import { expandAmazonEcology } from "./amazon_ecology.js";
 import {
   amazonAnchor,
   amazonSeabedHeight,
@@ -556,6 +557,13 @@ giant(
   },
 );
 export const AMAZON_SPECIES = Object.freeze(
-  s.map((entry) => Object.freeze(entry)),
+  expandAmazonEcology(s).map((entry) => freezeRecord(entry)),
 );
 Object.freeze(AMAZON_EN);
+
+function freezeRecord(value) {
+  for (const child of Object.values(value))
+    if (child && typeof child === "object" && !Object.isFrozen(child))
+      freezeRecord(child);
+  return Object.freeze(value);
+}

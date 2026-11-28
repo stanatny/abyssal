@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import {
   AMAZON_WORLD,
+  AMAZON_LAYOUT,
+  amazonCentralChannel,
+  amazonWaterways,
   amazonChannels,
   amazonSeabedHeight,
   amazonIslandCeiling,
@@ -37,6 +40,7 @@ import { createPlayer } from "../src/simulation.js";
 import { createCreature } from "../src/creatures.js";
 import { AMAZON_CREATURE_KINDS } from "../src/creature_amazon.js";
 import { createElectricDischarge } from "../src/electric_discharge.js";
+import { bodyTerrainFloor } from "../src/terrain_contact.js";
 import { AMAZON_EN } from "../src/locales/amazon_en.js";
 import { getLanguage, setLanguage, translateDOM } from "../src/i18n.js";
 
@@ -66,6 +70,15 @@ test("Amazon split-node home introduction translates and restores both languages
 });
 
 const species = getRegionSpecies("amazon");
+// 复用真实玩家的±0.52体长支撑采样，并用丧尸鲨鱼的最大下颌余量覆盖四个角色。
+const playerFloor = (length, forward) => (x, z) =>
+  bodyTerrainFloor(x, z, {
+    heightAt: amazonSeabedHeight,
+    radius: bodyRadius(length),
+    length: (length * 0.52) / 0.42,
+    margin: 0.4 + length * 0.008,
+    forward,
+  });
 test("Amazon is a separate sixth ecosystem before Europa for every existing character", () => {
   assert.equal(
     REGIONS.findIndex((r) => r.id === "amazon") + 1,
@@ -172,14 +185,20 @@ test("Both winding channels admit juvenile and grown bodies while the rainforest
   for (const length of [3, 16, 30])
     for (const side of [-1, 1]) {
       let previous;
-      for (let z = -170; z >= -1190; z -= 3) {
+      for (let z = -170; z >= AMAZON_LAYOUT.minRouteZ + 10; z -= 3) {
         const channel = amazonChannels(z).find((c) => c.side === side),
+          next = amazonChannels(z - 3).find((c) => c.side === side),
+          forward = new THREE.Vector3(
+            next.center - channel.center,
+            0,
+            -3,
+          ).normalize(),
           p = new THREE.Vector3(channel.center, -28, z);
         assert.equal(
           isPositionBlocked(p, {
             radius: bodyRadius(length),
             length,
-            forward: new THREE.Vector3(0, 0, -1),
+            forward,
             heightAt: amazonSeabedHeight,
             colliders: ocean.colliders,
           }),
@@ -190,12 +209,11 @@ test("Both winding channels admit juvenile and grown bodies while the rainforest
           const result = resolveMotion(previous, p, {
             radius: bodyRadius(length),
             length,
-            forward: new THREE.Vector3(0, 0, -1),
+            forward,
             heightAt: amazonSeabedHeight,
             colliders: ocean.colliders,
             bounds: AMAZON_WORLD,
-            floorHeight: (x, z) =>
-              amazonSeabedHeight(x, z) + bodyRadius(length),
+            floorHeight: playerFloor(length, forward),
           });
           assert.ok(
             Math.hypot(
@@ -208,7 +226,7 @@ test("Both winding channels admit juvenile and grown bodies while the rainforest
         previous = p;
       }
     }
-  for (const z of [-330, -650, -940]) {
+  for (const z of AMAZON_LAYOUT.crossings) {
     assert.ok(amazonSeabedHeight(0, z) < -95);
     assert.equal(
       isPositionBlocked(new THREE.Vector3(0, -10, z), {
@@ -228,15 +246,15 @@ test("Both winding channels admit juvenile and grown bodies while the rainforest
           direction > 0 ? x <= end : x >= end;
           x += direction * 2
         ) {
-          const p = new THREE.Vector3(x, -62, z);
+          const p = new THREE.Vector3(x, -62, z),
+            forward = new THREE.Vector3(direction, 0, 0);
           const options = {
             radius: bodyRadius(length),
             length,
-            forward: new THREE.Vector3(direction, 0, 0),
+            forward,
             colliders: ocean.colliders,
             bounds: AMAZON_WORLD,
-            floorHeight: (x, z) =>
-              amazonSeabedHeight(x, z) + bodyRadius(length),
+            floorHeight: playerFloor(length, forward),
           };
           assert.equal(
             isPositionBlocked(p, options),
@@ -261,6 +279,7 @@ test("Both end lagoons connect the arms and admit an adult body", () => {
   const ocean = createAmazonOcean(new THREE.Group());
   const center = (side, z) =>
     amazonChannels(z).find((c) => c.side === side).center;
+  const southLagoonZ = AMAZON_LAYOUT.minRouteZ;
   const paths = [
     [
       [center(-1, -170), -170],
@@ -272,11 +291,11 @@ test("Both end lagoons connect the arms and admit an adult body", () => {
       [center(1, -170), -170],
     ],
     [
-      [center(-1, -1190), -1190],
-      [center(-1, -1265), -1265],
-      [0, -1270],
-      [center(1, -1265), -1265],
-      [center(1, -1190), -1190],
+      [center(-1, southLagoonZ + 90), southLagoonZ + 90],
+      [center(-1, southLagoonZ), southLagoonZ],
+      [0, southLagoonZ],
+      [center(1, southLagoonZ), southLagoonZ],
+      [center(1, southLagoonZ + 90), southLagoonZ + 90],
     ],
   ];
   for (const length of [3, 16, 30])
@@ -301,8 +320,7 @@ test("Both end lagoons connect the arms and admit an adult body", () => {
                 forward,
                 colliders: ocean.colliders,
                 bounds: AMAZON_WORLD,
-                floorHeight: (x, z) =>
-                  amazonSeabedHeight(x, z) + bodyRadius(length),
+                floorHeight: playerFloor(length, forward),
               });
             assert.ok(
               target.distanceTo(
@@ -318,9 +336,9 @@ test("Both end lagoons connect the arms and admit an adult body", () => {
           }
         }
       }
-  const y = amazonSeabedHeight(0, -1265) + 20;
+  const y = amazonSeabedHeight(0, southLagoonZ) + 20;
   assert.equal(
-    isPositionBlocked(new THREE.Vector3(0, y, -1265), {
+    isPositionBlocked(new THREE.Vector3(0, y, southLagoonZ), {
       radius: bodyRadius(30),
       length: 30,
       forward: new THREE.Vector3(0, 0, -1),
@@ -424,7 +442,7 @@ test("The rendered island roof and lowest floor agree with gameplay samplers", (
     if (n.name === "river_lowest_floor") floors.push(n);
     if (n.name === "eroded_island_cap") ceilings.push(n);
   });
-  for (const z of [-330, -650, -940]) {
+  for (const z of AMAZON_LAYOUT.crossings) {
     assert.ok(amazonSurfaceHeight(0, z) > 4);
     const origin = new THREE.Vector3(0, -55, z);
     const down = new THREE.Raycaster(
@@ -442,17 +460,38 @@ test("The rendered island roof and lowest floor agree with gameplay samplers", (
   }
   assert.equal(
     species.reduce((n, s) => n + s.population, 0),
-    409,
+    1129,
   );
   for (const kind of ["silver_arowana", "arapaima", "redtail_catfish"]) {
     const s = species.find((s) => s.kind === kind);
-    assert.equal(s.schoolProfiles.length, 6);
+    assert.equal(s.schoolProfiles.length, 14);
     assert.equal(
       s.schoolProfiles.filter(
-        (p) => Math.abs(p.anchor[0]) < 60 && p.anchor[2] < -300,
+        (p) =>
+          Math.abs(p.anchor[0] - amazonCentralChannel(p.anchor[2]).center) <
+            1e-6 && p.anchor[2] < -300,
       ).length,
       2,
+      `${kind}: two fixed food schools remain in the winding roofed route`,
     );
+    for (const branch of AMAZON_LAYOUT.sidePools)
+      assert.equal(
+        s.schoolProfiles.filter((profile) => {
+          const waterway = amazonWaterways(profile.anchor[2]).find(
+            (channel) => channel.id === branch.id,
+          );
+          const main = amazonChannels(profile.anchor[2]).find(
+            (channel) => channel.side === branch.side,
+          );
+          return (
+            waterway &&
+            Math.abs(profile.anchor[0] - waterway.center) < 25 &&
+            Math.abs(profile.anchor[0] - main.center) > 35
+          );
+        }).length,
+        1,
+        `${kind}: one distributed food school in ${branch.id}`,
+      );
   }
   ocean.dispose();
 });

@@ -15,12 +15,12 @@ import {
   creaturePitchLimit,
   updateCreatureAttitude,
 } from "./creature_attitude.js";
-import {
-  scyllaCanAim,
-  steerScyllaSwim,
-  updateScyllaSwimAttitude,
-} from "./scylla_swim.js";
+import { scyllaCanAim, updateScyllaSwimAttitude } from "./scylla_swim.js";
 import { recoverLordMotion } from "./lord_navigation_recovery.js";
+import {
+  moveScyllaWithClearance,
+  resetScyllaNavigation,
+} from "./scylla_navigation.js";
 import {
   isPenglaiFlyingGuardian,
   steerPenglaiFlight,
@@ -1249,6 +1249,7 @@ export function createEncounters(
       const nav = entry.navigation;
       if (nav.recovery) nav.recovery.remaining = 0;
       nav.recoveredThisFrame = false;
+      resetScyllaNavigation(entry);
       let found = false;
       const original = entry.mesh.position.clone();
       for (let lift = 0; lift <= 84 && !found; lift += 7) {
@@ -1766,6 +1767,18 @@ export function createEncounters(
       request.turnRate = turnRate;
       request.active = true;
     }
+    if (entry.state.species.kind === "scylla") {
+      moveScyllaWithClearance(
+        entry,
+        direction,
+        speed,
+        dt,
+        groundHeightAt,
+        blockedBetween,
+        turnRate,
+      );
+      return;
+    }
     if (entry.state.species.kind === "azure_dragon") {
       const swim = entry.mesh.userData.azureUndulation;
       if (swim) {
@@ -1818,17 +1831,6 @@ export function createEncounters(
         candidate.y = 0;
         candidate.normalize();
       }
-      // 斯库拉先生成实际可执行的弧线方向，再检查完整身体净空。
-      if (entry.state.species.kind === "scylla")
-        steerScyllaSwim(
-          candidate,
-          entry.mesh.quaternion,
-          candidate,
-          dt,
-          turnRate,
-          step,
-          entry.state.species.length,
-        );
       lookahead.copy(origin).addScaledVector(candidate, Math.max(7, step + 4));
       if (entry.state.species.seabedCrawler)
         lookahead.y =
@@ -1888,9 +1890,7 @@ export function createEncounters(
       );
       return;
     }
-    if (entry.state.species.kind === "scylla") {
-      // 上面的候选已按本帧实际姿态限速，不能再次插值而造成身体横滑。
-    } else if (isPenglaiFlyingGuardian(entry.state.species.kind))
+    if (isPenglaiFlyingGuardian(entry.state.species.kind))
       steerPenglaiFlight(
         candidate,
         entry.mesh.quaternion,

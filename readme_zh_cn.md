@@ -79,9 +79,13 @@ npm run build
 
 ## 项目资料
 
+- [三地图运行与性能检查——本地试玩候选](docs/three_map_runtime_review_20261127.md)
+- [斯库拉建筑避障与转向：本地验收记录](docs/odyssey_scylla_navigation_fix_20261126.md)
+
 - [当前版本 — v0.11.32](docs/release_v0_11_32.md)
 - [奥德赛海域扩充：设计与验证](docs/odyssey_map_expansion_20261124.md)
 - [四风试炼：已确认设计（英文）](docs/odyssey_four_winds_trial_plan_20261124.md) · [实现与验证记录（英文）](docs/odyssey_four_winds_implementation_20261124.md)
+- [亚马逊河扩图：本地验收记录](docs/amazon_river_redesign.md)
 - [开发规则](AGENTS.md) · [资产质量标准](docs/asset_quality_standard.md)
 - [本地化](docs/localization.md) · [音频来源](docs/audio_sources.md) · [验证记录](docs/verification.md)
 - [此前的完整 README 与开发历史](https://github.com/stanatny/abyssal/blob/ef6a6a2345329370d553a87d97389b869ac22cfe/README.md)

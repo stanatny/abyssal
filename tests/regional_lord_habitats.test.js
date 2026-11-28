@@ -42,32 +42,53 @@ function population(species, ocean) {
       }),
     );
 }
-function checkSite(center, pop, ocean, id) {
+function checkSite(
+  center,
+  pop,
+  ocean,
+  id,
+  {
+    guardCount = 1,
+    guardRange = 115,
+    guardMinimum = 0,
+    mealRange = 180,
+    mealMinimum = 60,
+  } = {},
+) {
   const guards = pop.filter(
     (e) =>
       e.s.predator &&
       canPredatorRetaliate(30, e.s.length, e.s.threatCeilingLength) &&
-      e.p.distanceTo(center) < 115,
+      e.p.distanceTo(center) < guardRange,
   );
-  assert.equal(guards.length, 1, `${id}: one ordinary 30 m threat`);
-  const g = guards[0];
-  assert.ok(
-    canPredatorHunt(g.s, g.i, g.p, center),
-    `${id}: legal attack territory`,
+  assert.equal(
+    guards.length,
+    guardCount,
+    `${id}: ${guardCount} ordinary 30 m threats`,
   );
-  assert.ok(
-    -center.y >= g.s.depthMin - 20 && -center.y <= g.s.depthMax + 20,
-    `${id}: actual pursuit depth`,
-  );
+  for (const g of guards) {
+    assert.ok(
+      g.p.distanceTo(center) >= guardMinimum,
+      `${id}: guard remains outside the lord's arena`,
+    );
+    assert.ok(
+      canPredatorHunt(g.s, g.i, g.p, center),
+      `${id}: legal attack territory`,
+    );
+    assert.ok(
+      -center.y >= g.s.depthMin - 20 && -center.y <= g.s.depthMax + 20,
+      `${id}: actual pursuit depth`,
+    );
+  }
   const meals = pop.filter(
     (e) =>
       e.s.length < 25 &&
-      e.p.distanceTo(center) < 180 &&
+      e.p.distanceTo(center) < mealRange &&
       preyMealReward(30, e.s).nutrition >= 30,
   );
   const reachable = meals.filter(
     (e) =>
-      e.p.distanceTo(center) >= 60 &&
+      e.p.distanceTo(center) >= mealMinimum &&
       !castBodySegment(center, e.p, {
         colliders: ocean.colliders,
         radius: bodyRadius(30),
@@ -95,7 +116,23 @@ for (const [id, create] of Object.entries({
       const pop = population(getRegionSpecies(id), ocean);
       for (const b of getExpedition(id).region.bossInstances) {
         const center = new T.Vector3(...b.home),
-          meals = checkSite(center, pop, ocean, b.id);
+          // Expanded Amazon deliberately keeps two guards and recovery food
+          // outside its broad arenas, instead of the old compact 115 m ring.
+          meals = checkSite(
+            center,
+            pop,
+            ocean,
+            b.id,
+            id === "amazon"
+              ? {
+                  guardCount: 2,
+                  guardRange: 270,
+                  guardMinimum: b.radius,
+                  mealRange: 260,
+                  mealMinimum: 130,
+                }
+              : undefined,
+          );
         assert.ok(
           meals.filter((e) => e.p.distanceTo(center) < 140).length <= 4,
           `${b.id}: avoid a food pile inside the arena`,

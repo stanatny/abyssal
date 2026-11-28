@@ -5,7 +5,11 @@ import {
   sampleCanopyTraverse,
   placeCanopyMonkey,
 } from "./amazon_canopy_motion.js";
-import { amazonChannels, amazonSurfaceHeight } from "./amazon_config.js";
+import {
+  amazonWaterways,
+  amazonSurfaceHeight,
+  AMAZON_WORLD as W,
+} from "./amazon_config.js";
 import { addSurfaceDetail } from "./ocean_visuals.js";
 
 /** 少量树栖居民：支撑藤蔓连接实际树干，世界位移与换手抓点共同驱动蒙皮。 */
@@ -21,7 +25,7 @@ export function createAmazonArboreal(parent, trees, assets, resources) {
   resources.add(material);
   // 河岸低枝作为活动前景；不把角色藏进高处的林冠。
   function shoreAt(tree) {
-    const channel = amazonChannels(tree.z).sort(
+    const channel = amazonWaterways(tree.z).sort(
       (a, b) => Math.abs(a.center - tree.x) - Math.abs(b.center - tree.x),
     )[0];
     const side = Math.sign(tree.x - channel.center);
@@ -40,7 +44,7 @@ export function createAmazonArboreal(parent, trees, assets, resources) {
       tree.y > 4 &&
       tree.y < 20 &&
       tree.z < -160 &&
-      tree.z > -1230 &&
+      tree.z > W.minZ + 100 &&
       Math.abs(tree.x - shoreAt(tree).x) < 28,
   );
   const pairs = [];
@@ -93,7 +97,11 @@ export function createAmazonArboreal(parent, trees, assets, resources) {
     }
     return null;
   }
-  for (const zone of [-245, -430, -615, -800, -985, -1170]) {
+  const zones = Array.from(
+    { length: Math.ceil((-245 - (W.minZ + 100)) / 185) },
+    (_, i) => -245 - i * 185,
+  );
+  for (const zone of zones) {
     pairs.sort(
       (a, b) => Math.abs(a.z - zone) + a.y * 3 - Math.abs(b.z - zone) - b.y * 3,
     );
@@ -123,7 +131,7 @@ export function createAmazonArboreal(parent, trees, assets, resources) {
         [supportB, b.clone()],
       ];
       // 面向水域。两端低枝从真实树干伸出，藤蔓和抓点共用同一空间曲线。
-      const channel = amazonChannels(pair.z).sort(
+      const channel = amazonWaterways(pair.z).sort(
         (c, d) => Math.abs(c.center - center.x) - Math.abs(d.center - center.x),
       )[0];
       direction.subVectors(b, a).normalize();

@@ -109,12 +109,16 @@ test("normal river construction loads both root colors and releases both owned s
   });
   const o = createAmazonOcean(new T.Scene());
   try {
-    const root = o.root.getObjectByName("riverbank_roots_hf"),
+    const roots = [],
       h = [];
+    o.root.traverse((n) => {
+      if (n.name === "riverbank_roots_hf") roots.push(n);
+    });
+    const root = roots[0];
     o.root.traverse((n) => {
       if (n.name === "island_hanging_root_hf") h.push(n);
     });
-    assert.equal(h.length, 30);
+    assert.equal(h.length, 46);
     o.root.updateMatrixWorld(true);
     const capsules = o.colliders.filter(
       (c) => c.kind === "island_hanging_root",
@@ -146,12 +150,16 @@ test("normal river construction loads both root colors and releases both owned s
         "root must attach to the roof and remain visible below it",
       );
     }
-    assert.equal(root.geometry.index.count / 3, 56 * 1500);
+    assert.equal(roots.length, 55);
+    assert.equal(
+      roots.reduce((sum, mesh) => sum + mesh.geometry.index.count / 3, 0),
+      122 * 1500,
+    );
     assert.equal(
       o.colliders.filter((c) => c.kind === "flooded_root").length,
-      448,
+      976,
     );
-    assert.equal(o.colliders.length, 2162);
+    assert.equal(o.colliders.length, 3496);
     for (
       let i = 0;
       i < 100 &&

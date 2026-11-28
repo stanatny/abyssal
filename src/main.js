@@ -117,6 +117,7 @@ import { bodyTerrainFloor, clipTerrainCamera } from "./terrain_contact.js";
 import { MOON_DIRECTION } from "./atlantis_art_sky.js";
 import { getRegionSpecies } from "./region_ecology.js";
 import { regionZone, cityLightBlend } from "./region_appearance.js";
+import { sampleAmazonAtmosphere } from "./amazon_atmosphere.js";
 import {
   vitalLimit,
   createPlayer,
@@ -972,7 +973,7 @@ function updateRegionPresentation() {
     aether
       ? "15米起步，冲刺升空，滑翔恢复体力。<br />留意高空雷云与罡风，穿越仙山解除四象结界；真君随后全域追击。"
       : expedition.region.surfaceMode === "river"
-        ? "沿弯曲河道穿越雨林，两条支流通往巨兽深潭。<br />在沉根与浮叶之间成长，迎战河道的三位主宰。"
+        ? "沿分汊曲流深入淹没雨林，穿过牛轭回湾与暗水根拱。<br />浑水藏着猎手，宽阔深潭通往三位河道主宰。"
         : ice
           ? "潜入冰壳之下，循着盐脉与微光。<br />在陌生生命之间，寻找冰下的深渊领主。"
           : trench
@@ -3915,10 +3916,14 @@ function cameraAboveWater() {
   );
 }
 
+const amazonAtmosphereSample = {};
 function atmosphere(dt) {
   const aether = expedition.region.surfaceMode === "aether";
   const odyssey = expedition.region.id === "odyssey";
   const river = expedition.region.surfaceMode === "river";
+  const riverOptics = river
+    ? sampleAmazonAtmosphere(position, amazonAtmosphereSample)
+    : null;
   const depth = -position.y;
   const blend = Clamp((depth - 25) / 350, 0, 1);
   const night = expedition.region.id === "atlantis";
@@ -3991,13 +3996,11 @@ function atmosphere(dt) {
     scene.fog.density = 0.0042 + effects.ink * 0.115;
   }
   if (river) {
-    color
-      .set(aboveWater ? "#b9cdb6" : "#506c48")
-      .lerp(new THREE.Color("#192e27"), aboveWater ? 0 : blend * 0.65);
+    color.set(aboveWater ? "#b9cdb6" : riverOptics.fogColor);
     scene.background.lerp(color, Math.min(1, dt * 3));
     scene.fog.color.copy(scene.background);
     scene.fog.density =
-      (aboveWater ? 0.0018 : 0.006 + blend * 0.001) +
+      (aboveWater ? 0.0018 : riverOptics.fogDensity) +
       (aboveWater ? 0 : effects.ink * 0.115);
   }
   if (odyssey) {
@@ -4081,9 +4084,13 @@ function atmosphere(dt) {
   if (river) {
     ambient.color.set(0xe0dfb9);
     ambient.groundColor.set(0x596444);
-    ambient.intensity = aboveWater ? 1.75 : 1.65 - blend * 0.3;
+    ambient.intensity = aboveWater
+      ? 1.75
+      : (1.65 - blend * 0.3) * riverOptics.ambientMultiplier;
     sun.color.set(0xffe2a0);
-    sun.intensity = aboveWater ? 3.3 : 2.1 - blend * 1.1;
+    sun.intensity = aboveWater
+      ? 3.3
+      : (2.1 - blend * 1.1) * riverOptics.sunMultiplier;
   }
   rim.intensity = night ? 0.55 + city * 0.55 : 0.85 - blend * 0.35;
   if (night) sun.position.copy(position).addScaledVector(MOON_DIRECTION, 140);
@@ -4396,7 +4403,7 @@ function updateHud() {
         ? player.length < 6
           ? "沿浮叶捕食 · 成长后探索支流"
           : player.length < 16
-            ? "狩猎河道猎手 · 沿两侧支流补给"
+            ? "狩猎河道猎手 · 沿曲流与回湾补给"
             : "寻找深潭巨兽 · 25米后挑战河道主宰"
         : expedition.region.surfaceMode === "ice" && player.length < 25
           ? player.length < 6

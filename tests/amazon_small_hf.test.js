@@ -152,12 +152,12 @@ test("new atlas triangles remain in one color chart", () => {
   }
 });
 
-test("Amazon redraw preserves catalogue length, stock and original region membership", () => {
+test("Expanded Amazon stock retains catalogue lengths and original region membership", () => {
   for (const [kind, population, length] of [
-    ["neon_tetra", 36, 0.12],
-    ["amazon_discus", 36, 0.35],
-    ["silver_hatchet", 44, 0.2],
-    ["armored_cory", 32, 0.28],
+    ["neon_tetra", 108, 0.12],
+    ["amazon_discus", 108, 0.35],
+    ["silver_hatchet", 132, 0.2],
+    ["armored_cory", 96, 0.28],
   ]) {
     const species = getRegionSpecies("amazon").find((s) => s.kind === kind);
     assert.equal(species.population, population);

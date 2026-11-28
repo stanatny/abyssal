@@ -36,7 +36,7 @@ test("river surface stays at its physical waterline and samples actual riverbed 
         ) < 0.0001,
       );
     }
-    assert.equal(s.water.geometry.index.count / 3, 3072);
+    assert.equal(s.water.geometry.index.count / 3, 6912);
     assert.equal(s.water.material.depthWrite, false);
   } finally {
     s.dispose();
@@ -50,12 +50,12 @@ test("water contacts follow all accepted leaf centers without adding collision o
     v = new T.Vector3();
   try {
     assert.equal(s.rings.count, leaves.length);
-    assert.equal(s.rings.count * (s.rings.geometry.index.count / 3), 460);
+    assert.equal(s.rings.count * (s.rings.geometry.index.count / 3), 816);
     leaves.forEach((l, i) => {
       s.rings.getMatrixAt(i, m);
       v.setFromMatrixPosition(m);
-      assert.ok(Math.abs(v.x - l.x) < 0.0001);
-      assert.ok(Math.abs(v.z - l.z) < 0.0001);
+      assert.equal(v.x, Math.fround(l.x));
+      assert.equal(v.z, Math.fround(l.z));
       assert.ok(v.y > W.surfaceY && v.y < W.surfaceY + 0.007);
     });
     const before = s.rings.instanceMatrix.array.slice();

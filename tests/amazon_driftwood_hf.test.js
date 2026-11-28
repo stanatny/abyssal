@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { acquireAmazonDriftwood } from "../src/amazon_driftwood_asset.js";
+import { AMAZON_LAYOUT, amazonCentralChannel } from "../src/amazon_config.js";
 import {
   createAmazonOcean,
   createAmazonOceanSteps,
@@ -37,7 +38,7 @@ test("driftwood keeps a small shared surface and releases only after its final o
   assert.notEqual(c.geometry, a.geometry);
   c.release();
 });
-test("normal Amazon construction initiates driftwood color and retains 112 instanced trunks", async (t) => {
+test("normal Amazon construction initiates driftwood color and retains 98 fitted instanced trunks", async (t) => {
   const descriptors = Object.fromEntries(
     ["window", "createImageBitmap"].map((k) => [
       k,
@@ -71,10 +72,10 @@ test("normal Amazon construction initiates driftwood color and retains 112 insta
     );
     assert.equal(
       logs.reduce((s, o) => s + o.count, 0),
-      112,
+      98,
     );
     assert.equal(new Set(logs.map((o) => o.geometry)).size, 1);
-    assert.equal(ocean.colliders.length, 2162);
+    assert.equal(ocean.colliders.length, 3496);
     let textures = 0;
     logs[0].material.map.addEventListener("dispose", () => textures++);
     ocean.dispose();
@@ -116,14 +117,24 @@ test("driftwood rests beside rocks with matching contacts and clear river crossi
         for (let i = 0; i < o.count; i++) {
           const m = new THREE.Matrix4();
           o.getMatrixAt(i, m);
-          instances.push(m);
+          instances.push({ matrix: m, geometry: o.geometry });
         }
     });
-    assert.equal(contacts.length, 112);
-    assert.equal(instances.length, 112);
+    assert.equal(contacts.length, 98);
+    assert.equal(instances.length, 98);
     for (let i = 0; i < contacts.length; i++) {
       const c = contacts[i],
-        m = instances[i];
+        { matrix: m, geometry } = instances[i];
+      assertActualSkinSupport(geometry, m, amazonSeabedHeight);
+      if (i === 0) {
+        const buried = m.clone();
+        buried.elements[13] -= 20;
+        assert.throws(
+          () => assertActualSkinSupport(geometry, buried, amazonSeabedHeight),
+          /skin enters riverbed/,
+          "The full-surface check must reject the previously missed buried-footprint failure",
+        );
+      }
       assert.ok(
         new THREE.Vector3(0, 0, -6).applyMatrix4(m).distanceTo(c.a) < 0.0002,
       );
@@ -131,11 +142,10 @@ test("driftwood rests beside rocks with matching contacts and clear river crossi
         new THREE.Vector3(0, 0, 6).applyMatrix4(m).distanceTo(c.b) < 0.0002,
       );
       for (let j = 0; j <= 12; j++) {
-        const p = c.a.clone().lerp(c.b, j / 12),
-          gap = p.y - amazonSeabedHeight(p.x, p.z) - c.radius;
-        assert.ok(gap < 1 && gap > -1);
-        assert.ok(Math.abs(p.x) >= 36);
-        for (const g of [-330, -650, -940]) assert.ok(Math.abs(p.z - g) >= 24);
+        const p = c.a.clone().lerp(c.b, j / 12);
+        assert.ok(Math.abs(p.x - amazonCentralChannel(p.z).center) >= 36);
+        for (const g of AMAZON_LAYOUT.crossings)
+          assert.ok(Math.abs(p.z - g) >= 24);
         for (const r of rocks) {
           const q = p
             .clone()
@@ -153,3 +163,24 @@ test("driftwood rests beside rocks with matching contacts and clear river crossi
     ocean.dispose();
   }
 });
+
+// 胶囊包含不规则横截面，不能把其半径当作可见木材的下表面；检查完整的真实皮肤脚印。
+function assertActualSkinSupport(geometry, matrix, heightAt) {
+  const point = new THREE.Vector3(),
+    scale = new THREE.Vector3().setFromMatrixScale(matrix),
+    p = geometry.attributes.position;
+  let minimumGap = Infinity;
+  for (let vertex = 0; vertex < p.count; vertex++) {
+    point.fromBufferAttribute(p, vertex).applyMatrix4(matrix);
+    const gap = point.y - heightAt(point.x, point.z);
+    minimumGap = Math.min(minimumGap, gap);
+    assert.ok(
+      gap > -0.85 * scale.x - 0.0001,
+      `Log skin enters riverbed at vertex ${vertex}: ${gap} m`,
+    );
+  }
+  assert.ok(
+    minimumGap <= 0.15 * scale.x + 0.0001,
+    `Log floats above support: ${minimumGap} m`,
+  );
+}

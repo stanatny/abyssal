@@ -1,4 +1,8 @@
-import { AMAZON_BIOMES, amazonIslandBounds } from "./amazon_config.js";
+import {
+  AMAZON_BIOMES,
+  AMAZON_LAYOUT,
+  amazonIslandBounds,
+} from "./amazon_config.js";
 import { EUROPA_HABITATS, europaWorldY } from "./europa_config.js";
 import * as THREE from "three";
 import { getZone } from "./simulation.js";
@@ -94,18 +98,43 @@ export function regionZone(regionId, depth, position = null) {
       position.x > bounds.left &&
       position.x < bounds.right &&
       depth > 38;
-    const id =
-      !position || position.z > -150
-        ? "nursery"
-        : underIsland
-          ? "root_vault"
-          : depth > 170
-            ? position.x < 0
-              ? "serpent_pool"
-              : "rootjaw_pool"
-            : position.x < 0
-              ? "roots"
-              : "floodforest";
+    let id = "nursery";
+    if (position && position.z <= -150) {
+      const basin = AMAZON_LAYOUT.basins.find(
+        (site) =>
+          Math.hypot(
+            (position.x - site.home[0]) / (site.outerHalfWidth + 20),
+            (position.z - site.z) / site.outerHalfLength,
+          ) < 1 && depth > -site.home[1] - 120,
+      );
+      const loop = AMAZON_LAYOUT.sidePools.find((site) => {
+        const biomeId = site.side < 0 ? "west_oxbow" : "east_loop";
+        const anchor = AMAZON_BIOMES.find((b) => b.id === biomeId).anchor;
+        return (
+          Math.hypot(
+            (position.x - anchor[0]) / 130,
+            (position.z - site.z) / site.halfLength,
+          ) < 1
+        );
+      });
+      id = basin
+        ? {
+            thunderbarbel: "root_vault",
+            yacumama: "serpent_pool",
+            rootjaw: "rootjaw_pool",
+          }[basin.kind]
+        : position.z < -2200
+          ? "backwater"
+          : loop
+            ? loop.side < 0
+              ? "west_oxbow"
+              : "east_loop"
+            : underIsland
+              ? "root_vault"
+              : position.x < 0
+                ? "roots"
+                : "floodforest";
+    }
     const biome = AMAZON_BIOMES.find((b) => b.id === id);
     return {
       ...zone,
@@ -114,12 +143,15 @@ export function regionZone(regionId, depth, position = null) {
         nursery: "WATER-LILY NURSERY",
         roots: "ROOTBOUND MEANDERS",
         floodforest: "FLOODED FOREST",
-        root_vault: "UNDER-ISLAND ROOT VAULT",
+        root_vault: "STORMWATER ROOT HALL",
+        west_oxbow: "DROWNED OXBOW",
+        east_loop: "BLACKWATER LOOP",
+        backwater: "DISTANT BACKWATER",
         serpent_pool: "SERPENT POOL",
         rootjaw_pool: "ROOTJAW BASIN",
       }[id],
       description:
-        "沿浮叶和根系捕食，再探索两侧支流；潜到林岛底部，可穿行根窟往返两条河道。",
+        "沿沉根与鱼群深入曲流，四条根拱横道连接分汊；浑水河湾藏有猎手，宽阔深潭留出绕行与反击空间。",
     };
   }
   if (regionId === "europa") {

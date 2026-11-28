@@ -178,6 +178,12 @@ export function buildScyllaHF(root, motions) {
       );
   }
   mesh.userData.lordCoreParts = parts;
+  // 六首、鳍足和尾部也需避开石柱；仅增加导航净空，不扩大躯干受击区。
+  mesh.userData.navigationSurface = {
+    axis: "z",
+    slices: 20,
+    padding: 0.06,
+  };
   prepareLordSkinChunks(mesh);
   const mouths = heads.map((h, i) => {
     const mouth = new T.Object3D();

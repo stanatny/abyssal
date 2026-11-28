@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { acquireAmazonDriftwood } from "./amazon_driftwood_asset.js";
 import {
-  amazonChannels,
+  amazonWaterways,
+  AMAZON_LAYOUT,
   amazonSurfaceHeight,
   AMAZON_WORLD as W,
 } from "./amazon_config.js";
@@ -31,12 +32,14 @@ export function createAmazonSurfaceWood(parent, resources) {
       ),
     );
   // 只占河岸外侧，入口、横向渡口以及两条主航道始终保持畅通。
-  for (let i = 0; i < 16; i++) {
+  const stations = Math.ceil((-205 - (W.minZ + 100)) / 65);
+  for (let i = 0; i < stations; i++) {
     const z = -205 - i * 65;
-    if ([-330, -650, -940].some((gate) => Math.abs(z - gate) < 32)) continue;
-    const side = i % 2,
-      channel = amazonChannels(z)[side],
-      sign = side ? 1 : -1,
+    if (AMAZON_LAYOUT.crossings.some((gate) => Math.abs(z - gate) < 32))
+      continue;
+    const channels = amazonWaterways(z),
+      channel = channels[i % channels.length],
+      sign = channel.side,
       scale = 0.7 + (i % 3) * 0.1,
       yaw = sign * (0.24 + (i % 3) * 0.19);
     let x;

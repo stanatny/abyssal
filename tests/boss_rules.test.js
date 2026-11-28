@@ -24,6 +24,7 @@ import {
   tickVitals,
 } from "../src/simulation.js";
 import { WORLD } from "../src/world_config.js";
+import { AMAZON_WORLD } from "../src/amazon_config.js";
 
 const FLANK = { inRange: true, isFlank: true };
 const CLOSE = { inTerritory: true, distance: 40, lineOfSight: true };
@@ -45,7 +46,12 @@ test("四位主宰均大于玩家上限，技能不同且栖息区在世界之�
   for (const species of BOSS_SPECIES.filter((s) => !s.mythic)) {
     assert.equal(species.tier, 3);
     assert.ok(species.length > 30);
-    assert.ok(species.depthMax <= (species.alien ? 900 : WORLD.maxDepth));
+    const regionalMaxDepth = species.freshwater
+      ? AMAZON_WORLD.maxDepth
+      : species.alien
+        ? 900
+        : WORLD.maxDepth;
+    assert.ok(species.depthMax <= regionalMaxDepth);
     assert.ok(species.depthMin < species.depthMax);
     assert.ok(species.speed > PLAYER_MOVEMENT.sprintSpeed);
     assert.ok(species.windupDuration >= 1.6 && species.windupDuration <= 2.5);

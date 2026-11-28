@@ -111,9 +111,9 @@ export function deepHazardAnchors(ocean, regionId) {
       );
   }
   if (regionId === "amazon")
-    return [-740, -1030].map((z, i) => ({
+    return [-1320, -1870].map((z, i) => ({
       id: `deep_pool_${i}`,
-      x: amazonChannels(z)[i].center,
+      x: amazonChannels(z)[i].center + (i ? -65 : 70),
       z,
       yaw: 0,
     }));

@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { createAmazonSurfaceWood } from "../src/amazon_surface_wood.js";
-import { amazonChannels, amazonSurfaceHeight } from "../src/amazon_config.js";
+import {
+  amazonWaterways,
+  amazonSurfaceHeight,
+  AMAZON_LAYOUT,
+} from "../src/amazon_config.js";
 import { castIndexedSegment } from "../src/static_collider_grid.js";
 
 function scene() {
@@ -28,7 +32,7 @@ test("surface timber stays in open marginal water with its actual skin inside mo
     axis = new T.Vector3(),
     nearest = new T.Vector3();
   try {
-    assert.ok(wood.colliders.length >= 8 && wood.colliders.length <= 16);
+    assert.equal(wood.colliders.length, 28);
     for (let time = 0; time < 360; time += 7) {
       wood.update(time, { y: 0 });
       for (let i = 0; i < mesh.count; i++) {
@@ -50,11 +54,13 @@ test("surface timber stays in open marginal water with its actual skin inside mo
           assert.ok(v.distanceTo(nearest) <= c.radius + 1e-5);
           assert.ok(v.y > amazonSurfaceHeight(v.x, v.z) + 0.5);
           assert.ok(
-            amazonChannels(v.z).every(
+            amazonWaterways(v.z).every(
               (channel) => Math.abs(channel.center - v.x) > 38,
             ),
           );
-          assert.ok([-330, -650, -940].every((z) => Math.abs(v.z - z) > 22));
+          assert.ok(
+            AMAZON_LAYOUT.crossings.every((z) => Math.abs(v.z - z) > 22),
+          );
           assert.ok(mesh.boundingBox.containsPoint(v));
         }
       }

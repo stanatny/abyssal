@@ -1,21 +1,100 @@
 import { WORLD } from "./world_config.js";
 
-/** 压缩的幻想河谷；两岸实心、中央雨林保留陆地顶盖并开放岛下水域，显示深度沿用共享比例。 */
+/** 扩展的幻想雨林河谷；显示深度仍沿用共享比例，外岸和林岛保留真实实体边界。 */
 export const AMAZON_WORLD = Object.freeze({
   ...WORLD,
-  minX: -450,
-  maxX: 450,
-  minZ: -1350,
-  maxDepth: 550,
+  minX: -720,
+  maxX: 720,
+  minZ: -2350,
+  maxDepth: 900,
 });
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (v) => {
   const t = clamp(v);
   return t * t * (3 - 2 * t);
 };
+const mix = (a, b, t) => a + (b - a) * t;
+const expansion = (z) => smooth((-z - 155) / 175);
+const envelope = (value, flat, outer) =>
+  1 - smooth((Math.abs(value) - flat) / (outer - flat));
+const freezeSite = (site) =>
+  Object.freeze({ ...site, home: Object.freeze(site.home) });
 
-/** 返回曲折双支流的真实中心及半宽，供地貌、生态和路径验证共同使用。 */
-export function amazonChannels(z) {
+/** 三个宽底领地共享地貌与生态位置；技能强度由原有领主配置负责。 */
+export const AMAZON_LORD_SITES = Object.freeze({
+  thunderbarbel: freezeSite({
+    id: "amazon_thunderbarbel",
+    kind: "thunderbarbel",
+    side: 0,
+    z: -900,
+    home: [0, -205, -900],
+    radius: 170,
+    maxCenterY: -90,
+    floorDepth: 350,
+    flatHalfWidth: 190,
+    flatHalfLength: 240,
+    outerHalfWidth: 260,
+    outerHalfLength: 365,
+  }),
+  yacumama: freezeSite({
+    id: "amazon_serpent",
+    kind: "yacumama",
+    side: -1,
+    z: -1500,
+    home: [-416.0123414330615, -445, -1500],
+    radius: 180,
+    maxCenterY: -260,
+    floorDepth: 650,
+    flatHalfWidth: 210,
+    flatHalfLength: 240,
+    outerHalfWidth: 295,
+    outerHalfLength: 365,
+  }),
+  rootjaw: freezeSite({
+    id: "amazon_rootjaw",
+    kind: "rootjaw",
+    side: 1,
+    z: -2050,
+    home: [367.4795396354455, -620, -2050],
+    radius: 185,
+    maxCenterY: -400,
+    floorDepth: 790,
+    flatHalfWidth: 215,
+    flatHalfLength: 240,
+    outerHalfWidth: 300,
+    outerHalfLength: 365,
+  }),
+});
+export const AMAZON_LAYOUT = Object.freeze({
+  islandMinZ: -2240,
+  islandMaxZ: -110,
+  minRouteZ: -2280,
+  maxRouteZ: -155,
+  crossings: Object.freeze([-370, -970, -1570, -2200]),
+  basins: Object.freeze(Object.values(AMAZON_LORD_SITES)),
+  sidePools: Object.freeze([
+    Object.freeze({
+      id: "west_oxbow",
+      side: -1,
+      z: -1040,
+      halfLength: 210,
+      offset: 215,
+      halfWidth: 62,
+      depth: 190,
+    }),
+    Object.freeze({
+      id: "east_blackwater_loop",
+      side: 1,
+      z: -1680,
+      halfLength: 210,
+      offset: 220,
+      halfWidth: 65,
+      depth: 260,
+    }),
+  ]),
+});
+
+function originalChannels(z) {
   return [
     {
       side: -1,
@@ -33,10 +112,7 @@ export function amazonChannels(z) {
     },
   ];
 }
-
-/** 原始地表用于雨林与陆地顶盖；不能作为岛下最低河床。 */
-export function amazonSurfaceHeight(x, z) {
-  const channels = amazonChannels(z);
+function originalSurfaceHeight(x, z, channels = originalChannels(z)) {
   let distance = Math.min(
     ...channels.map((c) => Math.abs(x - c.center) / c.halfWidth),
   );
@@ -58,18 +134,158 @@ export function amazonSurfaceHeight(x, z) {
   const shore = smooth((distance - 0.73) / 0.34);
   const land =
     16 + Math.sin(x * 0.017 + z * 0.023) * 4 + Math.sin(z * 0.012) * 3;
-  const banks = -depth * (1 - shore) + land * shore;
-  // 坡面泥沙层和细小冲刷沟只改变视觉及同源高度，不缩窄成年通道。
   const relief =
     Math.sin(z * 0.19 + x * 0.15) * 1.8 + Math.sin(x * 0.31 - z * 0.09) * 0.9;
-  return banks + relief * Math.sin(Math.PI * shore);
+  return (
+    -depth * (1 - shore) + land * shore + relief * Math.sin(Math.PI * shore)
+  );
+}
+function originalSeabedHeight(x, z) {
+  const channels = originalChannels(z);
+  const surface = originalSurfaceHeight(x, z, channels);
+  const [west, east] = channels;
+  const opening =
+    smooth((-z - 150) / 65) *
+    smooth((z + 1215) / 65) *
+    smooth((x - west.center) / 50) *
+    smooth((east.center - x) / 50);
+  const progress = clamp((-z - 180) / 1000);
+  const bed =
+    -103 -
+    90 * progress +
+    Math.sin(x * 0.017 + z * 0.021) * 8 +
+    Math.sin(x * 0.055 - z * 0.043) * 3;
+  return surface * (1 - opening) + Math.min(surface, bed) * opening;
 }
 
-/** 林岛上下表面与水下空腔共享边界；两端保留原来的连通泻湖。 */
+/** 两条主河道保留左右标识；开局水域逐点不变，深处改为复合曲流和宽底潭。 */
+export function amazonChannels(z) {
+  return channelsAt(z, expansion(z));
+}
+
+function channelsAt(z, blend) {
+  if (blend === 0)
+    return originalChannels(z).map((c) => ({
+      ...c,
+      id: c.side < 0 ? "west_main" : "east_main",
+    }));
+  const original = blend < 1 ? originalChannels(z) : null;
+  return [-1, 1].map((side, index) => {
+    let center =
+      side < 0
+        ? -350 +
+          90 * Math.sin((z + 100) * 0.005) +
+          35 * Math.sin((z + 90) * 0.011)
+        : 350 +
+          90 * Math.sin((z - 50) * 0.0045) +
+          35 * Math.sin((z + 210) * 0.01);
+    let halfWidth = 98 + 9 * Math.sin(z * 0.012 + side);
+    for (const site of AMAZON_LAYOUT.basins) {
+      if (site.side !== side) continue;
+      const weight = envelope(
+        z - site.z,
+        site.flatHalfLength,
+        site.outerHalfLength,
+      );
+      center = mix(center, site.home[0], weight);
+      halfWidth = mix(halfWidth, side < 0 ? 250 : 260, weight);
+    }
+    return {
+      id: side < 0 ? "west_main" : "east_main",
+      side,
+      center: original ? mix(original[index].center, center, blend) : center,
+      halfWidth: original
+        ? mix(original[index].halfWidth, halfWidth, blend)
+        : halfWidth,
+    };
+  });
+}
+
+/** 外岸牛轭旁支在两端接回主河；独立查询避免旧消费者误把旁支当作另一侧主道。 */
+export function amazonWaterways(z) {
+  return waterwaysAt(z, amazonChannels(z));
+}
+
+function waterwaysAt(z, channels) {
+  const branches = [];
+  for (const site of AMAZON_LAYOUT.sidePools) {
+    const t = (z - (site.z - site.halfLength)) / (site.halfLength * 2);
+    if (t <= 0 || t >= 1) continue;
+    const main = channels.find((c) => c.side === site.side);
+    branches.push({
+      id: site.id,
+      side: site.side,
+      center:
+        main.center + site.side * site.offset * Math.sin(Math.PI * t) ** 2,
+      halfWidth: site.halfWidth,
+      depth: site.depth,
+      tributary: true,
+    });
+  }
+  return [...channels, ...branches];
+}
+
+/** 林岛下的第三条蜿蜒通路由泥脊分隔，仅四条横向根拱与主河互通。 */
+export function amazonCentralChannel(z) {
+  return {
+    center: 55 * Math.sin((z + 310) * 0.006) + 22 * Math.sin(z * 0.014),
+    halfWidth: 58,
+    depth: 128 + 135 * clamp((-z - 180) / 2050),
+  };
+}
+const landHeight = (x, z) =>
+  20 + 4 * Math.sin(x * 0.017 + z * 0.017) + 3 * Math.sin(z * 0.009);
+const baseDepth = (z) =>
+  48 + (110 * 85) / 1130 + 210 * clamp((-z - 155) / 2100);
+function channelDepth(channel, x, z) {
+  let depth = channel.depth ?? baseDepth(z);
+  if (!channel.tributary)
+    for (const site of AMAZON_LAYOUT.basins) {
+      if (site.side !== channel.side) continue;
+      const weight =
+        envelope(z - site.z, site.flatHalfLength, site.outerHalfLength) *
+        envelope(x - site.home[0], site.flatHalfWidth, site.outerHalfWidth);
+      depth = mix(depth, site.floorDepth, weight);
+    }
+  return depth;
+}
+
+/** 地表切出主河与牛轭旁支，林岛仍有独立的真实树根顶盖。 */
+export function amazonSurfaceHeight(x, z) {
+  if (z >= -155) return originalSurfaceHeight(x, z);
+  const blend = expansion(z);
+  return surfaceHeightAt(x, z, blend, channelsAt(z, blend));
+}
+
+function surfaceHeightAt(x, z, blend, channels) {
+  const oldLand =
+    16 + Math.sin(x * 0.017 + z * 0.023) * 4 + Math.sin(z * 0.012) * 3;
+  const land = mix(oldLand, landHeight(x, z), blend);
+  let height = land;
+  for (const channel of waterwaysAt(z, channels)) {
+    const distance = Math.abs(x - channel.center) / channel.halfWidth;
+    const shore = smooth((distance - 0.73) / 0.34);
+    const depth = channelDepth(channel, x, z);
+    const relief =
+      Math.sin(z * 0.043 + x * 0.02) * 2.5 + Math.sin(x * 0.07) * 1.2;
+    height = Math.min(height, (-depth + relief) * (1 - shore) + land * shore);
+  }
+  // 尽头的回水湖连接两条主河；它是有边界的回转水域，不通向图外。
+  const lagoonDistance = Math.hypot(x / 545, (z + 2265) / 180);
+  const lagoonShore = Math.max(
+    smooth((lagoonDistance - 0.72) / 0.38),
+    1 - smooth((-z - 2220) / 50),
+  );
+  height = Math.min(height, -255 * (1 - lagoonShore) + land * lagoonShore);
+  return height;
+}
+
+/** 林岛盖层随主河内岸变化；表面不会铺出第二层共面地板。 */
 export function amazonIslandBounds(z) {
-  if (z < -1230 || z > -110) return null;
+  const { islandMinZ, islandMaxZ } = AMAZON_LAYOUT;
+  if (z < islandMinZ || z > islandMaxZ) return null;
   const [west, east] = amazonChannels(z);
-  const taper = smooth((z + 1230) / 35) * smooth((-110 - z) / 35);
+  const taper = smooth((z - islandMinZ) / 35) * smooth((islandMaxZ - z) / 35);
   const center = (west.center + east.center) * 0.5;
   const left = west.center + west.halfWidth * 0.88;
   const right = east.center - east.halfWidth * 0.88;
@@ -83,21 +299,45 @@ export function amazonIslandCeiling(x, z) {
     -29 - 3.5 * Math.sin(x * 0.031 + z * 0.027) - 2.2 * Math.sin(z * 0.071)
   );
 }
-/** 最低河床在林岛下连续拓宽；表面树木仍使用独立的地表高度。 */
+
+/** 最低河床保留通路之间的高泥脊，宽潭有长平底与渐变坡，不再是整片岛下大厅。 */
 export function amazonSeabedHeight(x, z) {
-  const surface = amazonSurfaceHeight(x, z);
-  const [west, east] = amazonChannels(z);
-  const along = smooth((-z - 150) / 65) * smooth((z + 1215) / 65);
-  const across =
-    smooth((x - west.center) / 50) * smooth((east.center - x) / 50);
-  const opening = along * across;
-  const progress = clamp((-z - 180) / 1000);
-  const bed =
-    -103 -
-    90 * progress +
-    Math.sin(x * 0.017 + z * 0.021) * 8 +
-    Math.sin(x * 0.055 - z * 0.043) * 3;
-  return surface * (1 - opening) + Math.min(surface, bed) * opening;
+  if (z >= -155) return originalSeabedHeight(x, z);
+  // One private profile serves this sample. Public channel queries still return
+  // independent arrays; no coordinate quantization or cross-call cache is used.
+  const blend = expansion(z);
+  const channels = channelsAt(z, blend);
+  const surface = surfaceHeightAt(x, z, blend, channels);
+  if (z < AMAZON_LAYOUT.islandMinZ || z > AMAZON_LAYOUT.islandMaxZ)
+    return surface;
+  const [west, east] = channels;
+  if (x <= west.center || x >= east.center) return surface;
+  const trunk = amazonCentralChannel(z);
+  let opening = envelope(
+    x - trunk.center,
+    trunk.halfWidth,
+    trunk.halfWidth + 44,
+  );
+  for (const crossing of AMAZON_LAYOUT.crossings)
+    opening = Math.max(opening, envelope(z - crossing, 45, 85));
+  const ridge = amazonIslandCeiling(x, z) - 4.5;
+  const bed = -trunk.depth + Math.sin(x * 0.024 + z * 0.017) * 3;
+  let under = mix(ridge, bed, opening);
+  for (const site of AMAZON_LAYOUT.basins) {
+    const weight =
+      envelope(x - site.home[0], site.flatHalfWidth, site.outerHalfWidth) *
+      envelope(z - site.z, site.flatHalfLength, site.outerHalfLength);
+    under = Math.min(under, mix(ridge, -site.floorDepth, weight));
+  }
+  const edge =
+    smooth((x - west.center) / 16) *
+    smooth((east.center - x) / 16) *
+    smooth((-z - 155) / 65) *
+    smooth((z - AMAZON_LAYOUT.islandMinZ) / 40);
+  const floor = mix(surface, Math.min(surface, under), edge);
+  return blend === 1
+    ? floor
+    : Math.min(floor, mix(originalSeabedHeight(x, z), floor, blend));
 }
 
 /** 河道锚点带明确水层，配置必须可被成年角色及实际碰撞共同访问。 */
@@ -108,18 +348,38 @@ export function amazonAnchor(side, z, depth = 28, lateral = 0) {
 export const AMAZON_BIOMES = Object.freeze(
   [
     { id: "nursery", name: "浮叶育幼湾", anchor: [0, -18, 75] },
-    { id: "roots", name: "沉根曲流", anchor: amazonAnchor(-1, -290, 48) },
-    { id: "floodforest", name: "淹没雨林", anchor: amazonAnchor(1, -480, 70) },
-    { id: "root_vault", name: "林岛根窟", anchor: [0, -75, -620] },
+    { id: "roots", name: "沉根曲流", anchor: amazonAnchor(-1, -400, 64) },
+    { id: "floodforest", name: "淹没雨林", anchor: amazonAnchor(1, -680, 95) },
+    { id: "root_vault", name: "雷沼根殿", anchor: [0, -175, -900] },
+    {
+      id: "west_oxbow",
+      name: "牛轭沉木湾",
+      anchor: [
+        amazonWaterways(-1040).find((c) => c.id === "west_oxbow").center,
+        -110,
+        -1040,
+      ],
+    },
     {
       id: "serpent_pool",
-      name: "蛇母深潭",
-      anchor: amazonAnchor(-1, -760, 185),
+      name: "蛇母黑水潭",
+      anchor: amazonAnchor(-1, -1500, 390),
+    },
+    {
+      id: "east_loop",
+      name: "黑水回环",
+      anchor: [
+        amazonWaterways(-1680).find((c) => c.id === "east_blackwater_loop")
+          .center,
+        -170,
+        -1680,
+      ],
     },
     {
       id: "rootjaw_pool",
-      name: "巨颚沉渊",
-      anchor: amazonAnchor(1, -1040, 290),
+      name: "巨颚沉根渊",
+      anchor: amazonAnchor(1, -2050, 565),
     },
+    { id: "backwater", name: "远林回水湖", anchor: [0, -205, -2265] },
   ].map((b) => Object.freeze({ ...b, anchor: Object.freeze(b.anchor) })),
 );

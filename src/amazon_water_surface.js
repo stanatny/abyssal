@@ -6,7 +6,7 @@ import { amazonWaterlilyLayout } from "./amazon_waterlilies.js";
 export function createAmazonWaterSurface(parent, resources, time) {
   const keep = (r) => (resources.add(r), r);
   const geometry = keep(
-    new THREE.PlaneGeometry(940, W.maxZ - W.minZ + 80, 32, 48),
+    new THREE.PlaneGeometry(W.maxX - W.minX + 40, W.maxZ - W.minZ + 80, 48, 72),
   );
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, W.surfaceY, (W.minZ + W.maxZ) * 0.5);

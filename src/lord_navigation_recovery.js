@@ -1,5 +1,6 @@
 import * as T from "three";
 import { lordMoveClear, lordHeadingQuaternion } from "./lord_navigation.js";
+import { moveScyllaWithClearance } from "./scylla_navigation.js";
 import {
   steerPenglaiFlight,
   updatePenglaiFlightAttitude,
@@ -31,6 +32,16 @@ export function recoverSwimmingLordMotion(
     turnRate === 0
   )
     return false;
+  if (entry.state.species.kind === "scylla")
+    return moveScyllaWithClearance(
+      entry,
+      direction,
+      speed,
+      dt,
+      heightAt,
+      blocked,
+      turnRate,
+    );
   const nav = entry.navigation;
   const r = (nav.recovery ??= {
     escape: new T.Vector3(),

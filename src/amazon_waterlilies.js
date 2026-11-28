@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {
-  amazonChannels,
+  amazonWaterways,
   amazonSeabedHeight,
   amazonSurfaceHeight,
   AMAZON_WORLD,
@@ -10,7 +10,7 @@ import {
   createAmazonLilyMaterial,
 } from "./amazon_lily_asset.js";
 
-/** 沿旧浮叶种子分布，微调重叠叶缘；花朵独立长在叶旁，不占用航道碰撞。 */
+/** 沿完整河岸分布的王莲浮叶；依真实浅岸拟合，花朵不占用航道碰撞。 */
 export function amazonWaterlilyLayout() {
   const leaves = [],
     flowers = [];
@@ -30,21 +30,36 @@ export function amazonWaterlilyLayout() {
     leaves.every(
       (l) => Math.hypot(x - l.x, z - l.z) > radius + l.diameter * 0.5 + 0.14,
     );
-  for (let i = 0; i < 900 && leaves.length < 230; i++) {
-    const z = 115 - ((i * 73.97) % 1380),
-      ch = amazonChannels(z)[i % 2],
+  const span = AMAZON_WORLD.maxZ - AMAZON_WORLD.minZ - 50,
+    target = Math.ceil(span / 6),
+    candidates = Math.ceil(span * 1.45),
+    bands = Array(6).fill(0),
+    bandLimit = Math.ceil(target / bands.length);
+  for (let i = 0; i < candidates; i++) {
+    const z = AMAZON_WORLD.maxZ - 25 - ((i * 73.97) % span),
+      band = Math.min(
+        bands.length - 1,
+        Math.floor(((AMAZON_WORLD.maxZ - 25 - z) / span) * bands.length),
+      ),
+      channels = amazonWaterways(z),
+      ch = channels[i % channels.length],
       x =
         ch.center +
-        (i % 4 < 2 ? -1 : 1) * ch.halfWidth * (0.6 + (i % 9) * 0.017);
-    if (amazonSeabedHeight(x, z) <= -80) continue;
+        (i % 4 < 2 ? -1 : 1) * ch.halfWidth * (0.94 + (i % 9) * 0.013);
+    if (bands[band] >= bandLimit || amazonSeabedHeight(x, z) <= -80) continue;
     const radius = 0.9 + (i % 5) * 0.25;
     for (let attempt = 0; attempt < 65; attempt++) {
       const ring = attempt ? Math.ceil(attempt / 16) * 1.25 : 0,
         angle = attempt * 2.399,
         px = x + Math.cos(angle) * ring,
         pz = z + Math.sin(angle) * ring;
-      if (!waterFits(px, pz, radius + 0.12) || !separate(px, pz, radius))
+      if (
+        amazonSeabedHeight(px, pz) <= -80 ||
+        !waterFits(px, pz, radius + 0.12) ||
+        !separate(px, pz, radius)
+      )
         continue;
+      bands[band]++;
       leaves.push({
         x: px,
         z: pz,

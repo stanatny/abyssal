@@ -20,6 +20,30 @@ export const AMAZON_EN = Object.freeze({
   "不要沿电弧直线后退；连续横移或借根系遮挡。25米后在恢复期接近身体，每个破绽只进攻一次。":
     "Avoid retreating along a discharge path. Keep moving sideways or use roots as cover. At 25 m, approach the body during recovery and attack once per opening.",
 
+  雷沼根殿: "Stormwater Root Hall",
+  牛轭沉木湾: "Drowned Oxbow",
+  蛇母黑水潭: "Serpent Blackwater Pool",
+  黑水回环: "Blackwater Loop",
+  巨颚沉根渊: "Rootjaw Chasm",
+  远林回水湖: "Distant Forest Backwater",
+  "沿分汊曲流深入淹没雨林，穿过牛轭回湾与暗水根拱。<br />浑水藏着猎手，宽阔深潭通往三位河道主宰。":
+    "Follow braided meanders into flooded forest, through oxbow backwaters and shadowed root arches.<br />Hunters hide in the silt; broad deep basins lead to three river lords.",
+  "沿分汊曲流深入淹没雨林，穿过牛轭回湾与暗水根拱。":
+    "Follow braided meanders into flooded forest, through oxbow backwaters and shadowed root arches.",
+  "浑水藏着猎手，宽阔深潭通往三位河道主宰。":
+    "Hunters hide in the silt; broad deep basins lead to three river lords.",
+  "从浮叶育幼湾深入分汊曲流、牛轭回湾与淹没雨林。浑水沉根藏着电鳗和森蚺；三位河道主宰分守雷沼根殿、蛇母黑水潭和巨颚沉根渊。":
+    "Leave the water-lily nursery for braided meanders, oxbow backwaters and flooded forest. Eels and anacondas hide among silty roots; three lords guard the Stormwater Root Hall, Serpent Blackwater Pool and Rootjaw Chasm.",
+  "这里是浮叶育幼湾 · 沿根系捕食鱼群\n沿分汊曲流深入，浑水与沉根后可能藏着猎手":
+    "Water-lily nursery · Feed around the roots\nFollow the branching river; hunters may hide in murky water and behind roots",
+  "沿沉根与鱼群深入曲流，四条根拱横道连接分汊；浑水河湾藏有猎手，宽阔深潭留出绕行与反击空间。":
+    "Follow roots and fish into the meanders. Four root-arch crossings link the branches; murky bends conceal hunters, while broad deep basins offer room to evade and counterattack.",
+  "狩猎河道猎手 · 沿曲流与回湾补给":
+    "Hunt river predators · Feed along meanders and backwaters",
+  "STORMWATER ROOT HALL": "STORMWATER ROOT HALL",
+  "DROWNED OXBOW": "DROWNED OXBOW",
+  "BLACKWATER LOOP": "BLACKWATER LOOP",
+  "DISTANT BACKWATER": "DISTANT BACKWATER",
   ...SPECIES_EN,
   "沿弯曲河道穿越雨林，两条支流通往巨兽深潭。<br />在沉根与浮叶之间成长，迎战河道的三位主宰。":
     "Follow winding channels through the rainforest to giant-haunted pools.<br />Grow among roots and floating leaves, then face the three river sovereigns.",

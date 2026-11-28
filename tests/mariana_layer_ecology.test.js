@@ -80,7 +80,7 @@ test("Mariana stock remains isolated from later regional supply expansions", () 
     hawaii: 565,
     atlantis: 567,
     bermuda: 1082,
-    amazon: 409,
+    amazon: 1129,
     europa: 352,
     penglai: 393,
     odyssey: 677,

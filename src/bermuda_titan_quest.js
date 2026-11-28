@@ -436,12 +436,15 @@ export function createBermudaTitanQuest(
             Math.max(a.distanceTo(b), a.distanceTo(c), b.distanceTo(c)) / 2,
           ),
         );
+      // 同一三角面的边向量只算一次，逐样本仍按原先的加法次序求精确坐标。
+      const ab = b.clone().sub(a),
+        ac = c.clone().sub(a),
+        p = new THREE.Vector3();
       for (let i = 0; i <= steps; i++)
         for (let j = 0; j <= steps - i; j++) {
-          const p = a
-            .clone()
-            .addScaledVector(b.clone().sub(a), i / steps)
-            .addScaledVector(c.clone().sub(a), j / steps);
+          p.copy(a)
+            .addScaledVector(ab, i / steps)
+            .addScaledVector(ac, j / steps);
           if (p.y < heightAt(p.x, p.z) - (cell.allowLanding ? 0.2 : 0.025))
             return false;
         }

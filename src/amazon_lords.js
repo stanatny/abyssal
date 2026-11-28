@@ -1,4 +1,4 @@
-import { amazonAnchor } from "./amazon_config.js";
+import { AMAZON_LORD_SITES } from "./amazon_config.js";
 /** 只属于亚马逊的三位幻想守卫，沿用真实25米门槛和三次独立命中。 */
 export const AMAZON_LORDS = Object.freeze([
   Object.freeze({
@@ -14,8 +14,8 @@ export const AMAZON_LORDS = Object.freeze([
     projectileSpeed: 62,
     damage: 34,
     ability: "volley",
-    depthMin: 90,
-    depthMax: 170,
+    depthMin: 110,
+    depthMax: 325,
     nutrition: 100,
     growth: 30,
     tier: 3,
@@ -43,8 +43,8 @@ export const AMAZON_LORDS = Object.freeze([
     abilityRadius: 42,
     damage: 38,
     ability: "vortex",
-    depthMin: 180,
-    depthMax: 310,
+    depthMin: 260,
+    depthMax: 610,
     nutrition: 100,
     growth: 30,
     tier: 3,
@@ -69,8 +69,8 @@ export const AMAZON_LORDS = Object.freeze([
     chargeHandlesContact: true,
     damage: 42,
     ability: "charge",
-    depthMin: 250,
-    depthMax: 415,
+    depthMin: 430,
+    depthMax: 765,
     nutrition: 100,
     growth: 30,
     tier: 3,
@@ -78,32 +78,19 @@ export const AMAZON_LORDS = Object.freeze([
     attackDuration: 1.4,
   }),
 ]);
-export const AMAZON_BOSS_INSTANCES = Object.freeze([
-  Object.freeze({
-    id: "amazon_thunderbarbel",
-    kind: "thunderbarbel",
-    home: Object.freeze([0, -98, -560]),
-    radius: 78,
-    maxCenterY: -65,
-    persistentDefeat: true,
+export const AMAZON_BOSS_INSTANCES = Object.freeze(
+  ["thunderbarbel", "yacumama", "rootjaw"].map((kind) => {
+    const site = AMAZON_LORD_SITES[kind];
+    return Object.freeze({
+      id: site.id,
+      kind,
+      home: site.home,
+      radius: site.radius,
+      maxCenterY: site.maxCenterY,
+      persistentDefeat: true,
+    });
   }),
-  Object.freeze({
-    id: "amazon_serpent",
-    kind: "yacumama",
-    home: Object.freeze(amazonAnchor(-1, -760, 245)),
-    radius: 88,
-    maxCenterY: -150,
-    persistentDefeat: true,
-  }),
-  Object.freeze({
-    id: "amazon_rootjaw",
-    kind: "rootjaw",
-    home: Object.freeze(amazonAnchor(1, -1040, 340)),
-    radius: 93,
-    maxCenterY: -225,
-    persistentDefeat: true,
-  }),
-]);
+);
 export const AMAZON_LORD_DESCRIPTIONS = Object.freeze({
   thunderbarbel: {
     name: "雷须鲶王",

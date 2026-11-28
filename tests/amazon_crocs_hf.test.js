@@ -160,10 +160,10 @@ for (const kind of kinds) {
 test("Amazon crocodilian stock, lengths and original abilities remain exact", () => {
   const species = getRegionSpecies("amazon");
   for (const [kind, length, population] of [
-    ["black_caiman", 5.4, 5],
-    ["saltwater_crocodile", 6.4, 4],
-    ["purussaurus", 12.5, 8],
-    ["rootback_colossus", 27, 3],
+    ["black_caiman", 5.4, 12],
+    ["saltwater_crocodile", 6.4, 10],
+    ["purussaurus", 12.5, 14],
+    ["rootback_colossus", 27, 6],
   ]) {
     const s = species.find((x) => x.kind === kind);
     assert.equal(s.length, length);

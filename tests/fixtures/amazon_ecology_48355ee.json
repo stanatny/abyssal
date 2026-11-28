@@ -1,0 +1,562 @@
+{
+  "sourceCommit": "48355ee57587dddde8f9a7c18f1e7e94cc1361d1",
+  "scope": "Immutable pre-expansion nursery profiles and per-individual gameplay/reward values; no local oracle required at test time.",
+  "ordinaryKinds": 20,
+  "ordinaryPopulation": 409,
+  "nurseryPopulation": 170,
+  "nurseryProfiles": [
+    {
+      "kind": "neon_tetra",
+      "profile": {
+        "anchor": [-34, -18, 70],
+        "count": 9,
+        "depthMin": 8,
+        "depthMax": 30,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "neon_tetra",
+      "profile": {
+        "anchor": [30, -21, 55],
+        "count": 9,
+        "depthMin": 11,
+        "depthMax": 33,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "neon_tetra",
+      "profile": {
+        "anchor": [-40, -22, 10],
+        "count": 9,
+        "depthMin": 12,
+        "depthMax": 34,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "neon_tetra",
+      "profile": {
+        "anchor": [34, -25, -45],
+        "count": 9,
+        "depthMin": 15,
+        "depthMax": 37,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "amazon_discus",
+      "profile": {
+        "anchor": [-26, -22, 62],
+        "count": 9,
+        "depthMin": 12,
+        "depthMax": 34,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "amazon_discus",
+      "profile": {
+        "anchor": [38, -25, 47],
+        "count": 9,
+        "depthMin": 15,
+        "depthMax": 37,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "amazon_discus",
+      "profile": {
+        "anchor": [-32, -26, 2],
+        "count": 9,
+        "depthMin": 16,
+        "depthMax": 38,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "amazon_discus",
+      "profile": {
+        "anchor": [42, -29, -53],
+        "count": 9,
+        "depthMin": 19,
+        "depthMax": 41,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "silver_hatchet",
+      "profile": {
+        "anchor": [-65, -12, 85],
+        "count": 11,
+        "depthMin": 5,
+        "depthMax": 24,
+        "fixedHabitat": true,
+        "nurseryResident": false,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "silver_hatchet",
+      "profile": {
+        "anchor": [65, -13, 25],
+        "count": 11,
+        "depthMin": 5,
+        "depthMax": 25,
+        "fixedHabitat": true,
+        "nurseryResident": false,
+        "densityLimit": 12
+      }
+    },
+    {
+      "kind": "armored_cory",
+      "profile": {
+        "anchor": [-43, -26, 70],
+        "count": 8,
+        "depthMin": 16,
+        "depthMax": 38,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "armored_cory",
+      "profile": {
+        "anchor": [21, -29, 55],
+        "count": 8,
+        "depthMin": 19,
+        "depthMax": 41,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "armored_cory",
+      "profile": {
+        "anchor": [-49, -30, 10],
+        "count": 8,
+        "depthMin": 20,
+        "depthMax": 42,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "armored_cory",
+      "profile": {
+        "anchor": [25, -33, -45],
+        "count": 8,
+        "depthMin": 23,
+        "depthMax": 45,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "amazon_pacu",
+      "profile": {
+        "anchor": [-27.200000000000003, -23, 55],
+        "count": 8,
+        "depthMin": 13,
+        "depthMax": 35,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "amazon_pacu",
+      "profile": {
+        "anchor": [24, -26, 40],
+        "count": 8,
+        "depthMin": 16,
+        "depthMax": 38,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "amazon_pacu",
+      "profile": {
+        "anchor": [-32, -27, -5],
+        "count": 8,
+        "depthMin": 17,
+        "depthMax": 39,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "amazon_pacu",
+      "profile": {
+        "anchor": [27.200000000000003, -30, -60],
+        "count": 8,
+        "depthMin": 20,
+        "depthMax": 42,
+        "fixedHabitat": true,
+        "nurseryResident": true,
+        "densityLimit": 11
+      }
+    },
+    {
+      "kind": "amazon_river_turtle",
+      "profile": {
+        "anchor": [-52, -25, 65],
+        "count": 6,
+        "depthMin": 15,
+        "depthMax": 37,
+        "fixedHabitat": true,
+        "nurseryResident": false,
+        "densityLimit": 7
+      }
+    },
+    {
+      "kind": "amazon_river_turtle",
+      "profile": {
+        "anchor": [44, -27, 15],
+        "count": 6,
+        "depthMin": 17,
+        "depthMax": 39,
+        "fixedHabitat": true,
+        "nurseryResident": false,
+        "densityLimit": 7
+      }
+    }
+  ],
+  "individualRules": [
+    {
+      "kind": "neon_tetra",
+      "length": 0.12,
+      "speed": 1.6,
+      "nutrition": 8,
+      "growth": 0.018,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 7,
+      "freshwater": true
+    },
+    {
+      "kind": "amazon_discus",
+      "length": 0.35,
+      "speed": 1.7,
+      "nutrition": 8,
+      "growth": 0.018,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 7,
+      "freshwater": true
+    },
+    {
+      "kind": "silver_hatchet",
+      "length": 0.2,
+      "speed": 2.2,
+      "nutrition": 8,
+      "growth": 0.018,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 7,
+      "freshwater": true
+    },
+    {
+      "kind": "armored_cory",
+      "length": 0.28,
+      "speed": 1.5,
+      "nutrition": 8,
+      "growth": 0.018,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 6,
+      "freshwater": true
+    },
+    {
+      "kind": "amazon_pacu",
+      "length": 1.65,
+      "speed": 2.7,
+      "nutrition": 22.95,
+      "growth": 0.11658750000000001,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 6,
+      "freshwater": true
+    },
+    {
+      "kind": "silver_arowana",
+      "length": 1.2,
+      "speed": 3.4,
+      "nutrition": 21.6,
+      "growth": 0.09359999999999999,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 4,
+      "freshwater": true
+    },
+    {
+      "kind": "arapaima",
+      "length": 3.1,
+      "speed": 4.5,
+      "nutrition": 27.3,
+      "growth": 0.20137222222222223,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 4,
+      "freshwater": true
+    },
+    {
+      "kind": "redtail_catfish",
+      "length": 2.2,
+      "speed": 3,
+      "nutrition": 24.6,
+      "growth": 0.14682222222222224,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 4,
+      "freshwater": true
+    },
+    {
+      "kind": "amazon_river_turtle",
+      "length": 1.1,
+      "speed": 1.5,
+      "nutrition": 21.3,
+      "growth": 0.08870555555555557,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 4,
+      "freshwater": true
+    },
+    {
+      "kind": "red_piranha",
+      "length": 0.55,
+      "speed": 6,
+      "nutrition": 8,
+      "growth": 0.018,
+      "category": "hunter",
+      "predator": true,
+      "schoolSize": 1,
+      "freshwater": true
+    },
+    {
+      "kind": "electric_eel",
+      "length": 2.5,
+      "speed": 6.2,
+      "nutrition": 25.5,
+      "growth": 0.16430555555555557,
+      "category": "hunter",
+      "predator": true,
+      "schoolSize": 1,
+      "hunterAbility": "river_shock",
+      "freshwater": true
+    },
+    {
+      "kind": "river_stingray",
+      "length": 1.6,
+      "speed": 5.5,
+      "nutrition": 22.8,
+      "growth": 0.11395555555555556,
+      "category": "hunter",
+      "predator": true,
+      "schoolSize": 1,
+      "freshwater": true
+    },
+    {
+      "kind": "black_caiman",
+      "length": 5.4,
+      "speed": 14,
+      "nutrition": 34.2,
+      "growth": 0.3694,
+      "category": "hunter",
+      "predator": true,
+      "schoolSize": 1,
+      "hunterAbility": "shark",
+      "freshwater": true
+    },
+    {
+      "kind": "green_anaconda",
+      "length": 8.2,
+      "speed": 15,
+      "nutrition": 42.599999999999994,
+      "growth": 0.6294888888888888,
+      "category": "hunter",
+      "predator": true,
+      "schoolSize": 1,
+      "freshwater": true
+    },
+    {
+      "kind": "saltwater_crocodile",
+      "length": 6.4,
+      "speed": 16,
+      "nutrition": 37.2,
+      "growth": 0.45528888888888885,
+      "category": "hunter",
+      "predator": true,
+      "schoolSize": 1,
+      "hunterAbility": "shark",
+      "freshwater": true
+    },
+    {
+      "kind": "titanoboa",
+      "length": 13,
+      "speed": 21,
+      "nutrition": 57,
+      "growth": 1.2172222222222222,
+      "category": "ancient",
+      "predator": true,
+      "schoolSize": 1,
+      "extinct": true,
+      "freshwater": true
+    },
+    {
+      "kind": "purussaurus",
+      "length": 12.5,
+      "speed": 23,
+      "nutrition": 55.5,
+      "growth": 1.147638888888889,
+      "category": "ancient",
+      "predator": true,
+      "schoolSize": 1,
+      "extinct": true,
+      "freshwater": true
+    },
+    {
+      "kind": "stupendemys",
+      "length": 7,
+      "speed": 4,
+      "nutrition": 39,
+      "growth": 0.5105555555555557,
+      "category": "ancient",
+      "predator": false,
+      "schoolSize": 1,
+      "extinct": true,
+      "freshwater": true
+    },
+    {
+      "kind": "flood_arapaima",
+      "length": 7.8,
+      "speed": 6.2,
+      "nutrition": 41.4,
+      "growth": 0.5886,
+      "category": "shoal",
+      "predator": false,
+      "schoolSize": 4,
+      "freshwater": true
+    },
+    {
+      "kind": "rootback_colossus",
+      "length": 27,
+      "speed": 31,
+      "nutrition": 99,
+      "growth": 3.9550000000000005,
+      "category": "ancient",
+      "predator": true,
+      "schoolSize": 1,
+      "hunterAbility": "shark",
+      "extinct": false,
+      "freshwater": true
+    }
+  ],
+  "lordRules": [
+    {
+      "kind": "thunderbarbel",
+      "label": "雷沼主宰 · 雷须鲶王",
+      "freshwater": true,
+      "length": 46,
+      "health": 210,
+      "minAttackLength": 25,
+      "speed": 33,
+      "engageRange": 110,
+      "lockWindow": 0.7,
+      "projectileSpeed": 62,
+      "damage": 34,
+      "ability": "volley",
+      "nutrition": 100,
+      "growth": 30,
+      "tier": 3,
+      "windupDuration": 2.3,
+      "attackDuration": 1.8,
+      "volleyInterval": 0.5,
+      "projectileHitMessage": "雷须电弧命中 · 横移或借沉根遮挡后续放电",
+      "abilityColors": {
+        "volley": 14278562
+      },
+      "skillLabels": {
+        "volley": "雷须三连击"
+      },
+      "skillTips": {
+        "volley": "长须亮起后分拍放电 · 横向变向，借沉根阻断电弧"
+      }
+    },
+    {
+      "kind": "yacumama",
+      "label": "河母主宰 · 雅库玛玛",
+      "freshwater": true,
+      "worldNavigation": true,
+      "navigationRecovery": "swim",
+      "navigationSway": 4,
+      "length": 57,
+      "health": 210,
+      "minAttackLength": 25,
+      "speed": 34,
+      "engageRange": 112,
+      "lockWindow": 0.8,
+      "abilityRadius": 42,
+      "damage": 38,
+      "ability": "vortex",
+      "nutrition": 100,
+      "growth": 30,
+      "tier": 3,
+      "windupDuration": 2.1,
+      "attackDuration": 2.3
+    },
+    {
+      "kind": "rootjaw",
+      "label": "沉根主宰 · 根颚君王",
+      "freshwater": true,
+      "worldNavigation": true,
+      "navigationRecovery": "swim",
+      "navigationSway": 2,
+      "length": 49,
+      "health": 210,
+      "minAttackLength": 25,
+      "speed": 35,
+      "engageRange": 116,
+      "lockWindow": 0.7,
+      "chargeSpeed": 85,
+      "chargeBodyContact": true,
+      "chargeHandlesContact": true,
+      "damage": 42,
+      "ability": "charge",
+      "nutrition": 100,
+      "growth": 30,
+      "tier": 3,
+      "windupDuration": 2,
+      "attackDuration": 1.4
+    }
+  ],
+  "wetAreaGrid": {
+    "step": 10,
+    "floorBelow": 4,
+    "area": 975500
+  }
+}

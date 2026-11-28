@@ -151,13 +151,13 @@ test("final Amazon skin edges do not stretch into isolated spikes", () => {
     assert.ok(ratio < 2.3, `${kind} edge stretch ${ratio}`);
   }
 });
-test("last four Amazon ordinary kinds keep their existing ecological contract", () => {
+test("last four Amazon kinds keep lengths and speeds with expanded river inventory", () => {
   const species = getRegionSpecies("amazon");
   for (const [k, length, population, speed] of [
-    ["green_anaconda", 8.2, 5, 15],
-    ["titanoboa", 13, 8, 21],
-    ["stupendemys", 7, 9, 4],
-    ["flood_arapaima", 7.8, 36, 6.2],
+    ["green_anaconda", 8.2, 11, 15],
+    ["titanoboa", 13, 14, 21],
+    ["stupendemys", 7, 14, 4],
+    ["flood_arapaima", 7.8, 108, 6.2],
   ]) {
     const s = species.find((s) => s.kind === k);
     assert.equal(s.length, length);
