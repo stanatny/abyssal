@@ -155,9 +155,9 @@ test("last four Amazon kinds keep lengths and speeds with expanded river invento
   const species = getRegionSpecies("amazon");
   for (const [k, length, population, speed] of [
     ["green_anaconda", 8.2, 11, 15],
-    ["titanoboa", 13, 14, 21],
+    ["titanoboa", 13, 23, 21],
     ["stupendemys", 7, 14, 4],
-    ["flood_arapaima", 7.8, 108, 6.2],
+    ["flood_arapaima", 7.8, 324, 6.2],
   ]) {
     const s = species.find((s) => s.kind === k);
     assert.equal(s.length, length);

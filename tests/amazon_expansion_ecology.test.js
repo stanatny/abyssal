@@ -177,7 +177,7 @@ test("Larger wet area retains at least the published biological density and dist
       if (amazonSeabedHeight(x, z) < baseline.wetAreaGrid.floorBelow)
         wetArea += grid * grid;
   const residents = population();
-  assert.ok(residents.length >= 1000 && residents.length <= 1150);
+  assert.ok(residents.length >= 1129 && residents.length <= 1500);
   assert.ok(wetArea > baseline.wetAreaGrid.area * 2);
   assert.ok(
     residents.length / wetArea >=

@@ -460,11 +460,14 @@ test("The rendered island roof and lowest floor agree with gameplay samplers", (
   }
   assert.equal(
     species.reduce((n, s) => n + s.population, 0),
-    1129,
+    1483,
   );
   for (const kind of ["silver_arowana", "arapaima", "redtail_catfish"]) {
     const s = species.find((s) => s.kind === kind);
-    assert.equal(s.schoolProfiles.length, 14);
+    assert.equal(
+      s.schoolProfiles.length,
+      kind === "arapaima" ? 26 : kind === "redtail_catfish" ? 22 : 14,
+    );
     assert.equal(
       s.schoolProfiles.filter(
         (p) =>

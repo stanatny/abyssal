@@ -6,9 +6,9 @@
 
 一款单人 3D 生存探索游戏。在八个世界中捕食、成长、躲避猎手并挑战巨兽，从阳光下的珊瑚礁，一路探索外星海洋与神话云海。
 
-**v0.11.33**：探索扩充后的奥德赛海域，破解四座守卫风门，在风神埃俄罗斯脚下开启归航之路。[发布记录（英文）](docs/release_v0_11_33.md)。
+**v0.11.34**：探索扩大的亚马逊河与分层鱼群，沿撤离航线护送木卫二船员，体验更清晰的奇观标识和冲刺反馈。[更新说明](docs/release_v0_11_34.md)。
 
-[![夏威夷海域实机画面，摄于 ABYSSAL v0.11.28 英文界面](docs/images/abyssal_hawaii_v0_11_28.jpg)](https://stanatny.github.io/abyssal/)
+[![ABYSSAL v0.11.34 亚马逊河实机画面，英文界面](docs/images/abyssal_amazon_v0_11_34.png)](https://stanatny.github.io/abyssal/)
 
 ## 开始游玩
 
@@ -26,7 +26,7 @@
 | **亚特兰蒂斯遗迹** | 寻找隐藏钥匙，破解随机抽取的环境机关，击败真正的守宝者并开启宝箱。           |
 | **百慕大三角**     | 探索风暴与沉船，击败四位领主；沿曲折巢穴深潜，抢取巨兽守护的晶核并原路逃离。 |
 | **马里亚纳海沟**   | 从 15 米起步，依次击败四位守关领主，抵达海沟底部。                           |
-| **亚马逊河**       | 沿雨林河道捕猎，战胜三位河道领主。                                           |
+| **亚马逊河**       | 探索曲折雨林河道和深潭，寻找分层鱼群，战胜三位河道领主。                     |
 | **木卫二冰下海洋** | 迎战三位冰下外星领主，沿标记航线护送船员救生舱到撤离接应站。                 |
 | **蓬莱仙境**       | 在神话山水间游泳、飞行，挑战四象神兽与御剑真君。                             |
 | **奥德赛迷航海域** | 探索神话海域，击败四位守卫、破解风门机关，在风神脚下开启归航之路。           |
@@ -79,6 +79,8 @@ npm run build
 
 ## 项目资料
 
+- [亚马逊分层生物密度 — 实现与验证](docs/amazon_feeding_layers_20261130.md)
+- [亚马逊生态密度——本地检查与发现](docs/amazon_density_audit_20261130.md)
 - [奇观徽章层次与主题色——本地验收](docs/guide_landmark_depth_20261130.md)
 - [奇观标识与乌贼被动说明——本地试玩检查](docs/guide_landmark_symbols_20261130.md)
 - [冲刺标识与洋流状态反馈——本地试玩检查](docs/bermuda_sprint_feedback_20261130.md)
@@ -86,7 +88,7 @@ npm run build
 - [三地图运行与性能检查——本地试玩候选](docs/three_map_runtime_review_20261127.md)
 - [斯库拉建筑避障与转向：本地验收记录](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [当前版本 — v0.11.33](docs/release_v0_11_33.md)
+- [当前版本 — v0.11.34](docs/release_v0_11_34.md)
 - [奥德赛海域扩充：设计与验证](docs/odyssey_map_expansion_20261124.md)
 - [四风试炼：已确认设计（英文）](docs/odyssey_four_winds_trial_plan_20261124.md) · [实现与验证记录（英文）](docs/odyssey_four_winds_implementation_20261124.md)
 - [亚马逊河扩图：本地验收记录](docs/amazon_river_redesign.md)

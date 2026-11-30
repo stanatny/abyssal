@@ -116,8 +116,7 @@ for (const [id, create] of Object.entries({
       const pop = population(getRegionSpecies(id), ocean);
       for (const b of getExpedition(id).region.bossInstances) {
         const center = new T.Vector3(...b.home),
-          // Expanded Amazon deliberately keeps two guards and recovery food
-          // outside its broad arenas, instead of the old compact 115 m ring.
+          // 扩大的亚马逊保留两只外围守卫及多层补给，不再使用旧的紧凑环形栖地。
           meals = checkSite(
             center,
             pop,
@@ -133,10 +132,24 @@ for (const [id, create] of Object.entries({
                 }
               : undefined,
           );
+        const innerMeals = meals.filter((e) => e.p.distanceTo(center) < 140);
+        const arenaLayer =
+          id === "amazon"
+            ? innerMeals.filter((e) => Math.abs(e.p.y - center.y) <= 30)
+            : innerMeals;
         assert.ok(
-          meals.filter((e) => e.p.distanceTo(center) < 140).length <= 4,
+          arenaLayer.length <= 4,
           `${b.id}: avoid a food pile inside the arena`,
         );
+        if (id === "amazon") {
+          // 深水补给不能被整列水体误判为堆叠；每个局部栖地仍限制集中度。
+          for (const meal of innerMeals)
+            assert.ok(
+              innerMeals.filter((e) => e.p.distanceTo(meal.p) <= 40).length <=
+                4,
+              `${b.id}: bounded local food cluster`,
+            );
+        }
       }
     } finally {
       ocean.dispose();

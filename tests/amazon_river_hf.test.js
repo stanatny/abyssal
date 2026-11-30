@@ -156,8 +156,8 @@ test("Expanded Amazon stock retains catalogue lengths and original region member
   for (const [kind, population, length] of [
     ["amazon_pacu", 122, 1.65],
     ["silver_arowana", 84, 1.2],
-    ["arapaima", 84, 3.1],
-    ["redtail_catfish", 84, 2.2],
+    ["arapaima", 156, 3.1],
+    ["redtail_catfish", 132, 2.2],
   ]) {
     const species = getRegionSpecies("amazon").find((s) => s.kind === kind);
     assert.equal(species.population, population);

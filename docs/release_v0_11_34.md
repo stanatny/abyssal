@@ -1,0 +1,33 @@
+# v0.11.34 — Amazon feeding layers and Europa crew rescue
+
+The player authorizes commit and push to main on 2026-11-30 and explicitly requests relevant README and descriptive updates. This release follows formal v0.11.33 / `e28d326`, combining accepted local checkpoints `691c92a`, `de620a9`, `2f6f1fd` and the delivered Amazon feeding-layer candidate `ed37e98f31e5ac4c`. Earlier candidate-only/no-push statements remain historical and are superseded for this accepted publication. No tag or separate GitHub Release is requested.
+
+**[Play ABYSSAL](https://stanatny.github.io/abyssal/)**. Choose Amazon River for the expanded rainforest or Europa for crew evacuation.
+
+## Published changes
+
+- **Amazon:** larger, deeper connected rainforest channels, oxbows, submerged-root passages and distinct dark-water regions. Final ordinary ecology is 1,483 across 20 kinds, plus one separate rare. The latest density addition preserves the accepted expansion’s exact 170-resident nursery and 1,129 habitat prefixes; 56 fixed six-fish schools and 18 deep 12.5/13 m resident prey fill audited food gaps. Large residents retain retaliation. The feeding-layer addition preserves shared hunger/nutrition/growth and the expansion’s already accepted spatial blackwater/silt murk.
+- **Europa:** the existing research-ship guardian starts the timed rescue at 25 m. Defeat automatically releases the larger crew capsule, which meets the player outside and follows a marked evacuation route. Guard it against real resident ambushes and ambient hunters, intercept eligible attackers with a genuine forward Sprint contact, use the single repair refuge and deliver it to the supported reception station. Final completion also requires 30 m and all three local lords. Five valid hits destroy the capsule; one hit is survivable.
+- **Europa art:** accepted generated hull/crew and research-ship parts, worn fractured interior surfaces, supported bay/reception details, fitted searchlights, thrust and wake replace the earlier simple presentation.
+- **Bermuda and Odyssey:** exact titan-wrist broad-phase/lava-connectivity work and Amazon height-query reuse reduce diagnosed overhead without changing hazards or AI frequency. Scylla uses forward arc navigation/recovery around solid buildings, preserving its original combat and turn contract.
+- **Player feedback:** effective Sprint and recovery update keyboard/touch feedback. Thirty distinct Guide landmark silhouettes have restored subject colors and layered framing. The Squid passive describes flexible turning and front/trailing-arm capture. Orca and Zombie Shark surfaces have the accepted softer, map-aware finish.
+
+Implementation evidence and limits remain in the [three-map runtime review](three_map_runtime_review_20261127.md), [Amazon expansion](amazon_river_redesign.md), [feeding-layer review](amazon_feeding_layers_20261130.md), [Europa fixed-route review](europa_rescue_fixed_route_20261130.md), [ship damage](europa_research_ship_damage_20261128.md), [Sprint feedback](bermuda_sprint_feedback_20261130.md), [Guide icons](guide_landmark_symbols_20261130.md), [Guide depth/color](guide_landmark_depth_20261130.md) and [player skin finish](player_skin_finish_20261129.md).
+
+## Source and publication gates
+
+The release preserves the exact delivered candidate's gameplay and all 698 source assets. Only the existing package/lock version, HTML footer and English footer translation change runtime inputs for v0.11.34. README pages, this record and current handoff/rules are updated for publication. Historical reviews retain their original evidence rather than being rewritten as new full-expedition claims.
+
+The previously compact Amazon lord-reserve test is checked against the accepted layered habitat data. A whole 140 m sphere no longer represents a food pile in a much deeper arena: additional food occupies distinct vertical layers. Release validation retains the original bound in the lord's same-water layer and checks local clustering separately for Amazon, preserving other maps' original assertion. Production habitat data is not reduced to satisfy the older test.
+
+Fresh local full regression completes 3,212 cases: **3,211 pass, zero fail and one executed pre-existing Bermuda TODO**. Full formatting, final changed-description formatting and the production build pass before the main push. All1,675 production/script inputs are fingerprinted: exactly four version-bearing inputs differ from the accepted candidate, with all1,671 other inputs and698 assets exact. A new ordinary English/High Amazon screenshot from the compiled release build replaces the older README hero in both languages. The unchanged Pages workflow independently installs Node22/Linux dependencies, reruns tests/check/build and deploys the exact pushed commit. Main is advanced only from the clean release worktree after checking origin; separate Amazon/Scylla working copies, all previews and immutable archives remain.
+
+The exact local command results, source/artifact fingerprints, main commit and workflow/deployment results are kept in the ignored release archive. Successful publication requires the matching Actions deployment and compiled public version/resource/native-flow verification; an HTTP200 or push alone is insufficient.
+
+## Verification boundaries
+
+The accepted Amazon candidate passes 193 affected checks, legal initial/replacement and adult-approach probes, real new-school capture/18-second replacement, real 30 m capture of a new large resident, pause/reset and repeated region switching. Two independent deep stations change from zero to 9/13 nearby NPC medians in bounded normally moving desktop observations. Controlled initial sizes/positions and corrected capped-nutrition assertions are disclosed; these are not natural whole-round growth or survival clears.
+
+Short paired High/Smooth desktop samples remain near60FPS, with whole-page normalized task time increasing15.86%–34.10% after additional stock. This is a cost increase, not a claimed optimization or a physical-phone/temperature result. The preview's successful fresh public startup takes65.46s and its same-context refresh10.50s; the earlier75s observation deadline failure is retained. Formal-site network timings are verified separately.
+
+Earlier native Europa delivery/interception and Bermuda puzzle/relic/escape recordings retain their labelled initial prerequisites, observers, cuts and limitations. The existing Bermuda direct-lava waiting-pocket TODO remains documented. Full-expedition balance, moving-escort frame cost, exact global resource convergence, physical-phone comfort, GPU timing and sustained heat are not established by this release's startup checks.

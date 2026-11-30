@@ -6,9 +6,9 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.33**: Explore the expanded Odyssean Sea, solve four guarded wind puzzles and open the homeward route beneath Aeolus. [Release notes](docs/release_v0_11_33.md).
+**v0.11.34**: Explore the larger Amazon with layered feeding habitats, protect Europa’s crew capsule along its evacuation route, and discover clearer landmark symbols and Sprint feedback. [Release notes](docs/release_v0_11_34.md).
 
-[![Live gameplay in Hawaiian Waters, captured from ABYSSAL v0.11.28](docs/images/abyssal_hawaii_v0_11_28.jpg)](https://stanatny.github.io/abyssal/)
+[![Live Amazon River gameplay from ABYSSAL v0.11.34, English interface](docs/images/abyssal_amazon_v0_11_34.png)](https://stanatny.github.io/abyssal/)
 
 ## Start playing
 
@@ -26,7 +26,7 @@ Desktop keyboard and mobile touch controls are supported. Select English or Simp
 | **Ruins of Atlantis** | Find a hidden key, solve a randomly selected environmental puzzle, defeat the true guardian and open the treasure chest. |
 | **Bermuda Triangle**  | Explore stormy wrecks, defeat four lords and descend into a winding slumber cave to steal its guarded heart and escape.  |
 | **Mariana Trench**    | Start at 15 m, defeat four ordered gatekeepers and reach the trench floor.                                               |
-| **Amazon River**      | Hunt through rainforest channels and overcome three river lords.                                                         |
+| **Amazon River**      | Explore winding rainforest channels and deep pools, find layered food habitats and overcome three river lords.           |
 | **Europa**            | Face three alien lords beneath the ice and guard a crew capsule along its marked evacuation route.                       |
 | **Penglai Sanctuary** | Swim and fly through mythic landscapes; challenge the Four Symbols and Sword Sage.                                       |
 | **Odyssean Sea**      | Explore a Greek-inspired sea, defeat four guardians, solve their wind puzzles and open the homeward route.               |
@@ -79,6 +79,8 @@ npm run build
 
 ## Project notes
 
+- [Amazon feeding layers — implementation and validation](docs/amazon_feeding_layers_20261130.md)
+- [Amazon ecology density — local audit and findings](docs/amazon_density_audit_20261130.md)
 - [Layered landmark medallions and theme colors — local review](docs/guide_landmark_depth_20261130.md)
 - [Distinct Guide landmarks and Squid passive — local review](docs/guide_landmark_symbols_20261130.md)
 - [Sprint control and current-lane feedback — local review](docs/bermuda_sprint_feedback_20261130.md)
@@ -86,7 +88,7 @@ npm run build
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.33](docs/release_v0_11_33.md)
+- [Current release — v0.11.34](docs/release_v0_11_34.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)

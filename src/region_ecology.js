@@ -4,6 +4,7 @@ import { ODYSSEY_SPECIES } from "./odyssey_species.js";
 import { PENGLAI_SPECIES } from "./penglai_species.js";
 import { disperseLargePrey } from "./large_prey_distribution.js";
 import { AMAZON_SPECIES } from "./amazon_species.js";
+import { addAmazonFeedingLayers } from "./amazon_feeding_layers.js";
 import {
   spreadFeedingSchools,
   densifyFeedingSchools,
@@ -238,7 +239,11 @@ const REGION_SPECIES = Object.freeze(
                 ? fitBermudaExpansionEcology(
                     fitRegionalLordHabitats(id, distributed),
                   )
-                : fitRegionalLordHabitats(id, distributed),
+                : id === "amazon"
+                  ? addAmazonFeedingLayers(
+                      fitRegionalLordHabitats(id, distributed),
+                    )
+                  : fitRegionalLordHabitats(id, distributed),
       ];
     }),
   ),

@@ -162,7 +162,7 @@ test("Amazon crocodilian stock, lengths and original abilities remain exact", ()
   for (const [kind, length, population] of [
     ["black_caiman", 5.4, 12],
     ["saltwater_crocodile", 6.4, 10],
-    ["purussaurus", 12.5, 14],
+    ["purussaurus", 12.5, 23],
     ["rootback_colossus", 27, 6],
   ]) {
     const s = species.find((x) => x.kind === kind);
