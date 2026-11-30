@@ -101,16 +101,6 @@ function textureEnvironment(t, { fail = () => false, decodeBitmap } = {}) {
   );
   return { requests, images };
 }
-async function waitForDecoders(pending, count) {
-  for (let i = 0; pending.length < count && i < 1000; i++)
-    await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(
-    pending.length,
-    count,
-    "Every requested real atlas reached decode",
-  );
-}
-
 function assertSourceMaterial(asset) {
   const source = asset.data.sourceMaterial,
     material = asset.material;
@@ -430,60 +420,83 @@ test("A complete network failure retains a visible vertex-colored ship and canno
   }
 });
 
-test("Late decoding releases private bitmap data without reviving a dead ship or poisoning a fresh owner", async (t) => {
-  const pending = [],
-    images = [];
-  textureEnvironment(t, {
-    decodeBitmap: (blob) =>
-      new Promise((resolve) =>
-        pending.push(() => {
-          const image = {
-            ...webpSize(blob.bytes),
-            file: blob.file,
-            closed: 0,
-            close() {
-              this.closed++;
-            },
-          };
-          images.push(image);
-          resolve(image);
+test(
+  "Late decoding releases private bitmap data without reviving a dead ship or poisoning a fresh owner",
+  { timeout: 10000 },
+  async (t) => {
+    const pending = [],
+      images = [];
+    let decodersReady;
+    const nextDecodersReady = () =>
+      new Promise((resolve) => {
+        decodersReady = resolve;
+      });
+    textureEnvironment(t, {
+      decodeBitmap: (blob) =>
+        new Promise((resolve) => {
+          pending.push(() => {
+            const image = {
+              ...webpSize(blob.bytes),
+              file: blob.file,
+              closed: 0,
+              close() {
+                this.closed++;
+              },
+            };
+            images.push(image);
+            resolve(image);
+          });
+          // 每一代都等待两个真实图集进入解码，再验证销毁和新拥有者隔离。
+          if (pending.length === 2) decodersReady();
         }),
+    });
+    const old = acquireEuropaResearchShipSkin(),
+      oldMaterial = old.material,
+      geometryDisposed = old.root.children.map((part) =>
+        observeDispose(part.geometry),
       ),
-  });
-  const old = acquireEuropaResearchShipSkin(),
-    oldMaterial = old.material,
-    geometryDisposed = old.root.children.map((part) =>
-      observeDispose(part.geometry),
-    ),
-    materialDisposed = observeDispose(oldMaterial);
-  let fresh;
-  try {
-    const oldPending = old.prepare();
-    await waitForDecoders(pending, 2);
-    old.release();
-    fresh = acquireEuropaResearchShipSkin();
-    assert.notEqual(fresh.material, oldMaterial);
-    pending.splice(0).forEach((finish) => finish());
-    assert.equal(await oldPending, false);
-    assert.equal(oldMaterial.map, null);
-    assert.equal(oldMaterial.metalnessMap, null);
-    assert.equal(oldMaterial.roughnessMap, null);
-    assert.ok(geometryDisposed.every((count) => count() === 1));
-    assert.equal(materialDisposed(), 1);
-    assert.ok(images.every((image) => image.closed === 1));
-    assert.equal(fresh.prepare.state, "idle");
-    const freshPending = fresh.prepare();
-    await waitForDecoders(pending, 2);
-    pending.splice(0).forEach((finish) => finish());
-    assert.equal(await freshPending, true);
-    old.release();
-    assert.equal(fresh.prepare.state, "ready");
-    assertSourceMaterial(fresh);
-    fresh.release();
-    assert.ok(images.every((image) => image.closed === 1));
-  } finally {
-    pending.splice(0).forEach((finish) => finish());
-    old.release();
-    fresh?.release();
-  }
-});
+      materialDisposed = observeDispose(oldMaterial);
+    let fresh;
+    try {
+      const oldDecodersReady = nextDecodersReady();
+      const oldPending = old.prepare();
+      await oldDecodersReady;
+      assert.equal(
+        pending.length,
+        2,
+        "Every requested real atlas reached decode",
+      );
+      old.release();
+      fresh = acquireEuropaResearchShipSkin();
+      assert.notEqual(fresh.material, oldMaterial);
+      pending.splice(0).forEach((finish) => finish());
+      assert.equal(await oldPending, false);
+      assert.equal(oldMaterial.map, null);
+      assert.equal(oldMaterial.metalnessMap, null);
+      assert.equal(oldMaterial.roughnessMap, null);
+      assert.ok(geometryDisposed.every((count) => count() === 1));
+      assert.equal(materialDisposed(), 1);
+      assert.ok(images.every((image) => image.closed === 1));
+      assert.equal(fresh.prepare.state, "idle");
+      const freshDecodersReady = nextDecodersReady();
+      const freshPending = fresh.prepare();
+      await freshDecodersReady;
+      assert.equal(
+        pending.length,
+        2,
+        "Every requested real atlas reached decode",
+      );
+      pending.splice(0).forEach((finish) => finish());
+      assert.equal(await freshPending, true);
+      old.release();
+      assert.equal(fresh.prepare.state, "ready");
+      assertSourceMaterial(fresh);
+      fresh.release();
+      assert.ok(images.every((image) => image.closed === 1));
+    } finally {
+      pending.splice(0).forEach((finish) => finish());
+      old.release();
+      fresh?.release();
+    }
+  },
+);

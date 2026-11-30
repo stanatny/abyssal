@@ -378,51 +378,60 @@ test("A missing surface atlas preserves the already loaded hull color and retry 
   }
 });
 
-test("Late bitmap decoding cannot resurrect a released hull or leak either atlas", async (t) => {
-  const pending = [],
-    images = [];
-  textureEnvironment(t, {
-    decode: () =>
-      new Promise((resolve) =>
-        pending.push(() => {
-          const image = {
-            closed: 0,
-            close() {
-              this.closed++;
-            },
-          };
-          images.push(image);
-          resolve(image);
+test(
+  "Late bitmap decoding cannot resurrect a released hull or leak either atlas",
+  { timeout: 10000 },
+  async (t) => {
+    const pending = [],
+      images = [];
+    let decodersReady;
+    const bothDecodersReady = new Promise((resolve) => {
+      decodersReady = resolve;
+    });
+    textureEnvironment(t, {
+      decode: () =>
+        new Promise((resolve) => {
+          pending.push(() => {
+            const image = {
+              closed: 0,
+              close() {
+                this.closed++;
+              },
+            };
+            images.push(image);
+            resolve(image);
+          });
+          // 等待真实读取后的两次解码进入，不用事件循环次数猜测磁盘完成时刻。
+          if (pending.length === 2) decodersReady();
         }),
-      ),
-  });
-  const asset = acquireEuropaRescueCapsuleHull(),
-    material = asset.mesh.material;
-  const geometryDisposed = observeDispose(asset.mesh.geometry),
-    materialDisposed = observeDispose(material);
-  try {
-    const preparing = asset.prepare();
-    for (let attempt = 0; pending.length < 2 && attempt < 100; attempt++)
-      await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(
-      pending.length,
-      2,
-      "Both local atlases reached decoder fixture",
-    );
-    asset.release();
-    asset.release();
-    pending.splice(0).forEach((finish) => finish());
-    assert.equal(await preparing, false);
-    assert.equal(material.map, null);
-    assert.equal(material.metalnessMap, null);
-    assert.equal(material.roughnessMap, null);
-    assert.equal(geometryDisposed(), 1);
-    assert.equal(materialDisposed(), 1);
-    assert.equal(images.length, 2);
-    assert.ok(images.every((image) => image.closed === 1));
-    assert.equal(await asset.prepare(), false);
-  } finally {
-    pending.splice(0).forEach((finish) => finish());
-    asset.release();
-  }
-});
+    });
+    const asset = acquireEuropaRescueCapsuleHull(),
+      material = asset.mesh.material;
+    const geometryDisposed = observeDispose(asset.mesh.geometry),
+      materialDisposed = observeDispose(material);
+    try {
+      const preparing = asset.prepare();
+      await bothDecodersReady;
+      assert.equal(
+        pending.length,
+        2,
+        "Both local atlases reached decoder fixture",
+      );
+      asset.release();
+      asset.release();
+      pending.splice(0).forEach((finish) => finish());
+      assert.equal(await preparing, false);
+      assert.equal(material.map, null);
+      assert.equal(material.metalnessMap, null);
+      assert.equal(material.roughnessMap, null);
+      assert.equal(geometryDisposed(), 1);
+      assert.equal(materialDisposed(), 1);
+      assert.equal(images.length, 2);
+      assert.ok(images.every((image) => image.closed === 1));
+      assert.equal(await asset.prepare(), false);
+    } finally {
+      pending.splice(0).forEach((finish) => finish());
+      asset.release();
+    }
+  },
+);
