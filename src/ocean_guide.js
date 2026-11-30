@@ -1,3 +1,4 @@
+import { guideLandmarkIconMarkup } from "./guide_landmark_icons.js";
 import { oceanCurrentGuideEntry } from "./ocean_current_catalog.js";
 import { bermudaCaveGuideEntries } from "./bermuda_cave_guide.js";
 import {
@@ -687,7 +688,7 @@ export function createOceanGuide(trigger) {
   dialog.setAttribute("aria-labelledby", "guide-title");
   setMarkup(
     dialog,
-    tr`<div class="guide-heading"><div><div class="guide-eyebrow">THE OCEAN ARCHIVE / 海洋档案</div><h2 id="guide-title">海洋图鉴</h2></div><button class="guide-close" autofocus aria-label="关闭海洋图鉴">关闭 <kbd>ESC</kbd></button></div><div class="guide-filters" role="group" aria-label="按档案分类筛选"></div><div class="guide-content"><aside class="guide-sidebar"><label for="guide-search">检索生物与奖励</label><input id="guide-search" type="search" placeholder="生物、奖励或能力" autocomplete="off"><div class="guide-list" aria-label="档案列表"></div></aside><section class="guide-detail" aria-label="当前档案资料"><div class="guide-preview" aria-label="生物三维展示"><span class="guide-specimen-tag">LIVE SPECIMEN / 可拖动旋转</span><div class="guide-variant-controls" role="group" aria-label="预览成年人物" hidden><span>人物外观</span><button type="button" data-human-sex="male" aria-pressed="true">男性</button><button type="button" data-human-sex="female" aria-pressed="false">女性</button></div><div class="guide-reward-display" hidden><div class="guide-eyebrow">OCEAN REWARDS / 海洋奖励</div><div class="guide-reward-orb" aria-hidden="true"><span></span></div><b class="guide-reward-effect"></b><small>在海洋中触碰拾取</small></div></div><div class="guide-info" aria-live="polite"></div></section></div><div class="guide-footer">本作生态、幻想生物与海洋奖励<span>← → 切换档案 · 生物可拖动旋转</span></div>`,
+    tr`<div class="guide-heading"><div><div class="guide-eyebrow">THE OCEAN ARCHIVE / 海洋档案</div><h2 id="guide-title">海洋图鉴</h2></div><button class="guide-close" autofocus aria-label="关闭海洋图鉴">关闭 <kbd>ESC</kbd></button></div><div class="guide-filters" role="group" aria-label="按档案分类筛选"></div><div class="guide-content"><aside class="guide-sidebar"><label for="guide-search">检索生物与奖励</label><input id="guide-search" type="search" placeholder="生物、奖励或能力" autocomplete="off"><div class="guide-list" aria-label="档案列表"></div></aside><section class="guide-detail" aria-label="当前档案资料"><div class="guide-preview" aria-label="生物三维展示"><span class="guide-specimen-tag">LIVE SPECIMEN / 可拖动旋转</span><div class="guide-variant-controls" role="group" aria-label="预览成年人物" hidden><span>人物外观</span><button type="button" data-human-sex="male" aria-pressed="true">男性</button><button type="button" data-human-sex="female" aria-pressed="false">女性</button></div><div class="guide-reward-display" hidden><div class="guide-eyebrow">OCEAN REWARDS / 海洋奖励</div><div class="guide-reward-orb" aria-hidden="true"><span></span></div><div class="guide-landmark-symbol" aria-hidden="true" hidden></div><b class="guide-reward-effect"></b><small>在海洋中触碰拾取</small></div></div><div class="guide-info" aria-live="polite"></div></section></div><div class="guide-footer">本作生态、幻想生物与海洋奖励<span>← → 切换档案 · 生物可拖动旋转</span></div>`,
   );
   document.body.append(dialog);
   const regionRow = document.createElement("div");
@@ -722,6 +723,8 @@ export function createOceanGuide(trigger) {
     preview = dialog.querySelector(".guide-preview"),
     variants = dialog.querySelector(".guide-variant-controls"),
     rewardDisplay = dialog.querySelector(".guide-reward-display"),
+    rewardOrb = dialog.querySelector(".guide-reward-orb"),
+    landmarkSymbol = dialog.querySelector(".guide-landmark-symbol"),
     input = dialog.querySelector("input");
   let selectedRegion = "hawaii",
     regionScope = "current",
@@ -941,6 +944,15 @@ export function createOceanGuide(trigger) {
           button,
           tr`<i></i><span><b>${entry.name}</b><small>${entry.role}</small></span><em>${entry.size}</em>`,
         );
+        const landmarkIcon =
+          entry.category === "hazard" ? guideLandmarkIconMarkup(entry.id) : "";
+        if (landmarkIcon) {
+          button.classList.add("is-landmark-entry");
+          const marker = button.querySelector("i");
+          marker.className = "guide-entry-landmark";
+          marker.setAttribute("aria-hidden", "true");
+          setMarkup(marker, landmarkIcon);
+        }
         button.addEventListener("click", () => select(entry));
         entries.append(button);
       }
@@ -949,6 +961,8 @@ export function createOceanGuide(trigger) {
       list.textContent = t("没有找到档案，试试生物、奖励或能力关键词。");
       setMarkup(info, t("当前筛选无结果。"));
       preview.hidden = true;
+      setMarkup(landmarkSymbol, "");
+      landmarkSymbol.hidden = true;
       if (model) model.visible = false;
       return;
     }
@@ -1060,7 +1074,12 @@ export function createOceanGuide(trigger) {
     dialog.style.setProperty("--specimen", entry.color);
     preview.hidden = false;
     const isHazard = entry.category === "hazard";
+    const landmarkIcon = isHazard ? guideLandmarkIconMarkup(entry.id) : "";
     const isReward = entry.category === "reward" || isHazard;
+    preview.classList.toggle("is-landmark", Boolean(landmarkIcon));
+    landmarkSymbol.hidden = !landmarkIcon;
+    rewardOrb.hidden = Boolean(landmarkIcon);
+    setMarkup(landmarkSymbol, landmarkIcon);
     const isPerson = ["swimmer", "diver"].includes(entry.kind);
     variants.hidden = !isPerson;
     preview.classList.toggle("has-variants", isPerson);
@@ -1073,16 +1092,19 @@ export function createOceanGuide(trigger) {
     preview.setAttribute(
       "aria-label",
       t(
-        isReward
-          ? tr`${entry.name}奖励标识`
-          : isPerson
-            ? tr`${entry.name} · ${humanSex === "female" ? "女性" : "男性"}模型`
-            : "生物三维展示",
+        isHazard
+          ? [entry.name, t("海域奇观与危险")].join(" · ")
+          : isReward
+            ? tr`${entry.name}奖励标识`
+            : isPerson
+              ? tr`${entry.name} · ${humanSex === "female" ? "女性" : "男性"}模型`
+              : "生物三维展示",
       ),
     );
     rewardDisplay.hidden = !isReward;
     dragging = false;
     if (isReward) {
+      const effect = entry.effect || entry.ability || entry.role || entry.name;
       textureRequest++;
       textureStatus.hidden = true;
       if (model) model.visible = false;
@@ -1095,17 +1117,16 @@ export function createOceanGuide(trigger) {
       rewardDisplay.querySelector(".guide-reward-orb span").textContent = t(
         entry.symbol,
       );
-      rewardDisplay.querySelector(".guide-reward-effect").textContent = t(
-        entry.effect,
-      );
+      rewardDisplay.querySelector(".guide-reward-effect").textContent =
+        t(effect);
       setMarkup(
         info,
-        tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><div class="guide-facts"><div><small>持续时间</small><b>${entry.size}</b></div><div><small>获取方式</small><b>触碰拾取</b></div></div><h4>${entry.effect}</h4><p>${entry.text}</p><div class="guide-advice"><b>使用建议</b><p>${entry.counter}</p></div>`,
+        tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><div class="guide-facts"><div><small>持续时间</small><b>${entry.size}</b></div><div><small>获取方式</small><b>触碰拾取</b></div></div><h4>${effect}</h4><p>${entry.text}</p><div class="guide-advice"><b>使用建议</b><p>${entry.counter}</p></div>`,
       );
       if (isHazard)
         setMarkup(
           info,
-          tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><h4>${entry.effect}</h4><p>${entry.text}</p><div class="guide-advice"><b>生存建议</b><p>${entry.counter}</p></div>`,
+          tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><h4>${effect}</h4><p>${entry.text}</p><div class="guide-advice"><b>生存建议</b><p>${entry.counter}</p></div>`,
         );
       showRegionalFacts(entry);
       return;

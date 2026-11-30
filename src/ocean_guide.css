@@ -1128,3 +1128,281 @@
 .ocean-guide .guide-texture-status[hidden] {
   display: none;
 }
+
+/* 同一地标轮廓在列表与详情中复用；选中态不再旋转语义图形。 */
+.ocean-guide .guide-entry.is-landmark-entry {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 3px;
+}
+.guide-entry .guide-entry-landmark,
+.guide-entry[aria-pressed="true"] .guide-entry-landmark {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: none;
+  color: var(--archive-body);
+  transform: none;
+  pointer-events: none;
+}
+.guide-entry[aria-pressed="true"] .guide-entry-landmark {
+  color: var(--archive-selected-ink);
+}
+.guide-entry.is-landmark-entry > span,
+.guide-entry.is-landmark-entry > em {
+  grid-column: 2;
+}
+.guide-entry.is-landmark-entry > em {
+  white-space: normal;
+  line-height: 1.4;
+}
+.guide-landmark-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+/* 静态徽章用独立底座承托语义图形；尺寸固定成圆，窄高视口保留滚动。 */
+/* Three.js画布自带内联display；静态展牌必须覆盖它，避免自动高度被画布撑开。 */
+.guide-preview.is-landmark > canvas {
+  display: none !important;
+}
+.guide-preview.is-landmark::before {
+  inset: 12% 8%;
+}
+.guide-preview.is-landmark .guide-reward-display {
+  justify-content: flex-start;
+  gap: 0;
+  padding: 28px 24px 34px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--archive-scrollbar) transparent;
+}
+.guide-preview.is-landmark .guide-reward-display > .guide-eyebrow {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  margin: auto 0 18px;
+  font-size: 9px;
+  letter-spacing: 1.8px;
+  line-height: 1.5;
+}
+.guide-preview.is-landmark .guide-reward-display > .guide-eyebrow::before,
+.guide-preview.is-landmark .guide-reward-display > .guide-eyebrow::after {
+  content: "";
+  width: 22px;
+  border-top: 1px solid var(--archive-control-line);
+}
+.guide-landmark-symbol {
+  --landmark-size: 176px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--landmark-size);
+  width: var(--landmark-size);
+  height: var(--landmark-size);
+  padding: calc(var(--landmark-size) * 0.15);
+  margin: 10px 0 25px;
+  border: 1px solid var(--archive-reward-line);
+  border-radius: 50%;
+  color: var(--specimen);
+  background:
+    radial-gradient(circle at 34% 22%, #ffffff0a, transparent 68%),
+    var(--archive-reward-bg);
+  box-shadow:
+    0 15px 30px var(--archive-reward-shadow),
+    inset 0 1px 0 #ffffff26,
+    inset 0 -9px 20px #00121833;
+}
+.guide-landmark-symbol::before,
+.guide-landmark-symbol::after {
+  content: "";
+  position: absolute;
+  border: 1px solid var(--archive-reward-line);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.guide-landmark-symbol::before {
+  inset: -10px;
+  box-shadow: 0 0 0 4px var(--archive-control);
+}
+.guide-landmark-symbol::after {
+  inset: 11px;
+  border-color: var(--archive-reward-inner);
+}
+.guide-landmark-symbol > .guide-landmark-icon {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 2px 3px #00191d59);
+}
+.guide-preview.is-landmark .guide-reward-effect {
+  flex-shrink: 0;
+  max-width: 90%;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: 0.5px;
+}
+.guide-preview.is-landmark .guide-reward-display > small {
+  flex-shrink: 0;
+  max-width: 90%;
+  margin: 13px 0 auto;
+  padding: 5px 11px;
+  border: 1px solid var(--archive-line);
+  border-radius: 20px;
+  background: var(--archive-control);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.6px;
+}
+.guide-landmark-symbol[hidden],
+.guide-reward-orb[hidden] {
+  display: none;
+}
+@media (max-width: 1120px) {
+  .guide-preview.is-landmark {
+    --landmark-card-min: 340px;
+    height: auto;
+    min-height: var(--landmark-card-min);
+  }
+  .guide-preview.is-landmark .guide-reward-display {
+    height: auto;
+    min-height: var(--landmark-card-min);
+    overflow: visible;
+  }
+}
+@media (max-width: 650px) {
+  .guide-entry.is-landmark-entry {
+    width: 180px;
+    min-width: 180px;
+  }
+  .guide-preview.is-landmark {
+    --landmark-card-min: 270px;
+  }
+  .guide-preview.is-landmark::before {
+    display: none;
+  }
+  .guide-preview.is-landmark .guide-reward-display {
+    padding: 21px 18px 29px;
+  }
+  .guide-preview.is-landmark .guide-reward-display > .guide-eyebrow {
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 8px;
+    letter-spacing: 1.3px;
+  }
+  .guide-landmark-symbol {
+    --landmark-size: 104px;
+    margin: 8px 0 20px;
+  }
+  .guide-landmark-symbol::before {
+    inset: -8px;
+    box-shadow: 0 0 0 3px var(--archive-control);
+  }
+  .guide-landmark-symbol::after {
+    inset: 7px;
+  }
+  .guide-preview.is-landmark .guide-reward-effect {
+    max-width: 96%;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .guide-preview.is-landmark .guide-reward-display > small {
+    max-width: 96%;
+    margin-top: 9px;
+    padding: 4px 9px;
+    font-size: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .guide-preview.is-landmark {
+    --landmark-card-min: 250px;
+  }
+  .guide-landmark-symbol {
+    --landmark-size: 92px;
+  }
+  .guide-preview.is-landmark .guide-reward-effect {
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) and (min-width: 501px) {
+  .guide-preview.is-landmark {
+    --landmark-card-min: clamp(120px, calc(100dvh - 220px), 240px);
+    height: auto;
+    min-height: var(--landmark-card-min);
+  }
+  .guide-preview.is-landmark::before {
+    display: none;
+  }
+  .guide-preview.is-landmark .guide-reward-display {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    height: auto;
+    min-height: var(--landmark-card-min);
+    column-gap: 24px;
+    row-gap: 7px;
+    padding: 17px 24px;
+    overflow: visible;
+    text-align: left;
+  }
+  .guide-preview.is-landmark .guide-landmark-symbol {
+    --landmark-size: 88px;
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    justify-self: center;
+    margin: 0;
+  }
+  .guide-preview.is-landmark .guide-reward-display > .guide-eyebrow,
+  .guide-preview.is-landmark .guide-reward-effect,
+  .guide-preview.is-landmark .guide-reward-display > small {
+    grid-column: 2;
+    justify-self: start;
+    max-width: 100%;
+    margin: 0;
+  }
+  .guide-preview.is-landmark .guide-reward-display > .guide-eyebrow {
+    gap: 7px;
+    justify-content: flex-start;
+    font-size: 8px;
+  }
+  .guide-preview.is-landmark .guide-reward-display > .guide-eyebrow::before,
+  .guide-preview.is-landmark .guide-reward-display > .guide-eyebrow::after {
+    display: none;
+  }
+  .guide-preview.is-landmark .guide-reward-effect {
+    font-size: 14px;
+  }
+  .guide-preview.is-landmark .guide-reward-display > small {
+    padding: 3px 9px;
+    font-size: 9px;
+  }
+  .guide-entry.is-landmark-entry {
+    width: 100%;
+    min-width: 0;
+  }
+}
+@media (forced-colors: active) {
+  .guide-landmark-symbol,
+  .guide-landmark-symbol::before,
+  .guide-landmark-symbol::after {
+    border-color: CanvasText;
+    color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+  .guide-landmark-symbol > .guide-landmark-icon {
+    filter: none;
+  }
+}

@@ -79,12 +79,14 @@ npm run build
 
 ## Project notes
 
+- [Layered landmark medallions and theme colors — local review](docs/guide_landmark_depth_20261130.md)
+- [Distinct Guide landmarks and Squid passive — local review](docs/guide_landmark_symbols_20261130.md)
 - [Sprint control and current-lane feedback — local review](docs/bermuda_sprint_feedback_20261130.md)
 - [Europa fixed-route rescue and protected evacuation — local review](docs/europa_rescue_fixed_route_20261130.md)
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.32](docs/release_v0_11_32.md)
+- [Current release — v0.11.33](docs/release_v0_11_33.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)

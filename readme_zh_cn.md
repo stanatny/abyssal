@@ -79,12 +79,14 @@ npm run build
 
 ## 项目资料
 
+- [奇观徽章层次与主题色——本地验收](docs/guide_landmark_depth_20261130.md)
+- [奇观标识与乌贼被动说明——本地试玩检查](docs/guide_landmark_symbols_20261130.md)
 - [冲刺标识与洋流状态反馈——本地试玩检查](docs/bermuda_sprint_feedback_20261130.md)
 - [木卫二固定航线营救与护航——本地试玩候选](docs/europa_rescue_fixed_route_20261130.md)
 - [三地图运行与性能检查——本地试玩候选](docs/three_map_runtime_review_20261127.md)
 - [斯库拉建筑避障与转向：本地验收记录](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [当前版本 — v0.11.32](docs/release_v0_11_32.md)
+- [当前版本 — v0.11.33](docs/release_v0_11_33.md)
 - [奥德赛海域扩充：设计与验证](docs/odyssey_map_expansion_20261124.md)
 - [四风试炼：已确认设计（英文）](docs/odyssey_four_winds_trial_plan_20261124.md) · [实现与验证记录（英文）](docs/odyssey_four_winds_implementation_20261124.md)
 - [亚马逊河扩图：本地验收记录](docs/amazon_river_redesign.md)

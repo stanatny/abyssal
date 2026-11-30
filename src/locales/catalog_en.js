@@ -254,8 +254,8 @@ export const CATALOG_EN = Object.freeze({
   "水下喷墨，让90米内正在追击的猎手迷失并停留10秒，同时沿当前方向喷射逃离。冲刺受地形阻挡，冷却60秒。":
     "Release ink underwater to disorient pursuing hunters within 90 m and hold them in place for 10 seconds, while jetting away in your current direction. Terrain blocks the burst. Cooldown: 60 seconds.",
   柔躯回旋: "Flexible Turning",
-  "未冲刺时左右转向和上浮/下潜转向更快；冲刺时恢复常规转向速度。松开方向仍保持当前游向。":
-    "Turn left/right and pitch up/down faster when not sprinting; sprinting restores normal turn speed. Releasing directional input keeps your current heading.",
+  "柔软身躯使未冲刺时的左右、上下转向更快，冲刺时恢复常规转向。行进前端与身后腕部都能接触捕获较小猎物，包括从侧后方追近的可食生物；障碍物会阻断捕食。松开方向仍保持当前游向。":
+    "A flexible body lets you turn left/right and pitch up/down faster when not sprinting; sprinting restores normal turn speed. Both the leading end and trailing arms catch smaller prey on contact, including edible creatures approaching from the sides or rear. Obstacles block capture. Releasing directional input keeps your current heading.",
   夏威夷海域: "Hawaiian Waters",
   "从阳光海滩潜入火山深渊。本期全部生物都在这里；这是幻想改编海域。":
     "Dive from sunlit beaches into a volcanic abyss. Every creature in this release lives here, in a fantasy adaptation of the region.",
