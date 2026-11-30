@@ -27,7 +27,7 @@ Desktop keyboard and mobile touch controls are supported. Select English or Simp
 | **Bermuda Triangle**  | Explore stormy wrecks, defeat four lords and descend into a winding slumber cave to steal its guarded heart and escape.  |
 | **Mariana Trench**    | Start at 15 m, defeat four ordered gatekeepers and reach the trench floor.                                               |
 | **Amazon River**      | Hunt through rainforest channels and overcome three river lords.                                                         |
-| **Europa**            | Explore an alien ocean beneath the ice and face three lords.                                                             |
+| **Europa**            | Face three alien lords beneath the ice and guard a crew capsule along its marked evacuation route.                       |
 | **Penglai Sanctuary** | Swim and fly through mythic landscapes; challenge the Four Symbols and Sword Sage.                                       |
 | **Odyssean Sea**      | Explore a Greek-inspired sea, defeat four guardians, solve their wind puzzles and open the homeward route.               |
 
@@ -79,6 +79,8 @@ npm run build
 
 ## Project notes
 
+- [Sprint control and current-lane feedback — local review](docs/bermuda_sprint_feedback_20261130.md)
+- [Europa fixed-route rescue and protected evacuation — local review](docs/europa_rescue_fixed_route_20261130.md)
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 

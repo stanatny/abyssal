@@ -161,7 +161,7 @@ export const REGIONS = Object.freeze(
       world: EUROPA_WORLD,
       ecologyKind: "alien",
       description:
-        "冰壳之下，盐脉与热泉孕育着幻想外星生命。探索五层栖地，挑战盐晶君王、辉渊巡狩者与星渊织母。",
+        "冰壳之下，盐脉与热泉孕育着幻想外星生命。探索五层栖地，挑战三位领主，限时救出科考船员并护送救生舱安全归航。",
       speciesKinds: REGION_SPECIES_KINDS.europa,
       bossKinds: ["abyss_weaver", "lumen_stalker", "brine_regent"],
       bossInstances: [

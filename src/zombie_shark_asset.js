@@ -6,12 +6,26 @@ import packed from "./assets/models/zombie_shark_mesh.json" with { type: "json" 
 // 尾柄结束后整片尾鳍只随同一骨骼摆动，不能把上/下叶沿Z再折成多段。
 const stations = [-0.04, 0.1, 0.23, 0.315];
 let geometry;
-const material = new THREE.MeshStandardMaterial({
+const material = new THREE.MeshPhysicalMaterial({
   color: 0x8a9694,
-  roughness: 0.78,
+  roughness: 0.76,
   metalness: 0,
+  ior: 1.4,
+  specularIntensity: 0.5,
 });
 material.name = "zombie_shark_torn_hide";
+// 原图的绿色通道乘积会把大半皮肤变成光面；保留组织差异并限定实际粗糙度。
+material.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <roughnessmap_fragment>",
+    `#include <roughnessmap_fragment>
+    #ifdef USE_ROUGHNESSMAP
+      float hideRoughness = roughnessFactor / max(roughness, 0.0001);
+      roughnessFactor = mix(0.58, 0.82, smoothstep(0.3, 0.8, hideRoughness));
+    #endif`,
+  );
+};
+material.customProgramCacheKey = () => "zombie_shark_marine_hide_v1";
 export const prepareZombieSharkMaterials = createMaterialPreparation(
   [
     {

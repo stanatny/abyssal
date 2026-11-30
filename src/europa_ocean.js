@@ -1,3 +1,4 @@
+import { createEuropaRescue } from "./europa_rescue.js";
 import { acquireEuropaSceneryAsset } from "./europa_scenery_asset.js";
 import {
   addEuropaGeologySurface,
@@ -624,8 +625,16 @@ export function* createEuropaOceanSteps(parent) {
       researchWreck: wreck,
       mineralHabitats: minerals.clusters,
       lightSources,
-      update(time, position, dt = 0, highQuality = true) {
+      update(
+        time,
+        position,
+        dt = 0,
+        highQuality = true,
+        cameraPosition,
+        reducedMotion = false,
+      ) {
         if (disposed) return;
+        result.rescue?.update(time, dt, reducedMotion);
         colonyTime.value = time;
         if (
           lastColonyView.distanceToSquared(position) > 64 ||
@@ -665,6 +674,7 @@ export function* createEuropaOceanSteps(parent) {
       dispose() {
         if (disposed) return;
         disposed = true;
+        result.rescue?.dispose();
         worldRoot.removeFromParent();
         worldRoot.traverse((n) => {
           if (n.isInstancedMesh) n.dispose();
@@ -675,6 +685,15 @@ export function* createEuropaOceanSteps(parent) {
         worldRoot.clear();
       },
     };
+    result.rescue = scope.own(createEuropaRescue(result));
+    colliders.push(...result.rescue.art.colliders);
+    const prepareEnvironment = worldRoot.userData.prepareMaterials;
+    worldRoot.userData.prepareMaterials = (options) =>
+      Promise.all([
+        prepareEnvironment?.(options),
+        result.rescue.prepareMaterials?.(options),
+      ]);
+    lightSources.push(...(result.rescue.art.lightSources || []));
     return scope.finish(result);
   } finally {
     scope.close();

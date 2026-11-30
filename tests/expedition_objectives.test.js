@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   createExpeditionObjective,
   advanceExpeditionObjective,
+  expeditionObjectiveHint,
   REGION_OBJECTIVES,
 } from "../src/expedition_objectives.js";
 import { REGIONS } from "../src/expedition_config.js";
@@ -14,6 +15,8 @@ import {
 } from "../src/simulation.js";
 import { getRegionSpecies } from "../src/region_ecology.js";
 import { BOSS_SPECIES } from "../src/boss_rules.js";
+import { europaGuideEntries } from "../src/europa_guide.js";
+import { getLanguage, setLanguage, t } from "../src/i18n.js";
 
 function fixture(id, random = () => 0.5) {
   const region = REGIONS.find((r) => r.id === id);
@@ -242,4 +245,114 @@ test("Bermuda relic is persistent but never substitutes for a lord, life or grow
   const other = fixture("amazon");
   other.step({ titanRelicCollected: true });
   assert.equal(other.state.titanRelicCollected, false);
+});
+
+test("Europa accepts only a living rescue completion, preserves delivery, and requires a fresh rescue in a new round", () => {
+  const delivered = { regionId: "europa", phase: "rescued", rescued: true };
+  for (const status of [
+    { ...delivered, phase: "escort" },
+    { ...delivered, phase: "boarding" },
+    { ...delivered, rescued: false },
+    { ...delivered, regionId: "amazon" },
+  ]) {
+    const f = fixture("europa");
+    for (const boss of f.bosses) boss.state.defeated = true;
+    assert.equal(f.step({ europaRescue: status }).won, false);
+    assert.equal(f.state.crewRescued, false);
+  }
+  for (const flag of ["dead", "timedOut"]) {
+    const f = fixture("europa");
+    f.player[flag] = true;
+    f.step({ europaRescue: delivered });
+    assert.equal(f.state.crewRescued, false);
+  }
+  const f = fixture("europa");
+  assert.equal(REGION_OBJECTIVES.europa.kind, "lords_and_rescue");
+  assert.equal(f.state.crewRescued, false);
+  assert.equal(f.state.crewRescueFailed, false);
+  f.player.length = 29.9;
+  assert.equal(f.step({ europaRescue: delivered }).won, false);
+  for (const boss of f.bosses) boss.state.defeated = true;
+  f.step({ europaRescue: { regionId: "europa", phase: "idle" } });
+  assert.equal(f.state.crewRescued, true);
+  assert.equal(f.player.won, false);
+  f.player.length = 30;
+  assert.equal(f.step().won, true);
+  assert.equal(fixture("europa").state.crewRescued, false);
+});
+
+test("Europa rescue failure dominates conflicting delivery and stays isolated from other expeditions", () => {
+  const delivered = { regionId: "europa", phase: "rescued", rescued: true };
+  for (const failed of [
+    { ...delivered, failed: true },
+    { ...delivered, phase: "failed" },
+  ]) {
+    const f = fixture("europa");
+    for (const boss of f.bosses) boss.state.defeated = true;
+    assert.equal(f.step({ europaRescue: failed }).won, false);
+    assert.equal(f.state.crewRescueFailed, true);
+    assert.equal(f.state.crewRescued, false);
+    assert.equal(f.step({ europaRescue: delivered }).won, false);
+    assert.equal(f.player.expeditionComplete, false);
+  }
+  const f = fixture("europa");
+  f.step({
+    europaRescue: { regionId: "odyssey", phase: "failed", failed: true },
+  });
+  assert.equal(f.state.crewRescueFailed, false);
+  for (const region of REGIONS.filter((r) => r.id !== "europa")) {
+    const other = fixture(region.id);
+    other.step({ europaRescue: delivered });
+    other.step({
+      europaRescue: { regionId: "europa", phase: "failed", failed: true },
+    });
+    assert.equal(other.state.crewRescued, false, region.id);
+    assert.equal(other.state.crewRescueFailed, false, region.id);
+  }
+});
+
+test("Europa rescue progress and guide instructions are available in both supported languages", () => {
+  const f = fixture("europa");
+  const hints = [expeditionObjectiveHint(f.state)];
+  f.step({
+    europaRescue: { regionId: "europa", phase: "rescued", rescued: true },
+  });
+  hints.push(expeditionObjectiveHint(f.state));
+  f.step({
+    europaRescue: { regionId: "europa", phase: "failed", failed: true },
+  });
+  hints.push(expeditionObjectiveHint(f.state));
+  for (const text of hints) {
+    assert.equal(
+      /[\u3400-\u9fff]/u.test(t(text, [], "en")),
+      false,
+      String(text?.key || text),
+    );
+    assert.ok(/[\u3400-\u9fff]/u.test(t(text, [], "zh-CN")));
+  }
+  const previous = getLanguage();
+  try {
+    for (const locale of ["en", "zh-CN"]) {
+      setLanguage(locale);
+      for (const entry of europaGuideEntries()) {
+        for (const field of [
+          "name",
+          "habitat",
+          "effect",
+          "text",
+          "counter",
+          "role",
+          "size",
+        ]) {
+          assert.equal(
+            /[\u3400-\u9fff]/u.test(t(entry[field])),
+            locale === "zh-CN",
+            entry.id + ": " + field,
+          );
+        }
+      }
+    }
+  } finally {
+    setLanguage(previous);
+  }
 });

@@ -112,7 +112,7 @@ test("Scaled hull, foot disks and debris remain supported across their complete 
   const point = new THREE.Vector3();
   try {
     let minHull = Infinity;
-    w.root.getObjectByName("wreck_pressure_hull").traverse((mesh) => {
+    w.generatedPressureSkin.root.traverse((mesh) => {
       if (!mesh.isMesh) return;
       const positions = mesh.geometry.attributes.position;
       for (let i = 0; i < positions.count; i++) {
@@ -342,7 +342,7 @@ test("Six compartments have physical bulkheads and a separate service loop with 
       bounds.min.x >= EUROPA_WORLD.minX && bounds.max.x <= EUROPA_WORLD.maxX,
     );
     const hullBounds = new THREE.Box3().setFromObject(
-      w.root.getObjectByName("wreck_pressure_hull"),
+      w.generatedPressureSkin.root,
     );
     assert.ok(Math.abs(hullBounds.max.x - hullBounds.min.x - 489.6) < 0.1);
   } finally {

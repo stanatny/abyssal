@@ -1,0 +1,38 @@
+{
+  "asset": "europa_rescue_crew",
+  "input": {
+    "kind": "Original project-generated reference; no external photograph or third-party artwork uploaded",
+    "sha256": "aed69decb456acf559cf9c89fddb5690cd3806492cec90de1e1bfeefd9b6bddf"
+  },
+  "provider": {
+    "model": "Microsoft TRELLIS.2-4B",
+    "modelRevision": "af44b45f2e35a493886929c6d786e563ec68364d",
+    "spaceRevision": "ebf60b20fc5a4607f90a1c11c0aab0ceeda5429d",
+    "modelCard": "https://huggingface.co/microsoft/TRELLIS.2-4B",
+    "space": "https://huggingface.co/spaces/microsoft/TRELLIS.2",
+    "code": "https://github.com/microsoft/TRELLIS.2",
+    "license": "MIT (model/code release; original generated inputs retained separately)",
+    "checkedAt": "2026-11-28"
+  },
+  "generation": {
+    "seed": 28112802,
+    "resolution": "1024",
+    "completed": true,
+    "rawGlbSha256": "7560a6084ea8bcb3158fd7757621517d7794046da73a3bb9466c9d962b7390ec",
+    "rawGlbBytes": 5476512,
+    "paidOverquotaUsed": 0
+  },
+  "conversion": {
+    "entrypoint": "scripts/prepare_europa_rescue_crew_hf_asset.mjs",
+    "triangles": 6484,
+    "vertices": 9357,
+    "finalTextureDimensions": [1024, 1024],
+    "sourceSha256": "7560a6084ea8bcb3158fd7757621517d7794046da73a3bb9466c9d962b7390ec",
+    "originalSourcePreserved": true,
+    "skinInstances": 3
+  },
+  "limits": [
+    "Single-image reconstruction infers unseen surfaces.",
+    "One new crew template is instantiated as three independently posed crew; it is not three separate generated people."
+  ]
+}

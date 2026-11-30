@@ -1,0 +1,21 @@
+{
+  "triangles": 17934,
+  "removedDegenerateTriangles": 0,
+  "vertices": 20855,
+  "samples": 350401,
+  "meanDistance": 0.0008167718210232697,
+  "projectionDistance": 0.05,
+  "maxDistance": 0.015049017565766007,
+  "p99Distance": 0.005411795934480739,
+  "atlas": {
+    "width": 1570,
+    "height": 1567,
+    "charts": 2667,
+    "vertices": 20855
+  },
+  "padding": {
+    "covered": 350319,
+    "preserved": 350319,
+    "changed": 698257
+  }
+}

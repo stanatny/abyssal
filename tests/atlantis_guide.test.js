@@ -94,7 +94,7 @@ test("the guide's full and regional catalogs agree with actual species and lord 
   const catalog = buildOceanCatalog();
   assert.equal(
     catalog.length,
-    187 + REGIONAL_RARES.length + PENGLAI_TRANSFORMATION_FORMS.length,
+    188 + REGIONAL_RARES.length + PENGLAI_TRANSFORMATION_FORMS.length,
   );
   assert.equal(
     catalog.filter((e) =>
@@ -108,6 +108,10 @@ test("the guide's full and regional catalogs agree with actual species and lord 
       ).length,
   );
   assert.equal(new Set(catalog.map((entry) => entry.id)).size, catalog.length);
+  assert.equal(
+    catalog.filter((entry) => entry.id === "europa_crew_rescue").length,
+    1,
+  );
   assert.deepEqual(
     kinds(ordinary(catalog)),
     kinds([...ALL_SPECIES, ...PENGLAI_TRANSFORMATION_FORMS]),

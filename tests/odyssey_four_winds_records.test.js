@@ -41,12 +41,12 @@ function completedRun(id, seconds = 100) {
   };
 }
 
-test("only Odyssey changes to the eye-and-reef record identity", () => {
+test("Odyssey keeps its eye-and-reef record identity alongside the independent Europa rescue ruleset", () => {
   assert.equal(runRuleset("odyssey"), currentRuleset);
   assert.equal(runRuleset("hawaii"), "currents-2026-10-30");
   assert.equal(runRuleset("bermuda"), "currents-2026-10-30");
   assert.equal(runRuleset("atlantis"), "atlantis-mural-2026-10-31");
-  assert.equal(runRuleset("europa"), "expedition-2026-10-14");
+  assert.equal(runRuleset("europa"), "europa-fixed-evacuation-2026-11-30");
   assert.equal(runRuleset("amazon"), "expedition-2026-10-14");
   assert.equal(runRuleset("mariana"), RUN_RULESET);
   assert.equal(runRuleset("penglai"), RUN_RULESET);

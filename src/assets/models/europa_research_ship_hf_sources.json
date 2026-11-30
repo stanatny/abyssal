@@ -1,0 +1,115 @@
+{
+  "asset": "europa_research_ship_fitted_pressure_skin",
+  "input": {
+    "kind": "Original project-generated open pressure-bay reference; no external photograph or third-party artwork uploaded",
+    "sha256": "3573623e496de95572e94e5fe6463c56f6644087b6535294a29bb520d6b86764"
+  },
+  "provider": {
+    "model": "Microsoft TRELLIS.2-4B",
+    "modelRevision": "af44b45f2e35a493886929c6d786e563ec68364d",
+    "spaceRevision": "ebf60b20fc5a4607f90a1c11c0aab0ceeda5429d",
+    "modelCard": "https://huggingface.co/microsoft/TRELLIS.2-4B",
+    "space": "https://huggingface.co/spaces/microsoft/TRELLIS.2",
+    "code": "https://github.com/microsoft/TRELLIS.2",
+    "license": "MIT (model/code release; original generated inputs retained separately)",
+    "checkedAt": "2026-11-28"
+  },
+  "generation": {
+    "seed": 28112804,
+    "resolution": "1024",
+    "completed": true,
+    "rawGlbSha256": "0d9da64874d98400dff064ba51190ad1c6e35aaf4b3b73df197a472651f275f3",
+    "rawGlbBytes": 6180760,
+    "paidOverquotaUsed": 0
+  },
+  "conversion": {
+    "entrypoint": "scripts/prepare_europa_research_ship_hf_asset.mjs",
+    "kind": "bay",
+    "yawRadians": 1.5707963267948966,
+    "targetTriangles": 12000,
+    "triangles": 31592,
+    "vertices": 39933,
+    "finalTextureDimensions": [2048, 2048],
+    "sourceSha256": "0d9da64874d98400dff064ba51190ad1c6e35aaf4b3b73df197a472651f275f3",
+    "preparedMeshSha256": "a93ea60d7e6cd08a7e2efb810642056554b1c50680ea4b05b527ecd2388721d6",
+    "originalSourcePreserved": true,
+    "normalization": "Y up; source rotated about +Y by yaw; original rotated local-Z extent is one unit",
+    "sourceNormalTreatment": {
+      "originalInvalidNormals": 9,
+      "repairedSourceNormals": 0,
+      "invalidNormalsOnlyOnRemovedFaces": 9,
+      "removedSourceDegenerateTriangles": 93,
+      "method": "Retain every valid source normal; remove geometric degenerate faces; recover only active zero normals from area-weighted adjacent triangle winding"
+    },
+    "pbrTransfer": {
+      "method": "watlas UV unwrap + same-source albedo/metallic-roughness transfer",
+      "samples": 1787828,
+      "meanSourceDistance": 0.000547007273314704,
+      "p99SourceDistance": 0.003564116566762108,
+      "maxSourceDistance": 0.010459004974256747,
+      "maximumAllowedSourceDistance": 0.05,
+      "channels": "Original albedo RGBA and G=roughness/B=metallic are reprojected together from the same rawGLB; material factors remain separate and apply once at runtime",
+      "upsampledFromPrior1KAtlas": false
+    },
+    "scope": "Prepared generated bay before six-room physical fit"
+  },
+  "fit": {
+    "entrypoint": "scripts/fit_europa_research_ship_hf_asset.mjs",
+    "preparedSourceSha256": "a93ea60d7e6cd08a7e2efb810642056554b1c50680ea4b05b527ecd2388721d6",
+    "rawFitterOutputSha256": "db6275e0c17966718d532f147552672985449bc11d25111ddc0ebd0afe686325",
+    "runtimePayloadSha256": "bc2f0728e2256d505464718e1c2000d3ed89fe864e64d32f008488688fca9800",
+    "runtimeSerialization": "Prettier formatting only after fitter output; parsed metadata and packed buffers are identical",
+    "method": "One measured projected central-span canonical-Z radial envelope shared by every longitudinal vertex and mapped monotonically into the parallel-offset pressure octagon; central source Z cropped per room, never stretched per room",
+    "normalMethod": "Area-weighted deformed face normals shared only at coincident positions with matching valid source-normal clusters and compatible geometric directions; opposing deformed faces stay split; source UV hard edges remain split",
+    "deckMethod": "All actual geometric upward-facing HF surfaces within the original finite flat-floor slab X[-26,26]/Y[-0.625,0.625] extracted and fitted to Y0.625, then exact non-overlapping XZ union; downward exterior floor and outside chamfers unchanged; original barycentric UV/PBR/color retained",
+    "triangles": 129872,
+    "vertices": 165255,
+    "parts": 6,
+    "drawSlots": 6,
+    "partCounts": [
+      {
+        "name": "europa_research_sample_archive_hf_shell",
+        "triangles": 24595,
+        "vertices": 31428
+      },
+      {
+        "name": "europa_research_command_hf_shell",
+        "triangles": 22208,
+        "vertices": 28121
+      },
+      {
+        "name": "europa_research_wet_laboratory_hf_shell",
+        "triangles": 20394,
+        "vertices": 25944
+      },
+      {
+        "name": "europa_research_living_quarters_hf_shell",
+        "triangles": 18647,
+        "vertices": 23666
+      },
+      {
+        "name": "europa_research_engineering_hf_shell",
+        "triangles": 19433,
+        "vertices": 24659
+      },
+      {
+        "name": "europa_research_probe_hangar_hf_shell",
+        "triangles": 24595,
+        "vertices": 31437
+      }
+    ],
+    "existingContactCount": 443,
+    "newContactShapesAdded": false
+  },
+  "retainedComponents": {
+    "earlierGeneratedCommandModule": "Existing wreck_damaged_command_module_hf from the earlier Europa scenery bow asset is retained; it is not a new output from this bay reconstruction",
+    "independentRuntimeHardware": "Coupling rings, bulkheads, doors, terrain feet, furnishings, rescue capsule and collision contacts are separately retained or fitted runtime components; they are not presented as newly generated bay surfaces"
+  },
+  "limits": [
+    "The first whole-ship reconstruction was preserved but not adopted because it hallucinated a duplicate aft branch; this fitted skin uses the separately reconstructed open pressure bay instead.",
+    "The rejected whole-ship source is retained at .local/research_ship_redraw_20261128/ship_attempt_01/ship_trellis_raw.glb, SHA256 bab7d6320b9092f0fdf802e6aa78c61d9b17d94b16237e823af0c45526389a5a.",
+    "The constrained source reduction target was12000 triangles, while the actual prepared bay retains31592 triangles to preserve source normals and hard seams. The actual final six-room fit has129872 triangles and165255 vertices across six draw slots; target counts are not presented as actual runtime cost.",
+    "Original source PBR maps and both newly reprojected runtime maps are2048 square. Working watlas dimensions differ from delivered texture dimensions.",
+    "This provenance does not establish final native visual, gameplay-route, performance or public-build acceptance."
+  ]
+}

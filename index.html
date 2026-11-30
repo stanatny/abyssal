@@ -157,6 +157,10 @@
             ><b id="length">3.0</b> / 30 m
             <span id="eaten">已捕食 0</span></small
           >
+          <div id="europa-rescue-status" hidden>
+            <small id="europa-rescue-label"></small>
+            <div class="rescue-track"><i id="europa-rescue-meter"></i></div>
+          </div>
           <small class="round-clock" id="round-clock">远征 30:00</small>
         </div>
       </div>
@@ -259,7 +263,7 @@
         </div>
         <div class="key-guide">
           <span><kbd>WASD</kbd> 转向</span
-          ><span><kbd>空格</kbd> 冲刺 <kbd>K</kbd> 慢游</span
+          ><span><kbd id="sprint-hint">空格</kbd> 冲刺 <kbd>K</kbd> 慢游</span
           ><span><kbd>J</kbd> 角色技能 · 接触自动捕食</span>
         </div>
       </div>
@@ -278,7 +282,14 @@
             <span>声呐</span><small id="touch-sonar-status">就绪</small>
           </button>
         </div>
-        <button id="touch-boost">冲刺</button>
+        <button
+          id="touch-boost"
+          type="button"
+          aria-pressed="false"
+          data-state="idle"
+        >
+          冲刺
+        </button>
         <button
           id="touch-slow"
           type="button"

@@ -1,0 +1,16 @@
+{
+  "asset": "europa_wreck_worn_coating",
+  "createdAt": "2026-11-28T08:04:26.677319+00:00",
+  "provider": "Built-in image generation tool; exact underlying model not exposed",
+  "purpose": "Flat diffuse/base-color coating only; real geometry provides the impact fractures and dents. Not a game screenshot, normal map, new HF mesh or baked-light render.",
+  "input": "Original project prompt; no external image uploaded",
+  "prompt": "Production game material texture, square 2048x2048, full bleed orthographic flat PBR BASE COLOR / DIFFUSE ALBEDO ONLY, for a crashed deep ice-ocean scientific spacecraft interior. A continuous old warm pale gray ceramic-painted metal surface. Convincing multi-scale wear: irregular wide patches of delaminated off-white paint revealing matte charcoal titanium and gray primer, battered frayed paint edges, thin scratches cutting through coating, occasional short directional abrasion clusters, subtle pressure-fluid streaking and muted gray-green mineral sediment near some worn patches. Medium weathering clearly visible at ordinary game camera distance: retain about 65 percent old pale coating, 20 percent irregular exposed dark substrate, 15 percent primer/scuffs/residue. Organic asymmetric small and medium irregular broken paint islands; damaged edges have actual visual layering but no drawn drop shadows. Restrained abandoned spacecraft material, not heavy orange ship rust, not a ruined stone wall. Color reference: light gray beige coating with dull cold dark graphite underneath. It must be a FLAT diffuse texture map that can wrap a real 3D wall or cabinet. Uniform neutral illumination, no baked reflections, no glossy highlights, no directional shading, no gradients caused by lighting, no perspective, no ambient occlusion, no cast shadows. No manufactured panel borders, no seams, no doors, no bolts, no wires, no cracks pretending to be deep holes, no objects, no text, no logos. Seamless tileable edges. High-frequency chipped coating fidelity plus clear medium-scale aging. Do not make a photographic room or a 3D rendered object; fill the whole square with the same material surface.",
+  "originalSha256": "39d4fa9b280ace9155a543e034c6905366f57efa63107246e89f6292bc0166bf",
+  "originalSize": [1254, 1254],
+  "runtimeSize": [1024, 1024],
+  "runtimeSha256": "cd268aaf118df9418b247b403433f9a6ec251ec869cc3422de63f7bb8d5ab7c6",
+  "runtimeBytes": 391818,
+  "processing": "Square resizing and WebP encoding only; no paint retouch or baked-light generation",
+  "mapping": "Shared authored ceramic material; deterministic per-part secondary UV crop strictly inside the source image (no wrapped texture seam). Original geometric UVs remain for edge wear. Existing HF hull/analyzer textures and materials are preserved.",
+  "lifecycle": "One privately owned texture per constructed ship, released through the existing material preparation lifecycle."
+}

@@ -1,0 +1,38 @@
+{
+  "asset": "europa_rescue_capsule",
+  "input": {
+    "kind": "Original project-generated reference; no external photograph or third-party artwork uploaded",
+    "sha256": "ee94bc131701daf8db9187340277321e80d9b87ca72530cd823f8ecad3e72771"
+  },
+  "provider": {
+    "model": "Microsoft TRELLIS.2-4B",
+    "modelRevision": "af44b45f2e35a493886929c6d786e563ec68364d",
+    "spaceRevision": "ebf60b20fc5a4607f90a1c11c0aab0ceeda5429d",
+    "modelCard": "https://huggingface.co/microsoft/TRELLIS.2-4B",
+    "space": "https://huggingface.co/spaces/microsoft/TRELLIS.2",
+    "code": "https://github.com/microsoft/TRELLIS.2",
+    "license": "MIT (model/code release; original generated inputs retained separately)",
+    "checkedAt": "2026-11-28"
+  },
+  "generation": {
+    "seed": 28112801,
+    "resolution": "1024",
+    "completed": true,
+    "rawGlbSha256": "54e925c380b54a525cbf4b6254568550abab68baf899b75f1c78897ef918fbb8",
+    "rawGlbBytes": 5089824,
+    "paidOverquotaUsed": 0
+  },
+  "conversion": {
+    "entrypoint": "scripts/prepare_europa_rescue_capsule_hf_asset.mjs",
+    "triangles": 17934,
+    "vertices": 20855,
+    "finalTextureDimensions": [1024, 1024],
+    "sourceSha256": "54e925c380b54a525cbf4b6254568550abab68baf899b75f1c78897ef918fbb8",
+    "originalSourcePreserved": true,
+    "skinInstances": 0
+  },
+  "limits": [
+    "Transparent canopy, seat fittings, restraints and instrument/status components are independently fitted runtime hardware; they are not presented as generated surfaces.",
+    "Original-color and metallic-roughness channels are reprojected to the same runtime1024 atlas."
+  ]
+}

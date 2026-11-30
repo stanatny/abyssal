@@ -10,9 +10,11 @@ import {
 const surface = organicSurface(
   "orca_hf_skin",
   new URL("./assets/models/orca_color.webp", import.meta.url),
-  0.62,
+  0.7,
   "orca",
 );
+// 保留湿润的掠射反光，压低覆盖黑色背部的大块塑料高光。
+surface.material.specularIntensity = 0.42;
 export const prepareOrcaMaterials = surface.prepare;
 const stations = [
   [0, 0, 0],

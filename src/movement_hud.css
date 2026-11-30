@@ -1,0 +1,44 @@
+/* 实际冲刺与体力恢复均以文字和轮廓表达，键盘与触控保持相同语义。 */
+#touch-boost[data-state="active"] {
+  border: 2px solid var(--mint);
+  background: #2a655d;
+  color: #f0fff4;
+  box-shadow:
+    inset 0 0 0 3px #8ce8d14d,
+    0 0 18px #7de8cc3d;
+  transform: none;
+  letter-spacing: 0;
+}
+#touch-boost[data-state="exhausted"] {
+  border: 2px dashed #d7b87c;
+  background: #3d352a;
+  color: #f2d7a6;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+#sprint-hint[data-state="active"] {
+  border-color: var(--mint);
+  background: #24584e;
+  color: #f0fff4;
+  box-shadow: inset 0 0 0 1px #8ce8d180;
+}
+#sprint-hint[data-state="exhausted"] {
+  border-color: #d7b87c;
+  border-style: dashed;
+  color: #f2d7a6;
+}
+.speed[data-state="active"] #speed {
+  color: var(--mint);
+}
+.speed[data-state="active"] #movement-mode {
+  border-color: var(--mint);
+}
+.speed[data-state="exhausted"] #movement-mode {
+  border-color: #d7b87c;
+  color: #f2d7a6;
+}
+#movement-mode {
+  max-width: min(230px, 46vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}

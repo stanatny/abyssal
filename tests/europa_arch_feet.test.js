@@ -44,11 +44,14 @@ test("Europa keeps all original arch curves and solids, closing only exposed fee
     heightAt = createTerrainSurface(ocean.root, { fallback: ocean.heightAt }),
     v = new THREE.Vector3();
   try {
+    const rescueSolids = new Set(ocean.rescue.art.colliders);
     const originalSolids = ocean.colliders.filter(
-        (c) => c.kind !== "arch_foot",
+        (c) => c.kind !== "arch_foot" && !rescueSolids.has(c),
       ),
       feetSolids = ocean.colliders.filter((c) => c.kind === "arch_foot");
     assert.equal(originalSolids.length, 822);
+    assert.ok(rescueSolids.size > 0);
+    assert.ok([...rescueSolids].every((c) => ocean.colliders.includes(c)));
     assert.equal(
       createHash("sha256").update(JSON.stringify(originalSolids)).digest("hex"),
       "38b0685f78ace5a23cf81179bfd749b8c07157fde1814b14ce9f089952352127",

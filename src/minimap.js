@@ -2,7 +2,7 @@ import {
   nearestWorldBoundary,
   BOUNDARY_NOTICE_DISTANCE,
 } from "./world_boundary.js";
-import { t, tr, setMarkup } from "./i18n.js";
+import { t, tr, setMarkup, message } from "./i18n.js";
 import { WORLD } from "./world_config.js";
 import { isNursery } from "./nursery_rules.js";
 import {
@@ -14,6 +14,10 @@ import { getRareClueDirection } from "./regional_rare_discovery.js";
 import { getSwimmingAttitude } from "./steering_rules.js";
 import { rareMarkerPalette } from "./regional_rare_palette.js";
 import { atlantisKeyNavigation } from "./atlantis_key_guidance.js";
+import {
+  europaRescueNavigationPresentation,
+  europaRescueMarkerPath,
+} from "./europa_rescue_navigation.js";
 import "./minimap.css";
 
 let nextMapId = 0;
@@ -40,6 +44,7 @@ export function createMinimap(container) {
   let previousCurrentRoutes = null;
   let previousContourWorld = null;
   let previousContourDepth = null;
+  let rescueMarkers = false;
   container.classList.add("minimap");
   container.setAttribute("role", "img");
   container.setAttribute(
@@ -68,7 +73,7 @@ export function createMinimap(container) {
     <text class="minimap-north" x="16" y="19">N ↑</text>
     <text class="minimap-zone" x="15" y="37">深</text>
     <text class="minimap-zone" x="77" y="81">浅</text>
-    <path class="minimap-home-route"/><path class="minimap-boundary"/>
+    <path class="minimap-rescue-route"/><path class="minimap-home-route"/><path class="minimap-boundary"/>
     <g class="minimap-rivers"></g><g class="minimap-currents"></g>
     <circle class="minimap-rare-area" visibility="hidden"/>
     <g class="minimap-waypoints"></g><g class="minimap-contacts"></g>
@@ -92,6 +97,10 @@ export function createMinimap(container) {
   );
   keyHint.append(...keyLines);
   container.append(keyHint);
+  const rescueLegend = document.createElement("div");
+  rescueLegend.className = "minimap-rescue-legend";
+  rescueLegend.hidden = true;
+  container.append(rescueLegend);
   container.style.setProperty("--rare-map-spectrum", `url(#${rareGradientId})`);
   const rareHint = container.querySelector(".minimap-rare-hint");
   const boundary = container.querySelector(".minimap-boundary");
@@ -106,6 +115,9 @@ export function createMinimap(container) {
 
   function reset() {
     keyHint.hidden = true;
+    rescueLegend.hidden = true;
+    delete container.dataset.rescueNavigation;
+    container.querySelector(".minimap-rescue-route").setAttribute("d", "");
     keyMarker.setAttribute("visibility", "hidden");
     snapshot = null;
     previousRareArea = previousRareWorld = null;
@@ -156,8 +168,35 @@ export function createMinimap(container) {
       currentRoutes = null,
       currentOpacity = 0,
       rareArea = null,
+      rescueNavigation = null,
     }) {
       if (disposed) return null;
+      const rescueGuide = europaRescueNavigationPresentation(rescueNavigation, {
+        position,
+        forward,
+        world,
+        fallbackHeading: snapshot?.heading || 0,
+      });
+      container.dataset.rescueNavigation = String(!!rescueGuide);
+      rescueLegend.hidden = !rescueGuide;
+      if (rescueGuide)
+        rescueLegend.textContent = t("● 会合 · ✚ 维修 · ▰ 救生舱 · ◆ 撤离站");
+      const rescueRoute =
+        rescueGuide && Array.isArray(rescueNavigation.route)
+          ? rescueNavigation.route
+          : [];
+      container.querySelector(".minimap-rescue-route").setAttribute(
+        "d",
+        rescueRoute
+          .map((value, i) => {
+            const point = Array.isArray(value)
+              ? { x: value[0], z: value[2] }
+              : value;
+            const p = projectMinimapPosition(point, world);
+            return `${i ? "L" : "M"} ${p.x} ${p.y}`;
+          })
+          .join(" "),
+      );
       const keyEntry = waypoints.find((w) => w.key && !w.open);
       keyHint.hidden = !keyEntry;
       keyMarker.setAttribute("visibility", keyEntry ? "visible" : "hidden");
@@ -306,15 +345,38 @@ export function createMinimap(container) {
       container.querySelector(".minimap-contours").style.opacity =
         waypoints.length || riverPaths ? "0" : "1";
       const waypointLayer = container.querySelector(".minimap-waypoints");
-      while (waypointLayer.children.length < waypoints.length) {
-        const dot = document.createElementNS(SVG_NAMESPACE, "circle");
+      const mapWaypoints = rescueGuide
+        ? rescueNavigation.markers || []
+        : waypoints;
+      if (rescueMarkers !== !!rescueGuide) {
+        waypointLayer.replaceChildren();
+        rescueMarkers = !!rescueGuide;
+      }
+      while (waypointLayer.children.length < mapWaypoints.length) {
+        const dot = document.createElementNS(
+          SVG_NAMESPACE,
+          rescueGuide ? "path" : "circle",
+        );
         waypointLayer.append(dot);
       }
-      while (waypointLayer.children.length > waypoints.length)
+      while (waypointLayer.children.length > mapWaypoints.length)
         waypointLayer.lastChild.remove();
-      waypoints.forEach((w, i) => {
-        const p = projectMinimapPosition(w, world),
+      mapWaypoints.forEach((entry, i) => {
+        const raw = entry.position || entry,
+          w = Array.isArray(raw) ? { x: raw[0], y: raw[1], z: raw[2] } : raw,
+          p = projectMinimapPosition(w, world),
           dot = waypointLayer.children[i];
+        if (rescueGuide) {
+          dot.setAttribute("d", europaRescueMarkerPath(entry.role));
+          dot.setAttribute("transform", `translate(${p.x} ${p.y})`);
+          dot.setAttribute(
+            "class",
+            `minimap-rescue-marker is-${entry.role || "rally"}`,
+          );
+          dot.setAttribute("aria-label", t(entry.name || "撤离航路下一站"));
+          dot.setAttribute("opacity", entry.open ? ".45" : ".95");
+          return;
+        }
         dot.setAttribute("cx", String(p.x));
         dot.setAttribute("cy", String(p.y));
         dot.setAttribute("r", "3");
@@ -345,10 +407,15 @@ export function createMinimap(container) {
       snapshot = getMinimapState({
         position,
         forward,
-        spawn,
+        spawn: rescueGuide ? rescueGuide.target : spawn,
         fallbackHeading: snapshot?.heading,
         world,
       });
+      if (rescueGuide) {
+        snapshot.homeLabel = rescueGuide.horizontalLabel;
+        snapshot.depthLabel = rescueGuide.vertical;
+        snapshot.rescueNavigation = true;
+      }
       container.querySelectorAll(".minimap-zone")[0].textContent = t(
         world.surfaceMode === "aether" ? "仙山" : "深",
       );
@@ -394,6 +461,12 @@ export function createMinimap(container) {
         tr`translate(${player.x} ${player.y}) rotate(${degrees(heading)})`,
       );
       homeMarker.setAttribute("visibility", "visible");
+      homeMarker.setAttribute(
+        "d",
+        rescueGuide
+          ? "M -4 -1 V -4 H -1 M 1 -4 H 4 V -1 M 4 1 V 4 H 1 M -1 4 H -4 V 1"
+          : "M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z",
+      );
       homeMarker.setAttribute("transform", tr`translate(${home.x} ${home.y})`);
       route.setAttribute(
         "d",
@@ -405,46 +478,49 @@ export function createMinimap(container) {
       container.dataset.nursery = String(nursery);
       depthLabel.textContent = t(nursery ? nurseryLabel : snapshot.depthLabel);
       const next = waypoints.find((w) => !w.open);
-      if (next && !nursery)
+      if (next && !nursery && !rescueGuide)
         depthLabel.textContent = t(
-          next.titan
-            ? next.escape
-              ? "撤离路线 · 前往洞口"
-              : next.entrance
-                ? "沉眠巢穴 · 洞口"
-                : next.relic
-                  ? "巢穴宝物 · 避开吐息水道"
-                  : tr`巢穴封印 ${next.index}/3`
-            : next.guardian
-              ? Math.abs(next.y - position.y) <= 3
-                ? "守卫 · 同层"
-                : next.y > position.y
-                  ? tr`守卫 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
-                  : tr`守卫 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
-              : next.mechanism
-                ? next.mural
-                  ? next.index
-                    ? tr`壁画寻路 · 第${next.index}道符印`
-                    : "壁画 · 月湾圣所上层"
-                  : next.light
-                    ? tr`光照镜塔 ${next.index}`
-                    : "机关 · 市集柱廊北段下层"
-                : next.key
-                  ? Math.abs(next.y - position.y) <= 3
-                    ? "钥匙建筑 · 同层"
-                    : next.y > position.y
-                      ? tr`钥匙建筑 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
-                      : tr`钥匙建筑 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
+          next.rescue
+            ? message`${next.name} · ${Math.round(Math.abs(next.y - position.y) * world.displayDepthScale)}m深度差`
+            : next.titan
+              ? next.escape
+                ? "撤离路线 · 前往洞口"
+                : next.entrance
+                  ? "沉眠巢穴 · 洞口"
                   : next.relic
+                    ? "巢穴宝物 · 避开吐息水道"
+                    : tr`巢穴封印 ${next.index}/3`
+              : next.guardian
+                ? Math.abs(next.y - position.y) <= 3
+                  ? "守卫 · 同层"
+                  : next.y > position.y
+                    ? tr`守卫 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
+                    : tr`守卫 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
+                : next.mechanism
+                  ? next.mural
+                    ? next.index
+                      ? tr`壁画寻路 · 第${next.index}道符印`
+                      : "壁画 · 月湾圣所上层"
+                    : next.light
+                      ? tr`光照镜塔 ${next.index}`
+                      : "机关 · 市集柱廊北段下层"
+                  : next.key
                     ? Math.abs(next.y - position.y) <= 3
-                      ? "圣珠 · 同层"
+                      ? "钥匙建筑 · 同层"
                       : next.y > position.y
-                        ? tr`圣珠 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
-                        : tr`圣珠 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
-                    : next.final
-                      ? tr`秘境 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`
-                      : tr`关卡 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`,
+                        ? tr`钥匙建筑 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
+                        : tr`钥匙建筑 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
+                    : next.relic
+                      ? Math.abs(next.y - position.y) <= 3
+                        ? "圣珠 · 同层"
+                        : next.y > position.y
+                          ? tr`圣珠 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
+                          : tr`圣珠 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
+                      : next.final
+                        ? tr`秘境 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`
+                        : tr`关卡 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`,
         );
+      if (rescueGuide) depthLabel.textContent = rescueGuide.vertical;
       const edge = nearestWorldBoundary(position, world);
       const nearEdge = edge.distance < BOUNDARY_NOTICE_DISTANCE;
       container.dataset.boundary = String(nearEdge);

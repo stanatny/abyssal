@@ -5,6 +5,7 @@ import { parseAst } from "rolldown/parseAst";
 import { message, t } from "../src/i18n.js";
 import { expeditionObjectiveHint } from "../src/expedition_objectives.js";
 import { prioritizeTitanEscapeHint } from "../src/bermuda_titan_hud.js";
+import { WORLD } from "../src/world_config.js";
 
 const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8"),
   declarations = parseAst(source).body;
@@ -24,7 +25,8 @@ const renderObjective = new Function(
   "environment",
   `const { $, player, ocean, position, objectiveState, surface, expedition,
     nursery, elapsed, surfaceWildlifeHintUntil, isNursery, t, tr, message,
-    expeditionObjectiveHint, prioritizeTitanEscapeHint } = environment;
+    expeditionObjectiveHint, prioritizeTitanEscapeHint, rescueNavigationUI,
+    forward, activeWorld } = environment;
    ${actualCallback("titanHazardAdvice")}
    ${actualCallback("activeObjectiveHint")}
    ${hud.slice(objectiveStart, objectiveEnd)}
@@ -49,9 +51,13 @@ function actualHud({
   locale = "zh-CN",
 } = {}) {
   const objective = { textContent: "" },
-    localize = (value) => t(value, [], locale);
-  return renderObjective({
+    localize = (value) => t(value, [], locale),
+    position = { x: 0, y: -20, z: 0 },
+    forward = { x: 0, y: 0, z: -1 };
+  let inactiveUpdates = 0;
+  const result = renderObjective({
     $: (id) => {
+      if (id === "europa-rescue-status") return { hidden: true };
       assert.equal(id, "objective");
       return objective;
     },
@@ -60,7 +66,20 @@ function actualHud({
       titanQuest: questState ? { state: questState } : null,
       caves: { records: [{ contains: () => false }] },
     },
-    position: { x: 0, y: -20, z: 0 },
+    position,
+    forward,
+    activeWorld: () => WORLD,
+    // 百慕大没有营救实例；真实导航面板的显示/隐藏已在木卫二测试中验证。
+    // 此边界适配器必须只收到空快照，不能让新增任务覆盖原有巨兽撤离目标。
+    rescueNavigationUI: {
+      update(navigation, context) {
+        assert.equal(navigation, undefined);
+        assert.equal(context.position, position);
+        assert.equal(context.forward, forward);
+        assert.equal(context.world, WORLD);
+        inactiveUpdates++;
+      },
+    },
     objectiveState: {
       regionId: "bermuda",
       defeated: new Set(),
@@ -78,6 +97,8 @@ function actualHud({
     expeditionObjectiveHint,
     prioritizeTitanEscapeHint,
   });
+  assert.equal(inactiveUpdates, 1);
+  return result;
 }
 
 for (const locale of ["zh-CN", "en"]) {

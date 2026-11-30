@@ -8,15 +8,17 @@ export const RUN_RULESET = "survival-2026-10";
 // 变更目标的海域独立分榜，旧成绩仍保留在本机，不与新规则混排。
 const revisedRegions = new Set(["europa", "amazon", "atlantis"]);
 export const runRuleset = (region) =>
-  region === "odyssey"
-    ? "odyssey-eye-reef-2026-11-25"
-    : region === "atlantis"
-      ? "atlantis-mural-2026-10-31"
-      : OCEAN_CURRENT_RULES.regions.includes(region)
-        ? "currents-2026-10-30"
-        : revisedRegions.has(region)
-          ? "expedition-2026-10-14"
-          : RUN_RULESET;
+  region === "europa"
+    ? "europa-fixed-evacuation-2026-11-30"
+    : region === "odyssey"
+      ? "odyssey-eye-reef-2026-11-25"
+      : region === "atlantis"
+        ? "atlantis-mural-2026-10-31"
+        : OCEAN_CURRENT_RULES.regions.includes(region)
+          ? "currents-2026-10-30"
+          : revisedRegions.has(region)
+            ? "expedition-2026-10-14"
+            : RUN_RULESET;
 export const RUN_RECORD_LIMIT = 10;
 const MAX_TIME_MS = ROUND_DURATION * 1000;
 
@@ -73,6 +75,8 @@ export function createRunRecordStore(
           ].includes(row.ruleset)) ||
         (OCEAN_CURRENT_RULES.regions.includes(row.region) &&
           row.ruleset === "currents-2026-10-30") ||
+        (row.region === "europa" &&
+          row.ruleset === "europa-crew-rescue-2026-11-28") ||
         (revisedRegions.has(row.region) &&
           row.ruleset === "expedition-2026-10-14") ||
         (row.region === "atlantis" &&

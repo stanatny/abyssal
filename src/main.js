@@ -1,5 +1,14 @@
+import {
+  movementHudState,
+  renderMovementHud,
+  resetMovementHud,
+} from "./movement_hud.js";
+import "./movement_hud.css";
 import { createTideUI } from "./odyssey_tide_ui.js";
 import { createWaterwheelUI } from "./atlantis_waterwheel_ui.js";
+import { EUROPA_ESCORT_BODY } from "./europa_rescue_config.js";
+import { createEuropaRescueNavigation } from "./europa_rescue_navigation.js";
+import { europaEscortRamNose } from "./europa_rescue_encounters.js";
 import { createTitanPickupTremor } from "./bermuda_titan_camera.js";
 import { prioritizeTitanEscapeHint } from "./bermuda_titan_hud.js";
 import {
@@ -108,6 +117,7 @@ import {
   createCharacterLockProjector,
 } from "./lord_character_lock.js";
 import "./hud_adaptive.css";
+import "./europa_rescue_hud.css";
 import { createCreature } from "./creatures.js";
 import { createVisualPipeline } from "./visual_pipeline.js";
 import { createLaunchTransition } from "./launch_transition.js";
@@ -642,6 +652,13 @@ const lordLockFeedback = createLordLockFeedback({
 });
 let worldRenderDirty = true;
 let movementLabel = "巡游";
+let movementFeedback = movementHudState();
+const movementHudElements = {
+  modeLabel: $("movement-mode"),
+  boostButton: $("touch-boost"),
+  keyHint: $("sprint-hint"),
+  speedPanel: document.querySelector(".speed"),
+};
 let currentTravelSpeed = 0;
 let lureFlash = 0,
   waterMotion = null;
@@ -1202,6 +1219,7 @@ function updateSonar() {
     position,
     forward,
     spawn: expedition.region.spawn,
+    rescueNavigation: ocean.rescue?.navigation(position),
     contacts: scan.contacts,
     sonarActive: visible,
     world: activeWorld(),
@@ -1215,108 +1233,111 @@ function updateSonar() {
       entity: entities.find((entry) => isRegionalRare(entry.species)),
       regionId: expedition.region.id,
     }),
-    waypoints: ocean.windTrial
-      ? ocean.windTrial.waypoints()
-      : ocean.titanQuest && !ocean.titanQuest.state.secured
-        ? titanWaypoints()
-        : ocean.guardianWaypoints
-          ? ocean.guardianWaypoints
-              .filter(
-                (g) =>
-                  g.id !== "penglai_sage" ||
-                  encounters.bosses
-                    .filter((b) => b.enabled && b.id !== "penglai_sage")
-                    .every((b) => b.state.defeated),
-              )
-              .map((g) => ({
-                x: g.home[0],
-                y: g.home[1],
-                z: g.home[2],
-                guardian: true,
-                open: encounters.bosses.some(
-                  (b) => b.enabled && b.id === g.id && b.state.defeated,
-                ),
-                final: g.id === "penglai_sage",
-              }))
-              .sort(
-                (a, b) =>
-                  Math.hypot(a.x - position.x, a.z - position.z) -
-                  Math.hypot(b.x - position.x, b.z - position.z),
-              )
-          : ocean.progress
-            ? ocean.progress.opened === MARIANA_GATES.length
-              ? [{ ...MARIANA_REFUGE, open: false, final: true }]
-              : MARIANA_GATES.map((g, i) => ({
-                  x:
-                    g.guideToGuardian && i >= ocean.progress.opened
-                      ? g.home[0]
-                      : g.x,
-                  y:
-                    g.guideToGuardian && i >= ocean.progress.opened
-                      ? g.home[1]
-                      : -g.depth,
-                  z:
-                    g.guideToGuardian && i >= ocean.progress.opened
-                      ? g.home[2]
-                      : g.z,
-                  guardian: Boolean(
-                    g.guideToGuardian && i >= ocean.progress.opened,
+    waypoints: ocean.rescue
+      ? ocean.rescue.waypoints()
+      : ocean.windTrial
+        ? ocean.windTrial.waypoints()
+        : ocean.titanQuest && !ocean.titanQuest.state.secured
+          ? titanWaypoints()
+          : ocean.guardianWaypoints
+            ? ocean.guardianWaypoints
+                .filter(
+                  (g) =>
+                    g.id !== "penglai_sage" ||
+                    encounters.bosses
+                      .filter((b) => b.enabled && b.id !== "penglai_sage")
+                      .every((b) => b.state.defeated),
+                )
+                .map((g) => ({
+                  x: g.home[0],
+                  y: g.home[1],
+                  z: g.home[2],
+                  guardian: true,
+                  open: encounters.bosses.some(
+                    (b) => b.enabled && b.id === g.id && b.state.defeated,
                   ),
-                  open: i < ocean.progress.opened,
+                  final: g.id === "penglai_sage",
                 }))
-            : objectiveState?.relicUnlocked && !objectiveState.relicCollected
-              ? [{ ...ATLANTIS_RELIC, open: false, relic: true }]
-              : objectiveState?.regionId === "atlantis" &&
-                  (objectiveState.clueRead ||
-                    objectiveState.mechanismSolved ||
-                    ocean.muralPath)
-                ? [
-                    ...(objectiveState.mechanismSolved &&
-                    !objectiveState.guardianDefeated
-                      ? [
-                          {
-                            ...encounters.bosses.find(
-                              (b) => b.id === objectiveState.guardianId,
-                            )?.home,
+                .sort(
+                  (a, b) =>
+                    Math.hypot(a.x - position.x, a.z - position.z) -
+                    Math.hypot(b.x - position.x, b.z - position.z),
+                )
+            : ocean.progress
+              ? ocean.progress.opened === MARIANA_GATES.length
+                ? [{ ...MARIANA_REFUGE, open: false, final: true }]
+                : MARIANA_GATES.map((g, i) => ({
+                    x:
+                      g.guideToGuardian && i >= ocean.progress.opened
+                        ? g.home[0]
+                        : g.x,
+                    y:
+                      g.guideToGuardian && i >= ocean.progress.opened
+                        ? g.home[1]
+                        : -g.depth,
+                    z:
+                      g.guideToGuardian && i >= ocean.progress.opened
+                        ? g.home[2]
+                        : g.z,
+                    guardian: Boolean(
+                      g.guideToGuardian && i >= ocean.progress.opened,
+                    ),
+                    open: i < ocean.progress.opened,
+                  }))
+              : objectiveState?.relicUnlocked && !objectiveState.relicCollected
+                ? [{ ...ATLANTIS_RELIC, open: false, relic: true }]
+                : objectiveState?.regionId === "atlantis" &&
+                    (objectiveState.clueRead ||
+                      objectiveState.mechanismSolved ||
+                      ocean.muralPath)
+                  ? [
+                      ...(objectiveState.mechanismSolved &&
+                      !objectiveState.guardianDefeated
+                        ? [
+                            {
+                              ...encounters.bosses.find(
+                                (b) => b.id === objectiveState.guardianId,
+                              )?.home,
+                              open: false,
+                              guardian: true,
+                            },
+                          ]
+                        : []),
+                      ...(objectiveState.clueRead &&
+                      !objectiveState.keyCollected
+                        ? [
+                            {
+                              ...ocean.relic.keyArt.getGuidancePoint(
+                                objectiveState.keySiteId,
+                              ),
+                              open: false,
+                              key: true,
+                            },
+                          ]
+                        : []),
+                      ...(!objectiveState.mechanismSolved
+                        ? (ocean.muralPath
+                            ? ocean.muralPath.markers.map((m) => m.point)
+                            : ocean.lightSeal
+                              ? ocean.lightSeal.controls
+                              : [ocean.mechanism.entry]
+                          ).map((point, index) => ({
+                            ...point,
                             open: false,
-                            guardian: true,
-                          },
-                        ]
-                      : []),
-                    ...(objectiveState.clueRead && !objectiveState.keyCollected
-                      ? [
-                          {
-                            ...ocean.relic.keyArt.getGuidancePoint(
-                              objectiveState.keySiteId,
-                            ),
-                            open: false,
-                            key: true,
-                          },
-                        ]
-                      : []),
-                    ...(!objectiveState.mechanismSolved
-                      ? (ocean.muralPath
-                          ? ocean.muralPath.markers.map((m) => m.point)
-                          : ocean.lightSeal
-                            ? ocean.lightSeal.controls
-                            : [ocean.mechanism.entry]
-                        ).map((point, index) => ({
-                          ...point,
-                          open: false,
-                          mechanism: true,
-                          light: !!ocean.lightSeal,
-                          mural: !!ocean.muralPath,
-                          index: ocean.muralPath
-                            ? ocean.muralPath.markers[index].index
-                            : index + 1,
-                        }))
-                      : []),
-                  ].sort(
-                    (a, b) =>
-                      Math.hypot(a.x - position.x, a.z - position.z) -
-                      Math.hypot(b.x - position.x, b.z - position.z),
-                  )
-                : [],
+                            mechanism: true,
+                            light: !!ocean.lightSeal,
+                            mural: !!ocean.muralPath,
+                            index: ocean.muralPath
+                              ? ocean.muralPath.markers[index].index
+                              : index + 1,
+                          }))
+                        : []),
+                    ].sort(
+                      (a, b) =>
+                        Math.hypot(a.x - position.x, a.z - position.z) -
+                        Math.hypot(b.x - position.x, b.z - position.z),
+                    )
+                  : [],
   });
   const character = getCharacter(player.characterId);
   const skill = character.active;
@@ -1903,7 +1924,9 @@ function activeObjectiveHint() {
       : message`巢穴封印 ${quest.state.completed}/3 · ${phase} ${Math.ceil(quest.state.remaining)}秒`;
   }
   return (
-    ocean.windTrial?.hint() || expeditionObjectiveHint(objectiveState, player)
+    ocean.rescue?.hint(player) ||
+    ocean.windTrial?.hint() ||
+    expeditionObjectiveHint(objectiveState, player)
   );
 }
 const keyArrival = createAtlantisKeyArrival();
@@ -1911,6 +1934,7 @@ let keyClueContact = false;
 let keyNavigationNoticeUntil = 0;
 const waterwheelUI = createWaterwheelUI();
 const tideUI = createTideUI();
+const rescueNavigationUI = createEuropaRescueNavigation($("hud"));
 let currentNotification = "";
 let notificationStartedAt = -Infinity;
 let bossHudEntry = null;
@@ -1921,7 +1945,50 @@ function notify(source, duration = 3) {
   $("notification").textContent = t(source);
   notificationUntil = elapsed + duration;
 }
+function handleEuropaRescueEvents(events) {
+  let notice = null;
+  // 自动登舱、离船可在同帧发生；只播放最新一步，失败和受击仍优先提示。
+  const offer = (priority, source, duration, sound) => {
+    if (!notice || priority >= notice.priority)
+      notice = { priority, source, duration, sound };
+  };
+  for (const event of events) {
+    if (event.kind === "rescue_started")
+      offer(1, "求救已响应 · 击败船首守卫，阻止生活舱破裂", 6, "mechanism");
+    else if (event.kind === "rescue_extension")
+      offer(0, "有效反击 · 船舱争取到10秒", 3, null);
+    else if (event.kind === "rescue_phase" && event.phase === "escort")
+      offer(2, "守卫已败 · 救生舱自动离船，前往船外青色会合点", 6, "mechanism");
+    else if (event.kind === "rescue_rally")
+      offer(2, "救生舱已抵达船外 · 靠近青色会合圈接应船员", 6, "mechanism");
+    else if (event.kind === "rescue_following")
+      offer(2, "集合完成 · 救生舱沿固定航线撤离，请沿途护航", 6, "mechanism");
+    else if (event.kind === "rescue_encounter_approach")
+      offer(1, "探测到沿线猎食者 · 靠近救生舱准备护航", 5, null);
+    else if (event.kind === "rescue_encounter_warning")
+      offer(3, "猎食者即将突袭救生舱 · 按住冲刺迎头拦截", 5, "mechanism");
+    else if (event.kind === "rescue_intercepted") {
+      effects.flash(event.entity.mesh.position, 0x7de5d5, 5);
+      offer(4, "冲刺拦截成功 · 猎食者暂时退却", 4, "key");
+    } else if (event.kind === "rescue_encounter_cleared")
+      offer(2, "该航段威胁已解除 · 继续沿固定航线护航", 4, "mechanism");
+    else if (event.kind === "rescue_capsule_hit") {
+      effects.flash(ocean.rescue.escort.position, 0xffa561, 4);
+      offer(4, "救生舱受击 · 拦截或吞食追击猎手", 3, "hit");
+    } else if (event.kind === "rescue_repaired")
+      offer(3, "维修站已使用 · 救生舱完整度恢复", 4, "key");
+    else if (event.kind === "rescue_completed")
+      offer(5, "船员已安全接应 · 营救目标完成", 6, "chest");
+    else if (event.kind === "rescue_failed")
+      offer(6, "船员营救失败 · 本局无法通关，请重新开始", 8, "hit");
+  }
+  if (!notice) return;
+  if (notice.sound === "hit") audio.hit();
+  else if (notice.sound) audio.quest(notice.sound);
+  notify(notice.source, notice.duration);
+}
 function resetExpedition(preserveWorld = false) {
+  rescueNavigationUI.hide();
   titanCollapseRemaining = 0;
   titanRockWarningKey = null;
   titanPickupTremor.reset();
@@ -1948,6 +2015,7 @@ function resetExpedition(preserveWorld = false) {
   ocean.relic?.reset();
   ocean.titanQuest?.reset();
   ocean.windTrial?.reset();
+  ocean.rescue?.reset();
   selectAvatar(expedition.character);
   inkAbility = createInkState();
   position.fromArray(expedition.region.spawn);
@@ -2297,6 +2365,7 @@ function resolvePlayerMotion(previous, merge = false) {
       ...(ocean.barriers || []),
       ...surface.colliders,
       ...humans.colliders,
+      ...(ocean.rescue?.bodyColliders() || []),
     ],
     movingCreatures = [
       ...encounters.bodyColliders(position, player.length, previous),
@@ -2355,6 +2424,7 @@ function resolveMinionMotion(previous, desired, heading, length) {
       ...(ocean.barriers || []),
       ...surface.colliders,
       ...humans.colliders,
+      ...(ocean.rescue?.bodyColliders() || []),
     ],
     movingCreatures = encounters.bodyColliders(desired, length, previous);
   // 地表支撑另行采样；露天水面的上界仍须保留倾斜身体的净空。
@@ -2653,37 +2723,23 @@ function updatePlayer(dt, roundDt) {
   avatar.position.y +=
     player.invulnerable > 0 ? Math.sin(elapsed * 35) * 0.05 : 0;
   playerLight.position.copy(position).add(new THREE.Vector3(0, 4, -3));
-  movementLabel =
-    surface.mode === "aether" && position.y > WORLD.surfaceY
-      ? boosting
-        ? "凌云冲刺"
-        : waterMotion?.flightMode === "sink"
-          ? "慢速下坠"
-          : "云间滑翔"
-      : surface.airborne
-        ? "跃出水面"
-        : jet
-          ? "喷射逃逸"
-          : boosting
-            ? "冲刺"
-            : player.exhausted
-              ? "体力恢复中"
-              : targetSpeed === 5
-                ? "慢游"
-                : "巡游";
-  if (current?.route && current.speed > 3)
-    movementLabel = current.route.name
-      ? current.against
-        ? message`逆流受阻 · ${current.route.name}`
-        : message`洋流 · ${current.route.name}`
-      : current.against
-        ? current.route.inbound
-          ? "逆流受阻 → 浅海"
-          : "逆流受阻 → 外海"
-        : current.route.inbound
-          ? "洋流 → 浅海"
-          : "洋流 → 外海";
+  movementFeedback = movementHudState({
+    mode,
+    boosting,
+    requested: keys.has("Space") || touchBoost,
+    exhausted: player.exhausted,
+    jet,
+    airborne: surface.airborne,
+    surfaceMode: surface.mode,
+    positionY: position.y,
+    surfaceY: WORLD.surfaceY,
+    flightMode: waterMotion?.flightMode,
+    slow: targetSpeed === 5,
+    current,
+  });
+  movementLabel = movementFeedback.label;
   $("movement-mode").textContent = t(movementLabel);
+  renderMovementHud(movementFeedback, movementHudElements);
   if ((boosting || jet) && Math.random() < 0.6) burst(position, 1);
   // 饥饿先由规则模块处理，熔岩只在贴近深海海底时灼伤。
   if (
@@ -2865,6 +2921,7 @@ function updateEntities(dt) {
   const mouth = capturePoint(entityMouth);
   if (player.characterId === "squid") capturePoint(entityFrontIntake, 1);
   for (const entity of entities) {
+    ocean.rescue?.beginEntityMotion(entity);
     previousPreyPosition.copy(entity.mesh.position);
     if (entity.mesh.userData.getPredatorForward)
       entity.mesh.userData.getPredatorForward(previousPredatorFacing);
@@ -2976,14 +3033,21 @@ function updateEntities(dt) {
       eatEntity(entity, mouth, previousPreyPosition, dt);
       continue;
     }
-    const distance = mesh.position.distanceTo(position),
+    const rescueIntent = ocean.rescue?.intent(entity);
+    const escortTarget = ocean.rescue?.selected.has(entity)
+      ? ocean.rescue.escort
+      : null;
+    const quarry = rescueIntent?.target || escortTarget?.position || position;
+    const distance = mesh.position.distanceTo(quarry),
       edible = canEat(player, species.length);
-    mesh.visible = distance < speciesVisibilityDistance(species, highQuality);
+    mesh.visible =
+      mesh.position.distanceTo(position) <
+      speciesVisibilityDistance(species, highQuality);
     const ordinaryHuntAllowed = canPredatorHunt(
       species,
       entity.populationIndex,
       mesh.position,
-      position,
+      quarry,
     );
     const lairIntent = ocean.lairPursuer?.step(dt, {
       species,
@@ -3010,11 +3074,12 @@ function updateEntities(dt) {
       ordinaryHuntAllowed && (!lairIntent || lairIntent.hunting);
     const predator =
       species.predator &&
-      canPredatorRetaliate(
-        player.length,
-        species.length,
-        species.threatCeilingLength,
-      ) &&
+      (escortTarget ||
+        canPredatorRetaliate(
+          player.length,
+          species.length,
+          species.threatCeilingLength,
+        )) &&
       allowedHunt;
     if (!predator) entity.chase = 0;
     const nurseryResident =
@@ -3029,12 +3094,12 @@ function updateEntities(dt) {
         (entity.chase > 0 ||
           distance <
             Math.max(
-              52,
+              escortTarget ? rescueIntent?.range || 180 : 52,
               species.length * 3,
               species.length * 0.43 + player.length * 0.2,
             ))) ||
         (species.kind === "octopus" && edible && distance < 26)) &&
-      !blockedBetween(mesh.position, position);
+      !blockedBetween(mesh.position, quarry);
     // 章鱼即使可被当前角色捕食，也会在近距威胁下防御喷墨。
     const defensiveInk =
       species.kind === "octopus" &&
@@ -3046,8 +3111,12 @@ function updateEntities(dt) {
     const direction = entityDirection.set(0, 0, 0);
     if (
       predator &&
-      -position.y >= species.depthMin - 20 &&
-      distance < Math.max(52, species.length * 3) &&
+      -quarry.y >= species.depthMin - 20 &&
+      distance <
+        Math.max(
+          escortTarget ? rescueIntent?.range || 180 : 52,
+          species.length * 3,
+        ) &&
       sight
     )
       entity.chase = 4;
@@ -3055,6 +3124,7 @@ function updateEntities(dt) {
     if (lairIntent)
       entity.chase = lairIntent.hunting ? Math.max(entity.chase, 0.25) : 0;
     const tailEligible =
+      !escortTarget &&
       predator &&
       entity.chase > 0 &&
       !species.groundbound &&
@@ -3064,10 +3134,15 @@ function updateEntities(dt) {
       !player.dead &&
       !player.won;
     if (!tailEligible) entity.hunter.tailFollow = null;
-    if (predator && entity.chase > 0 && distance < 115 + species.length) {
-      direction.copy(position);
+    if (
+      predator &&
+      entity.chase > 0 &&
+      distance <
+        (escortTarget ? rescueIntent?.range || 240 : 115 + species.length)
+    ) {
+      direction.copy(quarry);
       // 近似体型的猎手迂回侧后方；技能爆发仍保留既有锁向前摇与可躲避速度。
-      if (edible && distance < 80) {
+      if (!escortTarget && edible && distance < 80) {
         playerFacing.set(0, 0, -1).applyQuaternion(avatar.quaternion);
         const flank = entity.seed % 2 < 1 ? -1 : 1;
         aimPredatorFlank(
@@ -3082,7 +3157,7 @@ function updateEntities(dt) {
       moveSpeed =
         species.chaseSpeed || Math.min(25, Math.max(15, species.speed || 16));
       const rank = distance / (species.length * 0.35 + 4);
-      if (rank < bestThreat) {
+      if (!escortTarget && rank < bestThreat) {
         bestThreat = rank;
         threat = { entity, distance };
       }
@@ -3185,7 +3260,11 @@ function updateEntities(dt) {
     }
     const previousPhase = entity.hunter.phase;
     const hunter = tickHunter(entity.hunter, dt, {
-      hunting: (predator && entity.chase > 0) || defensiveInk,
+      hunting:
+        (predator &&
+          entity.chase > 0 &&
+          (!rescueIntent || rescueIntent.canAttack)) ||
+        defensiveInk,
       distance,
       lineOfSight: sight,
       playerAlive: !player.dead && !player.won,
@@ -3289,6 +3368,7 @@ function updateEntities(dt) {
       if (direction.lengthSq() > 1e-8) direction.normalize();
       if (lairIntent.hold) moveSpeed = 0;
     }
+    if (rescueIntent?.hold) moveSpeed = 0;
     const schoolLayer = entity.school?.habitat;
     const layeredSchool = schoolLayer && schoolLayer !== species;
     const habitat =
@@ -3653,8 +3733,73 @@ function updateEntities(dt) {
           : (camerocerasMotion ?? octopusMotion),
       );
     }
+    const ateEntity = eatEntity(entity, mouth, previousPreyPosition, dt);
+    const interceptionNose = rescueIntent
+      ? europaEscortRamNose({
+          playerPosition: position,
+          previousPlayer: playerMovementStart,
+          forward,
+          previousForward: playerMovementFacing,
+          playerLength: player.length,
+        })
+      : null;
+    const intercepted =
+      !ateEntity &&
+      rescueIntent &&
+      interceptionNose &&
+      ocean.rescue?.intercept(entity, {
+        sprinting: playerBoosting && (keys.has("Space") || touchBoost),
+        speed: currentTravelSpeed,
+        playerLength: player.length,
+        playerPosition: position,
+        forward,
+        noseStart: interceptionNose.start,
+        noseEnd: interceptionNose.end,
+        predatorPrevious: previousPreyPosition,
+        predatorPosition: mesh.position,
+        blocked: blockedBetween,
+      });
+    const escortContact =
+      !intercepted &&
+      !ateEntity &&
+      escortTarget &&
+      predator &&
+      sight &&
+      entity.cooldown <= 0
+        ? ocean.rescue.bite(
+            entity,
+            {
+              previousPredator: previousPreyPosition,
+              previousPredatorForward: previousPredatorFacing,
+              predator: mesh.position,
+              predatorForward: mesh.userData.getPredatorForward
+                ? mesh.userData.getPredatorForward(predatorFacing)
+                : predatorFacing.set(0, 0, -1).applyQuaternion(mesh.quaternion),
+              predatorLength: species.length,
+            },
+            {
+              player: {
+                position,
+                previous: playerMovementStart,
+                forward,
+                previousForward: playerMovementFacing,
+                length: player.length,
+              },
+              blocked: blockedBetween,
+            },
+          )
+        : null;
+    if (escortContact?.kind === "capsule") entity.cooldown = 2.2;
     if (
-      !eatEntity(entity, mouth, previousPreyPosition, dt) &&
+      !intercepted &&
+      !ateEntity &&
+      (!rescueIntent || rescueIntent.canAttack) &&
+      escortContact?.kind !== "capsule" &&
+      canPredatorRetaliate(
+        player.length,
+        species.length,
+        species.threatCeilingLength,
+      ) &&
       predator &&
       sight &&
       entity.cooldown <= 0 &&
@@ -3695,6 +3840,7 @@ function updateEntities(dt) {
       }
       entity.cooldown = 2.2;
     }
+    if (escortContact) entity.cooldown = 2.2;
     // 咬击先按真实扫掠结算；随后躯干阻挡独立于伤害无敌和攻击冷却。
     if (
       stopOrdinaryAtPlayer(
@@ -3754,6 +3900,25 @@ function updateEntities(dt) {
       );
       mesh.userData.animate?.(elapsed + entity.seed, moveSpeed / 6, motion);
     }
+    ocean.rescue?.constrainEntity(entity, previousPreyPosition, (candidate) => {
+      const safe = resolveCreatureMotion(
+        previousPreyPosition,
+        candidate,
+        entity.velocity,
+        habitat,
+        {
+          colliders: navigationColliders || ocean.colliders,
+          dynamicContacts: ocean.dynamicContacts,
+          heightAt: activeSeabedHeight,
+          territory,
+        },
+      );
+      return (
+        safe &&
+        !safe.blocked &&
+        new THREE.Vector3().copy(safe.position).distanceTo(candidate) < 0.03
+      );
+    });
     // 只在玩家已进入合法水层时补充附近猎手，远处生成点仍在可见半径之外。
     if (
       !entity.school &&
@@ -4295,16 +4460,21 @@ function updateHud() {
     tr`远征 ${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`,
   );
   $("round-clock").classList.toggle("urgent", remaining <= 120);
+  const rescueActive =
+    expedition.region.id === "europa" &&
+    !["idle", "rescued", "failed"].includes(
+      ocean.rescue?.status.phase || "idle",
+    );
   const zone = regionZone(expedition.region.id, -position.y, position);
   if (zone.name !== lastZone) {
-    if (lastZone && elapsed >= keyNavigationNoticeUntil)
+    if (lastZone && !rescueActive && elapsed >= keyNavigationNoticeUntil)
       notify(message`${zone.name}\n${zone.description}`, 4);
     lastZone = zone.name;
   }
   const nursery = isNursery(position);
   if (lastNursery !== null && lastNursery !== nursery) {
     // 铭文路线与入口确认保留阅读时间；真正的攻击、受伤通知仍可正常覆盖。
-    if (elapsed >= keyNavigationNoticeUntil)
+    if (!rescueActive && elapsed >= keyNavigationNoticeUntil)
       notify(
         nursery
           ? expedition.region.surfaceMode === "ice"
@@ -4449,6 +4619,56 @@ function updateHud() {
   );
   if (priorityHint !== $("objective").textContent)
     $("objective").textContent = t(priorityHint);
+  const rescue = ocean.rescue;
+  const rescueNavigation = rescue?.navigation(position);
+  rescueNavigationUI.update(rescueNavigation, {
+    position,
+    forward,
+    world: activeWorld(),
+  });
+  $("europa-rescue-status").hidden =
+    !rescue?.visible ||
+    (rescueNavigation?.active &&
+      ["departing", "waiting", "evacuating"].includes(rescueNavigation.stage));
+  if (rescue?.visible) {
+    const state = rescue.state,
+      status = rescue.status,
+      transportStage = status.transportStage,
+      departing = state.phase === "escort" && transportStage === "departing",
+      departureProgress = Math.max(
+        0,
+        Math.min(1, status.departureProgress || 0),
+      ),
+      stage =
+        transportStage === "departing"
+          ? "救生舱自动出舱"
+          : transportStage === "waiting"
+            ? "救生舱等待会合"
+            : "固定航线护航";
+    $("europa-rescue-label").textContent = t(
+      state.phase === "defend"
+        ? message`船舱破裂倒计时 ${Math.ceil(state.remaining)}秒`
+        : state.phase === "escort"
+          ? departing
+            ? message`${stage} ${Math.floor(departureProgress * 100)}% · 完整度 ${state.integrity}%`
+            : message`${stage} · 完整度 ${state.integrity}%`
+          : state.phase === "failed"
+            ? "船员营救失败"
+            : state.phase === "rescued"
+              ? "船员已安全接应"
+              : "船员营救",
+    );
+    $("europa-rescue-meter").style.width =
+      (state.phase === "defend"
+        ? Math.min(100, (state.remaining / (120 + state.extensions * 10)) * 100)
+        : departing
+          ? departureProgress * 100
+          : state.integrity) + "%";
+    $("europa-rescue-status").dataset.phase = state.phase;
+    $("europa-rescue-status").dataset.transportStage = transportStage;
+    if (state.phase !== "idle")
+      $("objective").textContent = t(rescue.hint(player));
+  }
   $("notification").style.opacity = elapsed < notificationUntil ? "1" : "0";
   setMarkup(
     $("buffs"),
@@ -4775,6 +4995,18 @@ function frame(now) {
     const beforeFeedingLength = player.length;
     minion.beforePreyMotion();
     torpedoes.beforePreyMotion();
+    ocean.rescue?.beforeEntities(dt, {
+      player,
+      position,
+      forward,
+      entities,
+      blocked: blockedBetween,
+      guardianBodies: encounters.bodyColliders(
+        ocean.rescue.escort.position,
+        EUROPA_ESCORT_BODY.length,
+        ocean.rescue.escort.previous,
+      ),
+    });
     updateEntities(dt);
     torpedoes.update(dt, player);
     // 猎手击退与捕食成长也在本帧约束，不能等下一帧再把穿入实体的鱼推出。
@@ -4990,6 +5222,18 @@ function frame(now) {
         effects.hurt(position, player.length);
       }
     }
+    handleEuropaRescueEvents(
+      ocean.rescue?.step(roundDt, {
+        player,
+        position,
+        guardian: encounters.bosses.find((boss) => boss.id === "europa_lumen"),
+        slow: keys.has("KeyK") || touchSlow,
+        capturePoints: preyCaptureOffsets(player.characterId).map((_, i) =>
+          capturePoint(new THREE.Vector3(), i),
+        ),
+        blocked: blockedBetween,
+      }) || [],
+    );
     const touchingKeyClue =
       ocean.relic?.keyArt.clues.some(
         (site) =>
@@ -5016,6 +5260,7 @@ function frame(now) {
         trenchArrived: !!ocean.progress?.arrived,
         titanRelicCollected: !!ocean.titanQuest?.state.secured,
         windTrial: ocean.windTrial?.status,
+        europaRescue: ocean.rescue?.status,
       },
     );
     ocean.relic?.setState(objectiveState);
@@ -5271,7 +5516,10 @@ onLanguageChange(() => {
   );
   occlusionsAt = -Infinity;
   if (["paused", "won", "dead", "timeup"].includes(mode)) renderOverlay(mode);
-  $("movement-mode").textContent = t(movementLabel);
+  renderMovementHud(
+    { ...movementFeedback, label: movementLabel },
+    movementHudElements,
+  );
   if (mode !== "menu") {
     updateHud();
     updateSonar();
@@ -5413,6 +5661,12 @@ function resetInput() {
   keys.clear();
   touchBoost = false;
   touchSlow = false;
+  movementFeedback = {
+    ...movementFeedback,
+    sprintState: "idle",
+    pressed: false,
+  };
+  resetMovementHud(movementHudElements);
   $("touch-slow").setAttribute("aria-pressed", "false");
   pointer.x = pointer.y = 0;
   const captured = [

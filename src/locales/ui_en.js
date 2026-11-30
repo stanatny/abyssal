@@ -1,4 +1,9 @@
 export const UI_EN = Object.freeze({
+  冲刺中: "Sprinting",
+  恢复中: "Recovering",
+  正在冲刺: "Sprinting",
+  体力恢复后可冲刺: "Recover stamina to sprint",
+  按住空格或冲刺按钮: "Hold Space or the Sprint button",
   "洋流正在形成 · 雷达箭头标出航路与流向":
     "Ocean currents forming · Radar arrows show routes and flow",
   洋流航路: "Ocean current lanes",

@@ -107,6 +107,60 @@
   opacity: 0.48;
 }
 
+.minimap-rescue-route {
+  fill: none;
+  stroke: #9ed8db;
+  stroke-width: 0.65;
+  opacity: 0.5;
+}
+.minimap[data-rescue-navigation="true"] .minimap-home-route {
+  stroke: #e5d99e;
+  opacity: 0.95;
+}
+.minimap[data-rescue-navigation="true"] .minimap-home {
+  fill: #edd79b;
+  stroke: #0b333d;
+}
+.minimap-rescue-marker {
+  stroke: #052b35;
+  stroke-width: 0.65;
+  fill: #a3dadd;
+}
+.minimap-rescue-marker.is-destination {
+  fill: #f1d58d;
+}
+.minimap-rescue-marker.is-repair {
+  fill: #9bd3ad;
+}
+.minimap-rescue-marker.is-pod {
+  fill: #e6efde;
+}
+.minimap-rescue-marker.is-ambush {
+  fill: #ef9a78;
+}
+.minimap-rescue-legend:not([hidden]) {
+  margin-top: 5px;
+  padding: 4px 2px;
+  border-top: 1px solid #9ed8db44;
+  color: #c0d9d4;
+  font-size: 9px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.minimap[data-rescue-navigation="true"] .minimap-caption {
+  grid-template-rows: auto auto;
+  height: auto;
+  gap: 2px;
+  line-height: 1.35;
+}
+.minimap[data-rescue-navigation="true"] .minimap-caption span {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: initial;
+  overflow-wrap: anywhere;
+}
+
 .minimap-home {
   fill: #c8e0ba2b;
   stroke: #cee0b0;

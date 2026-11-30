@@ -1,0 +1,19 @@
+{
+  "triangles": 6484,
+  "vertices": 9357,
+  "samples": 497438,
+  "meanDistance": 0.001614752458198708,
+  "maxDistance": 0.013287130474469153,
+  "p99Distance": 0.007812214120785406,
+  "atlas": {
+    "width": 1307,
+    "height": 1309,
+    "charts": 969,
+    "vertices": 9357
+  },
+  "padding": {
+    "covered": 497115,
+    "preserved": 497115,
+    "changed": 543000
+  }
+}

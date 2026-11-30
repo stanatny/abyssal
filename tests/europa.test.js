@@ -39,7 +39,7 @@ import {
   advanceExpeditionObjective,
 } from "../src/expedition_objectives.js";
 
-test("Europa requires all three distinct persistent lords and maximum growth", () => {
+test("Europa requires all three distinct persistent lords, maximum growth and safe crew delivery", () => {
   const region = getExpedition("europa").region;
   for (let first = 0; first < 3; first++) {
     const objective = createExpeditionObjective(region),
@@ -69,6 +69,18 @@ test("Europa requires all three distinct persistent lords and maximum growth", (
     player.length = 30;
     assert.equal(
       advanceExpeditionObjective(objective, player, local).won,
+      false,
+    );
+    assert.equal(
+      advanceExpeditionObjective(objective, player, local, {
+        europaRescue: { regionId: "europa", phase: "escort", rescued: false },
+      }).won,
+      false,
+    );
+    assert.equal(
+      advanceExpeditionObjective(objective, player, local, {
+        europaRescue: { regionId: "europa", phase: "rescued", rescued: true },
+      }).won,
       true,
     );
     assert.equal(createExpeditionObjective(region).defeated.size, 0);

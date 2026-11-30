@@ -47,11 +47,12 @@ export const REGION_OBJECTIVES = Object.freeze({
     food: "育幼湾鱼群 → 沉根猎手 → 深潭巨兽",
   }),
   europa: Object.freeze({
-    kind: "all_lords",
+    kind: "lords_and_rescue",
     minimumLength: 30,
-    summary: "成长至30米，击败全部三位冰下深渊领主。",
-    completed: "冰下远征完成，三位外星领主均已被征服。",
-    difficulty: "幻想奖励远征",
+    summary:
+      "成长至30米，击败全部三位冰下深渊领主，并把船员救生舱安全送达接应信标。",
+    completed: "三位外星领主已被征服，船员已安全接应，冰下远征完成。",
+    difficulty: "冰下营救与护送",
     food: "冰下鱼群 → 悬生巨游 → 冰下深渊领主",
   }),
   hawaii: Object.freeze({
@@ -138,6 +139,8 @@ export function createExpeditionObjective(region, random = Math.random) {
     relicUnlocked: false,
     relicCollected: false,
     titanRelicCollected: false,
+    crewRescued: false,
+    crewRescueFailed: false,
     required: ids.length || 1,
   };
 }
@@ -162,6 +165,7 @@ export function advanceExpeditionObjective(
     mechanismSolved = false,
     titanRelicCollected = false,
     windTrial = null,
+    europaRescue = null,
   } = {},
 ) {
   for (const b of bosses)
@@ -201,6 +205,18 @@ export function advanceExpeditionObjective(
     objective.relicCollected = true;
   if (objective.regionId === "bermuda" && alive && titanRelicCollected)
     objective.titanRelicCollected = true;
+  if (objective.regionId === "europa" && europaRescue?.regionId === "europa") {
+    // 任务失败一经记录就不能被后续或冲突的成功快照覆盖。
+    if (europaRescue.failed === true || europaRescue.phase === "failed")
+      objective.crewRescueFailed = true;
+    if (
+      alive &&
+      !objective.crewRescueFailed &&
+      europaRescue.phase === "rescued" &&
+      europaRescue.rescued === true
+    )
+      objective.crewRescued = true;
+  }
   if (objective.regionId === "odyssey" && alive) {
     objective.windGates = windTrial?.stabilized ?? 0;
     objective.homewardAvailable = windTrial?.homewardAvailable === true;
@@ -218,11 +234,15 @@ export function advanceExpeditionObjective(
           objective.titanRelicCollected
         : rule.kind === "hidden_relic"
           ? objective.relicCollected
-          : rule.kind === "all_lords"
-            ? objective.defeated.size >= objective.required
-            : rule.kind === "trench_descent"
-              ? trenchArrived && objective.defeated.size >= objective.required
-              : objective.defeated.size >= 1;
+          : rule.kind === "lords_and_rescue"
+            ? objective.defeated.size >= objective.required &&
+              objective.crewRescued &&
+              !objective.crewRescueFailed
+            : rule.kind === "all_lords"
+              ? objective.defeated.size >= objective.required
+              : rule.kind === "trench_descent"
+                ? trenchArrived && objective.defeated.size >= objective.required
+                : objective.defeated.size >= 1;
   player.expeditionComplete = finished;
   player.won = alive && player.length >= rule.minimumLength && finished;
   return {
@@ -268,7 +288,11 @@ export function expeditionObjectiveHint(objective, player) {
         : "归航水路已现 · 前往风神像，等待基座拱门开启"
       : message`风门 ${objective.windGates ?? 0}/4 · 守卫 ${objective.defeated.size}/${objective.required} · 成长至30米`;
   if (objective.regionId === "europa")
-    return message`冰下深渊领主 ${objective.defeated.size}/${objective.required} · 成长至30米`;
+    return objective.crewRescueFailed
+      ? "船员营救失败 · 本局无法完成远征"
+      : objective.crewRescued
+        ? message`船员已获救 · 领主 ${objective.defeated.size}/${objective.required} · 成长至30米`
+        : message`冰下深渊领主 ${objective.defeated.size}/${objective.required} · 营救并护送船员 · 成长至30米`;
   if (objective.regionId === "amazon")
     return message`河道主宰 ${objective.defeated.size}/${objective.required} · 成长至30米`;
   if (objective.regionId === "bermuda")

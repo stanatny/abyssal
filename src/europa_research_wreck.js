@@ -1,3 +1,4 @@
+import { acquireEuropaResearchShipSkin } from "./europa_research_ship_asset.js";
 import { addPressureLining } from "./europa_wreck_lining.js";
 import { addResearchInterior } from "./europa_wreck_interior.js";
 import { acquireEuropaSceneryAsset } from "./europa_scenery_asset.js";
@@ -6,6 +7,11 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { addSurfaceDetail } from "./ocean_visuals.js";
+import { createMaterialPreparation } from "./material_loading.js";
+import {
+  applyWreckDamageMaterial,
+  createWreckCoverGeometry,
+} from "./europa_wreck_damage.js";
 import {
   addEuropaColonySurface,
   createSiphonColonyGeometry,
@@ -26,6 +32,9 @@ export function* createEuropaResearchWreckSteps(
 ) {
   const root = new THREE.Group();
   root.name = "europa_crashed_research_lander";
+  root.userData.damageRevision = "research_wreck_impact_wear_20261128";
+  const damagedCovers = [];
+  root.userData.damagedCovers = damagedCovers;
   parent.add(root);
   const site = EUROPA_WRECK_SITE,
     scale = site.scale,
@@ -58,6 +67,10 @@ export function* createEuropaResearchWreckSteps(
     }
   root.position.y = supportedY + 0.25 * scale;
   root.updateMatrixWorld(true);
+  const shipSkin = acquireEuropaResearchShipSkin();
+  keep({ dispose: shipSkin.release });
+  root.add(shipSkin.root);
+  void shipSkin.prepare();
   const bowAsset = acquireEuropaSceneryAsset("bow");
   keep({ dispose: bowAsset.release });
   void bowAsset.prepare();
@@ -65,41 +78,135 @@ export function* createEuropaResearchWreckSteps(
     batches = new Map(),
     localSolids = [],
     fittings = [];
-  const makeMaterial = (name, color, metalness = 0.45, roughness = 0.7) => {
+  const makeMaterial = (
+    name,
+    color,
+    metalness = 0.45,
+    roughness = 0.7,
+    role = "paint",
+  ) => {
     const m = keep(
-      new THREE.MeshStandardMaterial({ color, metalness, roughness }),
+      new THREE.MeshStandardMaterial({
+        color,
+        metalness,
+        roughness,
+        vertexColors: true,
+      }),
     );
     m.name = name;
     addSurfaceDetail(m, "metal", 0.32);
-    // 腐蚀划痕随表面坐标变化；不靠镜面高光把残骸照成白块。
-    const previous = m.onBeforeCompile,
-      key = m.customProgramCacheKey();
-    m.onBeforeCompile = (shader, renderer) => {
-      previous.call(m, shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-         float wear = detailNoise(vSurfaceDetail * .22);
-         diffuseColor.rgb *= .88 + wear * .16;
-         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.85, .78, .64), smoothstep(.66, .84, wear) * .3);`,
-      );
-    };
-    m.customProgramCacheKey = () => `${key}_crashed_lander_wear_v2`;
+    applyWreckDamageMaterial(m, { role });
     return m;
   };
-  const hull = makeMaterial("wreck_ceramic_panels", "#a7aaa2", 0.28),
-    frame = makeMaterial("wreck_titanium_structure", "#4c6269", 0.7),
-    foil = makeMaterial("wreck_folded_thermal_blanket", "#907a52", 0.55),
-    black = makeMaterial("wreck_dark_equipment", "#24363e", 0.35),
-    orange = makeMaterial("wreck_mission_markings", "#a76845", 0.2),
-    blue = makeMaterial("wreck_radiator_cells", "#31495d", 0.45, 0.5);
+  const hull = makeMaterial("wreck_ceramic_panels", "#a7aaa2", 0.06, 0.92),
+    frame = makeMaterial(
+      "wreck_titanium_structure",
+      "#4c6269",
+      0.46,
+      0.87,
+      "frame",
+    ),
+    foil = makeMaterial(
+      "wreck_folded_thermal_blanket",
+      "#807762",
+      0.28,
+      0.91,
+      "foil",
+    ),
+    black = makeMaterial(
+      "wreck_dark_equipment",
+      "#293b40",
+      0.12,
+      0.93,
+      "equipment",
+    ),
+    orange = makeMaterial(
+      "wreck_mission_markings",
+      "#946747",
+      0.02,
+      0.94,
+      "markings",
+    ),
+    blue = makeMaterial(
+      "wreck_radiator_cells",
+      "#354952",
+      0.18,
+      0.91,
+      "equipment",
+    ),
+    fabric = makeMaterial(
+      "wreck_torn_technical_fabric",
+      "#4a575b",
+      0,
+      0.97,
+      "fabric",
+    );
+  const paintPreparation = createMaterialPreparation(
+    [
+      {
+        name: "worn_paint_color",
+        url: new URL(
+          "./assets/models/europa_wreck_worn_coating.webp",
+          import.meta.url,
+        ),
+        colorSpace: THREE.SRGBColorSpace,
+        apply(texture) {
+          texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+          texture.channel = 1;
+          hull.map = texture;
+          hull.color.set(0xdde4e0);
+          hull.needsUpdate = true;
+        },
+      },
+    ],
+    (ready) => (root.userData.wornPaintReady = ready),
+  );
+  keep({ dispose: paintPreparation.dispose });
+  void paintPreparation();
   const boxGeometry = keep(new RoundedBoxGeometry(1, 1, 1, 1, 0.035)),
     panelGeometry = keep(new THREE.BoxGeometry(1, 1, 1)),
     rodGeometry = keep(new THREE.CylinderGeometry(1, 1, 1, 12)),
     sphereGeometry = keep(new THREE.SphereGeometry(1, 16, 10)),
     ringGeometry = keep(new THREE.TorusGeometry(1, 0.09, 6, 20));
+  // 碰撞仍由原有建造步骤生成；已替换的旧壳/内衬不再复制或合并成隐藏网格。
+  let manufactureVisible = false;
+  // 合批与直挂网格都提供明确属性，不能依赖 GPU 的缺省颜色或退化贴图坐标。
+  const prepareDamageGeometry = (
+    geometry,
+    material,
+    matrix = new THREE.Matrix4(),
+  ) => {
+    if (!geometry.hasAttribute("color"))
+      geometry.setAttribute(
+        "color",
+        new THREE.BufferAttribute(
+          new Float32Array(geometry.attributes.position.count * 3).fill(1),
+          3,
+        ),
+      );
+    if (material === hull) {
+      const uv = geometry.attributes.uv;
+      const wornUv = new Float32Array(uv.count * 2);
+      const e = matrix.elements;
+      const seed =
+        Math.sin(e[12] * 12.9898 + e[13] * 4.1414 + e[14] * 78.233) *
+        43758.5453;
+      const offset = seed - Math.floor(seed);
+      const shiftV = (offset * 1.61803398875) % 1;
+      const crop = 0.68;
+      for (let i = 0; i < uv.count; i++) {
+        wornUv[i * 2] =
+          (offset > 0.5 ? 1 - uv.getX(i) : uv.getX(i)) * crop +
+          offset * (1 - crop);
+        wornUv[i * 2 + 1] = uv.getY(i) * crop + shiftV * (1 - crop);
+      }
+      geometry.setAttribute("uv1", new THREE.BufferAttribute(wornUv, 2));
+    }
+  };
   const add = (geometry, material, matrix) => {
+    if (!manufactureVisible) return;
     const copy = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    prepareDamageGeometry(copy, material, matrix);
     copy.applyMatrix4(matrix);
     if (!batches.has(material)) batches.set(material, []);
     batches.get(material).push(copy);
@@ -152,6 +259,10 @@ export function* createEuropaResearchWreckSteps(
     if (solid) localSolids.push({ a: start, b: end, radius });
   }
   function flush(label) {
+    if (!manufactureVisible) {
+      manufactureVisible = true;
+      return;
+    }
     const group = new THREE.Group();
     group.name = label;
     root.add(group);
@@ -256,9 +367,12 @@ export function* createEuropaResearchWreckSteps(
       sizes: bowBox.getSize(new THREE.Vector3()).toArray(),
       q: new THREE.Quaternion(),
     });
+    // 原有指挥舱的四个实体支座仍须可见；它们独立于被替换的承压皮肤。
+    manufactureVisible = true;
     for (const side of [-1, 1])
       for (const z of [-73, -57])
         box([side * 5, 42.3, z], [1.8, 2.2, 2.8], frame);
+    manufactureVisible = false;
 
     // 承力环、铆钉和分块覆板让大轮廓在普通相机距离就能被辨认。
     for (const z of [
@@ -286,6 +400,19 @@ export function* createEuropaResearchWreckSteps(
     for (let z = -77; z < 80; z += 4)
       box([0, 42.15, z], [43.2, 0.18, 0.22], frame, 0, false);
     flush("wreck_pressure_hull");
+    // 舱段连接圈是平直的薄金属带；与原有实体壁板同位，保留门洞和侧破口。
+    for (const z of [-81.1, -50.4, -24, 2.4, 27.6, 50.4, 81.1])
+      for (let edge = 0; edge < outline.length; edge++) {
+        if (edge === 2 && z > -12 && z < 20.4) continue;
+        const a = outline[edge],
+          b = outline[(edge + 1) % outline.length];
+        dummy.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z);
+        dummy.rotation.set(0, 0, Math.atan2(b[1] - a[1], b[0] - a[0]));
+        dummy.scale.set(Math.hypot(b[0] - a[0], b[1] - a[1]), 1.27, 0.8);
+        dummy.updateMatrix();
+        add(panelGeometry, frame, dummy.matrix);
+      }
+    flush("wreck_generated_pressure_couplings");
     yield "research-pressure-hull";
 
     // 家具限定在侧翼，原始坐标 |x|<9 保留为成年人贯通及转身空间。
@@ -299,6 +426,49 @@ export function* createEuropaResearchWreckSteps(
       dummy.rotation.set(...rotation);
       dummy.updateMatrix();
       add(geometry, material, dummy.matrix);
+    }
+    // 破损仅发生在既有装饰覆板中；完整的不透明背板和原实体接触仍然保留。
+    function damagedCover(
+      p,
+      sizes,
+      material,
+      seed,
+      axis = "z",
+      side = 1,
+      profile = "panel",
+    ) {
+      const extent = fittingsMode
+        ? [sizes[0], sizes[1], sizes[2] * 1.2]
+        : sizes;
+      const geometry = createWreckCoverGeometry({
+        width: axis === "x" ? extent[2] : extent[0],
+        height: extent[1],
+        depth: axis === "x" ? extent[0] : extent[2],
+        seed,
+        profile,
+      });
+      try {
+        geometry.rotateY(
+          axis === "x" ? (side * Math.PI) / 2 : side < 0 ? Math.PI : 0,
+        );
+        damagedCovers.push({
+          seed,
+          profile,
+          position: placedPoint(p),
+          extent,
+          axis,
+          side,
+          triangles:
+            (geometry.index?.count ?? geometry.attributes.position.count) / 3,
+        });
+        dummy.position.fromArray(placedPoint(p));
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        add(geometry, material, dummy.matrix);
+      } finally {
+        geometry.dispose();
+      }
     }
     function vessel(p, height, radius, material, solid = true) {
       const low = [p[0], p[1] - height / 2 + radius, p[2]],
@@ -437,9 +607,9 @@ export function* createEuropaResearchWreckSteps(
     for (const side of [-1, 1]) {
       for (const z of [7, 14]) {
         supportedBench(side, z, 5.8, 5.8, 4.4);
-        box([side * 13.5, 6.35, z], [4, 0.5, 5.4], blue);
+        box([side * 13.5, 6.35, z], [4, 0.5, 5.4], fabric);
         box([side * 13.5, 10.0, z], [4.4, 0.6, 5.8], frame);
-        box([side * 13.5, 10.55, z], [4, 0.5, 5.4], blue);
+        box([side * 13.5, 10.55, z], [4, 0.5, 5.4], fabric);
         for (const x of [11.5, 15.5])
           for (const dz of [-2.65, 2.65])
             rod(
@@ -463,8 +633,21 @@ export function* createEuropaResearchWreckSteps(
       box([side * 13.5, 7.2, 20], [4.3, 0.3, 3.2], hull);
       box([side * 17.1, 10, 20], [1.6, 7.4, 3.6], black);
       for (const z of [19.1, 20.9]) {
-        box([side * 16.2, 10, z], [0.2, 6.8, 1.5], hull, 0, false);
+        if (side < 0 && z < 20)
+          damagedCover(
+            [side * 16.2, 10, z],
+            [0.2, 6.8, 1.5],
+            hull,
+            `living_low_${side}_${z}`,
+            "x",
+            -side,
+            "cabinet",
+          );
+        else box([side * 16.2, 10, z], [0.2, 6.8, 1.5], hull, 0, false);
         rod([side * 16.03, 9.6, z], [side * 16.03, 10.5, z], 0.08, frame);
+        if (side < 0 && z < 20)
+          for (const y of [9.6, 10.5])
+            rod([side * 16.03, y, z], [side * 16.2, y, z], 0.055, frame);
       }
     }
     fittings.push({
@@ -534,11 +717,12 @@ export function* createEuropaResearchWreckSteps(
       box,
       rod,
       shape,
+      damagedCover,
       ring,
       flush,
       localSolids,
       fittingPoint,
-      materials: { hull, frame, foil, black, orange, blue },
+      materials: { hull, frame, foil, black, orange, blue, fabric },
       geometries: { sphere: sphereGeometry, ring: ringGeometry },
     });
     fittings.push(...interior.rooms);
@@ -571,13 +755,27 @@ export function* createEuropaResearchWreckSteps(
               0,
               false,
             );
-            box(
-              [(left + right) / 2, 19, z + face * 1.16],
-              [right - left - 2.8, 21.8, 0.3],
-              hull,
-              0,
-              false,
-            );
+            if (
+              (index === 2 && face < 0) ||
+              (index === 1 && face > 0) ||
+              (index === 4 && face < 0)
+            )
+              damagedCover(
+                [(left + right) / 2, 19, z + face * 1.16],
+                [right - left - 2.8, 21.8, 0.3],
+                hull,
+                `bulkhead_${index}_${left}_${face}`,
+                "z",
+                face,
+              );
+            else
+              box(
+                [(left + right) / 2, 19, z + face * 1.16],
+                [right - left - 2.8, 21.8, 0.3],
+                hull,
+                0,
+                false,
+              );
             box(
               [(left + right) / 2, 8.9, z + face * 1.4],
               [right - left - 3, 1.3, 0.22],
@@ -672,6 +870,7 @@ export function* createEuropaResearchWreckSteps(
     for (const z of [-44.4, -16.8, 13.2, 39.6])
       rod([31, 22.5, z], [22.65, 26.15, z], 0.22, frame, true);
     flush("wreck_starboard_service_loop");
+    manufactureVisible = false;
     addPressureLining({
       box,
       rod,
@@ -710,6 +909,7 @@ export function* createEuropaResearchWreckSteps(
     const disk = keep(
       new THREE.CylinderGeometry(3.2 * scale, 3.6 * scale, 0.65 * scale, 24),
     );
+    prepareDamageGeometry(disk, frame);
     for (const side of [-1, 1])
       for (const z of [-57, 57]) {
         const mount = new THREE.Vector3(side * 29, 6, z * 1.2),
@@ -944,6 +1144,7 @@ export function* createEuropaResearchWreckSteps(
     // 残骸碎片按各自海床法线落地，避免把斜坡上的散落物悬在空中。
     const debris = new THREE.Group();
     debris.name = "europa_research_debris";
+    prepareDamageGeometry(boxGeometry, hull);
     parent.add(debris);
     for (let i = 0; i < 9; i++) {
       const x = site.x + (25 + i * 4.2) * scale,
@@ -975,8 +1176,14 @@ export function* createEuropaResearchWreckSteps(
     yield "research-debris";
     return {
       root,
+      generatedPressureSkin: shipSkin,
       prepareMaterials: () =>
-        Promise.all([bowAsset.prepare(), interior.prepareMaterials()]),
+        Promise.all([
+          shipSkin.prepare(),
+          paintPreparation(),
+          bowAsset.prepare(),
+          interior.prepareMaterials(),
+        ]),
       colliders,
       feet,
       route,

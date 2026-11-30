@@ -6,6 +6,7 @@ export function addResearchInterior({
   root,
   keep,
   box,
+  damagedCover,
   rod,
   shape,
   ring,
@@ -15,7 +16,7 @@ export function addResearchInterior({
   materials,
   geometries,
 }) {
-  const { hull, frame, foil, black, orange, blue } = materials;
+  const { hull, frame, foil, black, orange, blue, fabric = blue } = materials;
   const asset = acquireEuropaSceneryAsset("console");
   keep({ dispose: asset.release });
   void asset.prepare();
@@ -24,13 +25,25 @@ export function addResearchInterior({
     box([x, 3.6 + height / 2, z], [4.5, height, width], frame);
     for (let tier = 0; tier < 3; tier++) {
       const y = 3.7 + (height * (tier + 0.5)) / 3;
-      box(
-        [side * 12.65, y, z],
-        [0.18, height / 3 - 0.25, width - 0.3],
-        hull,
-        0,
-        false,
-      );
+      const damage = tier === 1 && ((side < 0 && z === -18) || z === 56);
+      if (damage)
+        damagedCover(
+          [side * 12.65, y, z],
+          [0.18, height / 3 - 0.25, width - 0.3],
+          hull,
+          `locker_${side}_${z}_${tier}`,
+          "x",
+          -side,
+          "cabinet",
+        );
+      else
+        box(
+          [side * 12.65, y, z],
+          [0.18, height / 3 - 0.25, width - 0.3],
+          hull,
+          0,
+          false,
+        );
       rod(
         [side * 12.5, y, z - width * 0.23],
         [side * 12.5, y, z + width * 0.23],
@@ -135,7 +148,7 @@ export function addResearchInterior({
     rod([side * 17.7, 26, -38], [side * 17.7, 26, -24], 0.3, frame);
     for (const z of [7, 14]) {
       for (const y of [6.9, 11.1]) {
-        box([side * 13.5, y, z + 0.5], [3.5, 0.5, 3.4], blue, 0, false);
+        box([side * 13.5, y, z + 0.5], [3.5, 0.5, 3.4], fabric, 0, false);
         for (const dz of [-1.2, 0.4, 1.4])
           box(
             [side * 13.5, y + 0.28, z + dz],

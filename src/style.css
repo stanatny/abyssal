@@ -3595,3 +3595,35 @@ body.launching #hud {
   background: #334438ed;
   box-shadow: inset 0 0 0 1px #ccd3a52b;
 }
+
+/* 营救条沿用任务面板边界，不遮挡战斗与触屏按键。 */
+#europa-rescue-status {
+  margin-top: 7px;
+  color: #99ddd6;
+}
+#europa-rescue-status[hidden] {
+  display: none;
+}
+#europa-rescue-label {
+  display: block;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.rescue-track {
+  height: 3px;
+  margin-top: 4px;
+  background: #bde5df24;
+  border-radius: 2px;
+  overflow: hidden;
+}
+#europa-rescue-meter {
+  display: block;
+  height: 100%;
+  background: #81d8ce;
+}
+#europa-rescue-status[data-phase="defend"] #europa-rescue-meter {
+  background: #e7b379;
+}
+#europa-rescue-status[data-phase="failed"] {
+  color: #eea69a;
+}
