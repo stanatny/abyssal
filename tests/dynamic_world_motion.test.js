@@ -102,6 +102,7 @@ for (const name of ["resolvePlayerMotion", "resolveMinionMotion"])
         bodyRadius,
         resolveIndexedMotion,
         ocean,
+        expedition: { region: { id: "mariana" } },
         player: { length },
         position,
         forward,

@@ -123,3 +123,29 @@ test("waterlily placement is deterministic and does not add collision or food st
   assert.equal(s.barriers, undefined);
   s.dispose();
 });
+
+test("only the leaf underside transmits sky light, using its existing texture and opaque material", () => {
+  const s = scene();
+  try {
+    const leaf = s.root.getObjectByName("victoria_leaf_hf").material;
+    const flower = s.root.getObjectByName("victoria_flower_hf").material;
+    const shaderFor = (material) => {
+      const { vertexShader, fragmentShader } = T.ShaderLib.standard;
+      const shader = { uniforms: {}, vertexShader, fragmentShader };
+      material.onBeforeCompile(shader);
+      return shader;
+    };
+    const backlit = shaderFor(leaf);
+    assert.match(backlit.vertexShader, /smoothstep\(0.05, 0.82, -normal.y\)/);
+    assert.match(backlit.fragmentShader, /transmittedSky \* diffuseColor.rgb/);
+    assert.doesNotMatch(shaderFor(flower).fragmentShader, /transmittedSky/);
+    assert.notEqual(
+      leaf.customProgramCacheKey(),
+      flower.customProgramCacheKey(),
+    );
+    assert.equal(leaf.transparent, false);
+    assert.equal(leaf.depthWrite, true);
+  } finally {
+    s.dispose();
+  }
+});

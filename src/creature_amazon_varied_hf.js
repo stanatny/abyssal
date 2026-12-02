@@ -322,7 +322,10 @@ export function buildAmazonVariedHF(kind, root, motions) {
     root.add(detail);
   }
   root.userData.hfRig = { kind, mesh, bones, chains };
-  root.userData.artRevision = "trellis_amazon_varied_20261025";
+  root.userData.artRevision =
+    kind === "electric_eel"
+      ? "trellis_flux_eel_20261202"
+      : "trellis_amazon_varied_20261025";
   root.userData.normalizedLength = 1;
   root.userData.prepareMaterials = asset.prepare;
   asset.prepare();

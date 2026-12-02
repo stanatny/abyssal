@@ -32,15 +32,15 @@ export function marianaGuideEntries() {
     {
       id: "mariana_refuge",
       kind: "mariana_refuge",
-      name: "万米秘境",
-      latin: "THE LAST WARM LIGHT",
+      name: "海盗藏宝地",
+      latin: "THE CAPTAIN’S HOARD",
       role: "探索彩蛋",
-      symbol: "✧",
-      effect: "深处的一抹暖光",
+      symbol: "⚑",
+      effect: "循旗寻找沉船遗宝",
       habitat: "海沟最底部",
-      text: "穿过最后一道关卡后，沿暖光进入明亮的底部街区。菠萝屋、石像屋、岩屋与餐馆围绕广场，海绵宝宝、派大星和蜗牛居民点缀其中。这是幻想彩蛋，不代表真实超深渊生态。",
+      text: "最后一道压力帘下方，黑色海盗旗在金币山上随暗流摆动。旗杆旁埋着弯刀和三角帽，敞开的旧宝箱里还留着彩色宝石。",
       counter:
-        "可沿街道绕屋探索；建筑与居民是陈设，不提供食物或奖励。获胜后可选择继续游览，生存计时会停止。",
+        "从旗帜前方的开阔水道接近藏宝地。体长达到30米并突破四关后，在这里完成远征；获胜后仍可绕游宝箱。",
       color: "#ead091",
     },
     {

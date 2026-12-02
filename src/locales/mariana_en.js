@@ -117,13 +117,10 @@ export const MARIANA_EN = Object.freeze({
   "首关前沿岩壁寻找11～20米的猎物，长到25米后在首层深水挑战海德拉，再依次挑战克拉肯、格兰玛雅和利维坦。雷达首先指向海德拉并提示上浮或下潜距离，之后标记下降通道。预留战斗补给。":
     "Seek 11–20m prey along the upper walls. At 25m, defeat Hydra in the first deep canyon, then face Kraken, Gran Maja and Leviathan in order. Radar first marks Hydra with an ascent or descent hint, then the descent passages. Reserve food for combat.",
   万米秘境: "The deepest refuge",
+  海盗藏宝地: "The Captain’s Hoard",
   探索彩蛋: "Hidden discovery",
-  深处的一抹暖光: "A warm light below",
+  循旗寻找沉船遗宝: "Follow the pirate standard",
   海沟最底部: "The trench floor",
-  "穿过最后一道关卡后，沿暖色微光进入底部石拱。这里隐藏着海绵宝宝与菠萝屋彩蛋，是明确的幻想场景，不代表真实超深渊生态。":
-    "Beyond the final gate, follow the warm glow beneath the stone arches. A SpongeBob and pineapple-house Easter egg awaits: a fantasy scene, not real hadal ecology.",
-  "探索时可绕着菠萝屋游动；彩蛋是陈设，不提供食物或额外奖励。":
-    "Swim around the pineapple house. This decorative Easter egg provides no food or bonus rewards.",
   "本海域的守关领主被击败后不再复活，压力帘随之开启。需成长至30米、突破四关并抵达海沟底部。":
     "Defeated gatekeepers do not respawn during this expedition. Their pressure seals open; reach 30 m, clear all four gates and reach the trench floor.",
   "边界 · 请转向": "Edge · Turn back",
@@ -155,10 +152,10 @@ export const MARIANA_EN = Object.freeze({
     "Beyond the existing deep-water pressure, hunger drain rises smoothly to 1.08, 1.16 and 1.24 times the original deep-water rate after the first three seals, then stops increasing. Each guardian layer starts with two 28m Ichthyotitans. They still pursue and damage a 30m player, but become edible once you exceed 28m.",
   "25至30米时，寻找18米龙王鲸与20米巨齿鲨恢复饥饿和生命。普通猎物吃掉后约28秒补充，不要只守着一只等待；先寻找下一处食物，必要时回到较浅的已开启水层。":
     "At 25–30m, seek 18m Basilosaurus and 20m Megalodon to restore hunger and health. Ordinary prey replenish after about 28 active movement seconds; move to another feeding spot rather than camping one meal. Retreat to a shallower opened layer when needed.",
-  "穿过最后一道关卡后，沿暖光进入明亮的底部街区。菠萝屋、石像屋、岩屋与餐馆围绕广场，海绵宝宝、派大星和蜗牛居民点缀其中。这是幻想彩蛋，不代表真实超深渊生态。":
-    "Beyond the final gate, follow warm lights into a bright village on the trench floor. A pineapple house, stone-face house, rock house and restaurant surround a plaza, with SpongeBob, Patrick and a snail resident. This is a fantasy Easter egg, not real hadal ecology.",
-  "可沿街道绕屋探索；建筑与居民是陈设，不提供食物或奖励。获胜后可选择继续游览，生存计时会停止。":
-    "Swim along the streets and around the houses. Buildings and residents are decorative, with no food or rewards. After winning, choose to keep exploring; survival timers stop.",
+  "最后一道压力帘下方，黑色海盗旗在金币山上随暗流摆动。旗杆旁埋着弯刀和三角帽，敞开的旧宝箱里还留着彩色宝石。":
+    "Below the last pressure seal, a torn black flag sways above a bank of doubloons. A cutlass and tricorn mark the crest. Colored jewels spill from an open strongbox.",
+  "从旗帜前方的开阔水道接近藏宝地。体长达到30米并突破四关后，在这里完成远征；获胜后仍可绕游宝箱。":
+    "Approach through the open water in front of the flag. Arrive at 30 m after clearing all four gates to complete the expedition. You can keep exploring the chest after winning.",
   三首浮雕岩谷: "Three-head Canyon",
   回声穹窟: "Echo Vault",
   紫晶化石花园: "Violet Fossil Garden",
@@ -171,8 +168,8 @@ export const MARIANA_EN = Object.freeze({
     "Violet crystals and fossils mark the third layer. Retreat through opened passages to feed.",
   "巨柱之间有绕行岩廊，先补给再挑战最后的守卫。":
     "Side galleries wind between giant columns. Feed before facing the last guardian.",
-  "沿暖光抵达底部街区，突破四关并成长至30米即可获胜。":
-    "Follow warm lights to the village. Clear all four gates and reach 30m to win.",
+  "循海盗旗抵达海沟藏宝地，突破四关并成长至30米即可获胜。":
+    "Follow the pirate flag to the trench hoard. Clear all four gates and reach 30 m to win.",
   "沿四层岩谷、壁画与奇景逐层下潜，突破四位守卫。15米起步，25米后挑战领主；越深饥饿越快，30米也要提防巨型猎食者。":
     "Descend through four canyons, murals and strange sights to overcome four guardians. Start at 15m; challenge lords at 25m. Deeper layers drain hunger faster, and giant hunters remain dangerous at 30m.",
 });

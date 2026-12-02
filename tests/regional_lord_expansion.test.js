@@ -23,7 +23,7 @@ for (const [region, kind, makeOcean] of additions) {
     const config = getExpedition(region).region;
     const site = config.bossInstances.find((b) => b.kind === kind),
       species = BOSS_SPECIES.find((s) => s.kind === kind);
-    assert.equal(config.bossInstances.length, 3);
+    assert.equal(config.bossInstances.length, region === "amazon" ? 4 : 3);
     assert.ok(
       Math.hypot(
         site.home[0] - config.spawn[0],

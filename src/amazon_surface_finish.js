@@ -1,13 +1,70 @@
 import * as THREE from "three";
 
+import { createMaterialPreparation } from "./material_loading.js";
+
+/** 洪泛河床使用一张共享的细泥、叶屑和砂带贴图；场景拥有下载、重试和释放。 */
+export function prepareAmazonBedFinish(material) {
+  const sediment = { value: null },
+    cutbank = { value: null },
+    slump = { value: null };
+  addAmazonEarthFinish(material, sediment, cutbank, slump);
+  const textures = [
+    [
+      "slump",
+      new URL("./assets/textures/amazon_slumped_silt_hf.webp", import.meta.url),
+      slump,
+    ],
+    [
+      "sediment",
+      new URL(
+        "./assets/textures/amazon_flood_sediment_hf.webp",
+        import.meta.url,
+      ),
+      sediment,
+    ],
+    [
+      "cutbank",
+      new URL("./assets/textures/amazon_cutbank_clay_hf.webp", import.meta.url),
+      cutbank,
+    ],
+  ];
+  return createMaterialPreparation(
+    textures.map(([name, url, uniform]) => ({
+      name,
+      url,
+      colorSpace: THREE.SRGBColorSpace,
+      apply(texture) {
+        texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+        texture.anisotropy = 2;
+        uniform.value = texture;
+        material.needsUpdate = true;
+      },
+    })),
+    (ready) => {
+      material.userData.texturesReady = ready;
+    },
+  );
+}
+
 const rgb = (hex) => {
   const c = new THREE.Color(hex);
   return `vec3(${c.r.toFixed(6)}, ${c.g.toFixed(6)}, ${c.b.toFixed(6)})`;
 };
 
 /** 世界尺度的泥砂层理；不改变河岸、河床或岛下通道的任何顶点。 */
-export function addAmazonEarthFinish(material) {
+export function addAmazonEarthFinish(
+  material,
+  sedimentMap,
+  cutbankMap,
+  slumpMap,
+) {
   material.onBeforeCompile = (shader) => {
+    const hasSediment = Boolean(sedimentMap?.value);
+    if (hasSediment) shader.uniforms.riverSediment = sedimentMap;
+    const hasCutbank = Boolean(cutbankMap?.value);
+    if (hasCutbank) shader.uniforms.riverCutbank = cutbankMap;
+    const hasSlump = Boolean(slumpMap?.value);
+    if (hasSlump) shader.uniforms.riverSlump = slumpMap;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -23,6 +80,9 @@ export function addAmazonEarthFinish(material) {
       .replace(
         "#include <common>",
         `#include <common>
+        ${hasSediment ? "uniform sampler2D riverSediment;" : ""}
+        ${hasCutbank ? "uniform sampler2D riverCutbank;" : ""}
+        ${hasSlump ? "uniform sampler2D riverSlump;" : ""}
         varying vec3 vEarthWorld;
         varying vec3 vEarthNormal;
         float earthHash(vec2 p) {
@@ -66,7 +126,58 @@ export function addAmazonEarthFinish(material) {
         float wetEdge = 1.0 - smoothstep(4.0, 7.5, ep.y);
         clay *= mix(1.0, 0.77, wetEdge);
         diffuseColor.rgb = mix(diffuseColor.rgb, clay, 0.9);
-        float earthRelief = grain * 0.025 + erosion * 0.045;`,
+        ${
+          hasSediment
+            ? `
+        float bankRelief = 0.0;
+        float submergedBed = (1.0 - smoothstep(-8.0, -1.0, ep.y)) * smoothstep(0.24, 0.70, en.y);
+        if (submergedBed > 0.001) {
+        vec2 bedUV = ep.xz * 0.085 + vec2(broad * 0.35, broad * 0.52);
+        vec3 deposit = texture2D(riverSediment, bedUV).rgb;
+        // 缓流处的砂纹间积有深色碎叶；切岸则露出层状冲积黏土。
+        float pocket = smoothstep(0.39, 0.72, broad + 0.15 * (erosion - 0.5));
+        diffuseColor.rgb = mix(diffuseColor.rgb, deposit, submergedBed * (0.35 + 0.30 * pocket));
+        diffuseColor.rgb *= 1.0 - submergedBed * pocket * 0.10;
+        }
+        float wetFace = (1.0 - smoothstep(-12.0, -2.0, ep.y)) * smoothstep(0.12, 0.78, slope);
+        if (wetFace > 0.001) {
+          // 由绝对世界坐标作双向投影；斜面转角无拉伸，灰泥始终是主体。
+          vec2 side = abs(en.xz);
+          float axisMix = side.x / max(0.001, side.x + side.y);
+          vec2 warp = vec2(0.17 * erosion, 0.21 * broad);
+          mat2 skew = mat2(0.8, 0.6, -0.6, 0.8);
+          vec2 uvX = skew * ep.xy * 0.165 + warp;
+          vec2 uvZ = skew * ep.zy * 0.165 - warp;
+          vec3 rubble = mix(texture2D(${hasSlump ? "riverSlump" : "riverSediment"}, uvX).rgb,
+                            texture2D(${hasSlump ? "riverSlump" : "riverSediment"}, uvZ).rgb, axisMix);
+          float clods = clamp(dot(rubble, vec3(0.24, 0.65, 0.11)) * 6.0, 0.45, 1.45);
+          float slumpMask = smoothstep(0.32, 0.73, broad * 0.58 + erosion * 0.42);
+          vec3 cut = diffuseColor.rgb * mix(1.0, clods, 0.24 + 0.45 * slumpMask);
+          // 有机表泥脱落后，零散露头才显出沉积纹理，远处只保留土色。
+          float patches = earthNoise(vec2(ep.x - 0.61 * ep.z, ep.y + 0.28 * ep.z) * 0.075 + warp);
+          float lens = smoothstep(0.61, 0.83, patches * 0.60 + erosion * 0.24 + broad * 0.16)
+                     * (1.0 - smoothstep(28.0, 90.0, length(vViewPosition)));
+          ${
+            hasCutbank
+              ? `
+          if (lens > 0.01) {
+            vec2 layerScale = vec2(0.030, 0.037);
+            vec2 layerWarp = vec2(broad * 0.16, erosion * 0.14 + broad * 0.32);
+            vec3 reveal = mix(texture2D(riverCutbank, ep.xy * layerScale + layerWarp).rgb,
+                              texture2D(riverCutbank, ep.zy * layerScale - layerWarp).rgb, axisMix);
+            float strata = clamp(dot(reveal, vec3(0.24, 0.65, 0.11)) * 5.7, 0.48, 1.50);
+            cut *= mix(1.0, strata, 0.44 * lens);
+          }`
+              : ""
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, cut, wetFace);
+          bankRelief = wetFace * slumpMask * (clods - 1.0) * 0.105;
+        }
+        `
+            : ""
+        }
+
+        float earthRelief = grain * 0.025 + erosion * 0.045 ${hasSediment ? "+ bankRelief" : ""};`,
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -80,6 +191,7 @@ export function addAmazonEarthFinish(material) {
         if (magnitude > 1e-18) normal = bumped * inversesqrt(magnitude);`,
       );
   };
-  material.customProgramCacheKey = () => "amazon_earth_finish_v1";
+  material.customProgramCacheKey = () =>
+    `amazon_earth_s${Boolean(sedimentMap?.value)}_b${Boolean(cutbankMap?.value)}_m${Boolean(slumpMap?.value)}_v3`;
   return material;
 }

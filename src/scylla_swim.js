@@ -10,7 +10,15 @@ const attitude = new T.Euler(0, 0, 0, "YXZ");
 const shortest = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /** 六首厚躯按水平偏航转弯；正后方和垂直目标不能触发腹背翻转。 */
-function swimAngles(orientation, direction, dt, turnRate, distance, length) {
+function swimAngles(
+  orientation,
+  direction,
+  dt,
+  turnRate,
+  distance,
+  length,
+  profile = SCYLLA_SWIM,
+) {
   attitude.setFromQuaternion(orientation, "YXZ");
   const step = T.MathUtils.clamp(dt, 0, 0.12),
     horizontal = Math.hypot(direction.x, direction.z),
@@ -18,15 +26,15 @@ function swimAngles(orientation, direction, dt, turnRate, distance, length) {
       horizontal > 1e-6 ? Math.atan2(-direction.x, -direction.z) : attitude.y,
     pitch = T.MathUtils.clamp(
       Math.atan2(direction.y, horizontal),
-      -SCYLLA_SWIM.pitchLimit,
-      SCYLLA_SWIM.pitchLimit,
+      -profile.pitchLimit,
+      profile.pitchLimit,
     ),
-    rate = Math.min(SCYLLA_SWIM.turnRate, Math.max(0, turnRate)),
-    radius = Math.max(1, length * SCYLLA_SWIM.turnRadiusLengths),
+    rate = Math.min(profile.turnRate, Math.max(0, turnRate)),
+    radius = Math.max(1, length * profile.turnRadiusLengths),
     travel = Math.max(0, Number.isFinite(distance) ? distance : 0),
     // 慢速时不能仍按每秒一弧度转动：厚躯必须走出弧线，而非围着中心打转。
     yawStep = Math.min(rate * step, (travel * Math.cos(attitude.x)) / radius),
-    pitchStep = Math.min(SCYLLA_SWIM.pitchRate * step, travel / radius);
+    pitchStep = Math.min(profile.pitchRate * step, travel / radius);
   attitude.y += T.MathUtils.clamp(
     shortest(yaw - attitude.y),
     -yawStep,
@@ -45,8 +53,9 @@ export function steerScyllaSwim(
   turnRate = SCYLLA_SWIM.turnRate,
   distance = 0,
   length = 54,
+  profile = SCYLLA_SWIM,
 ) {
-  swimAngles(orientation, direction, dt, turnRate, distance, length);
+  swimAngles(orientation, direction, dt, turnRate, distance, length, profile);
   const horizontal = Math.cos(attitude.x);
   return out.set(
     -Math.sin(attitude.y) * horizontal,

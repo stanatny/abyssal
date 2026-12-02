@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   MARIANA_PIT_SEGMENTS,
   marianaPitPoint,
+  marianaBedding,
   marianaPitFrame,
   marianaPitRim,
   marianaPitFace,
@@ -60,16 +61,12 @@ export function createMarianaCliff(
         const palette = marianaLayerPalette(y);
         dark.set(palette[0]);
         light.set(palette[1]);
-        color
-          .copy(dark)
-          .lerp(
-            light,
-            0.24 +
-              0.45 *
-                (0.5 +
-                  0.5 *
-                    Math.sin(y * 0.16 + angle * 13 + Math.sin(y * 0.025) * 2)),
-          );
+        const bed = marianaBedding(angle, y);
+        const seam = Math.cos(bed + 0.42 * Math.sin(angle * 11 - y * 0.007));
+        const exposure = 0.5 + 0.5 * Math.sin(angle * 5 - y * 0.004);
+        // 突出的硬岩层露出浅色断面，凹蚀槽的低亮度沿同一层理延续。
+        const outcrop = Math.max(0, seam) ** 2 * (0.24 + 0.27 * exposure);
+        color.copy(dark).lerp(light, 0.27 + 0.24 * exposure + outcrop);
         color.toArray(colors, colors.length);
       }
   function quad(a, b, c, d) {

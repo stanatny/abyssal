@@ -73,6 +73,16 @@ test("Amazon pit lords escape bank approaches with their whole posed bodies", (t
           blockedBetween: blocked,
         });
         const step = previous.distanceTo(e.mesh.position);
+        if (kind === "yacumama" && step > 1e-6) {
+          const bodyForward = point
+            .set(0, 0, -1)
+            .applyQuaternion(e.mesh.quaternion);
+          const advance = e.mesh.position.clone().sub(previous).normalize();
+          assert.ok(
+            bodyForward.dot(advance) > 0.9999,
+            `${label}: the locked coil cannot turn a moving body sideways`,
+          );
+        }
         assert.ok(step <= 85 / fps + 1e-6, `${label}: no position teleport`);
         assert.ok(
           rotation.angleTo(e.mesh.quaternion) <= 2.4 / fps + 1e-6,

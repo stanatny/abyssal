@@ -9,12 +9,19 @@ import {
 import { addAmazonEarthFinish } from "./amazon_surface_finish.js";
 
 /** 保留连续雨林顶盖；底部沉积顶棚单独渲染和碰撞，不再堵死整个水柱。 */
-export function* createAmazonIslandSteps(parent, resources, colliders) {
+export function* createAmazonIslandSteps(
+  parent,
+  resources,
+  colliders,
+  bedMaterial,
+) {
   const keep = (r) => (resources.add(r), r),
-    material = keep(
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97 }),
-    );
-  addAmazonEarthFinish(material);
+    material =
+      bedMaterial ??
+      keep(
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97 }),
+      );
+  if (!bedMaterial) addAmazonEarthFinish(material);
   const root = new THREE.Group();
   root.name = "hollow_rainforest_island";
   parent.add(root);

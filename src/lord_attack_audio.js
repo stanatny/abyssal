@@ -69,6 +69,7 @@ export function lordAttackSound(kind, ability) {
         ? "lightning"
         : "breath";
   if (ability === "pulse") return kind === "brine_regent" ? "crystal" : "pulse";
+  if (ability === "river_coil") return "water";
   if (ability === "undertow") return "vortex";
   if (ability === "boulder") return "fault";
   if (ability === "surge" || ability === "tail_sweep") return "water";
@@ -149,7 +150,29 @@ export class LordAttackAudio {
     { owner, distance = 0, duration = 3, index = 0, strength = 1 } = {},
   ) {
     const cue = lordAttackSound(kind, ability);
-    const buffer = this.buffers.get(cue);
+    const rate =
+      kind === "sword_sage" && ability === "charge"
+        ? 0.82
+        : 1 + ((index % 3) - 1) * 0.025;
+    const level = ["breath", "sword", "fire", "lightning"].includes(cue)
+      ? 0.73
+      : 0.9;
+    return this.playSample(audio, cue, this.buffers.get(cue), {
+      owner,
+      distance,
+      duration,
+      rate,
+      level: level * Math.max(0, Math.min(1, strength)),
+    });
+  }
+
+  /** 真实接触声与攻击声共用领主的距离衰减、声部上限及中断生命周期。 */
+  playSample(
+    audio,
+    cue,
+    buffer,
+    { owner, distance, duration, rate = 1, level },
+  ) {
     if (!buffer) return false;
     if (!audio.ready || !audio.enabled || audio.paused) return true;
     const attenuation = Math.max(0, Math.min(1, (300 - distance) / 220));
@@ -161,22 +184,17 @@ export class LordAttackAudio {
     if (this.voices.size >= 6) this.stopVoice(this.voices.keys().next().value);
     const source = context.createBufferSource();
     source.buffer = buffer;
-    // 小幅分拍变化；御剑冲阵的低音尾流区别于三把短剑。
-    const rate =
-      kind === "sword_sage" && ability === "charge"
-        ? 0.82
-        : 1 + ((index % 3) - 1) * 0.025;
     source.playbackRate.value = rate;
     const gain = context.createGain();
-    const level =
-      (["breath", "sword", "fire", "lightning"].includes(cue) ? 0.73 : 0.9) *
-      attenuation *
-      Math.max(0, Math.min(1, strength));
+    const gainAtDistance = level * attenuation;
     const length = Math.max(0.06, Math.min(buffer.duration / rate, duration));
     const at = now + 0.004;
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level, at + 0.008);
-    gain.gain.setValueAtTime(level, at + Math.max(0.009, length - 0.07));
+    gain.gain.linearRampToValueAtTime(gainAtDistance, at + 0.008);
+    gain.gain.setValueAtTime(
+      gainAtDistance,
+      at + Math.max(0.009, length - 0.07),
+    );
     gain.gain.linearRampToValueAtTime(0, at + length);
     source.connect(gain).connect(audio.combatEffects);
     this.voices.set(source, { owner, gain, cue });

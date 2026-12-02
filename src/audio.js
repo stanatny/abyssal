@@ -8,6 +8,7 @@ import { EuropaMusic, EUROPA_SCORE } from "./music_europa.js";
 import { MarianaMusic, MARIANA_SCORE } from "./music_mariana.js";
 import { BermudaMusic, BERMUDA_SCORE } from "./music_bermuda.js";
 import { CombatAudioBank } from "./combat_audio_assets.js";
+import { MapinguariSoundBank } from "./mapinguari_audio.js";
 import { LordAttackAudio } from "./lord_attack_audio.js";
 import { ZombieAudioBank } from "./zombie_audio_assets.js";
 import { HumanVoiceBank } from "./human_voice_assets.js";
@@ -40,6 +41,7 @@ export class OceanAudio {
     this.combatAudioBank = combatAudioBank;
     this.zombieAudioBank = zombieAudioBank;
     this.lordAttackAudio = lordAttackAudio;
+    this.mapinguariSounds = new MapinguariSoundBank();
     this.titanAwakenAudio = titanAwakenAudio;
     this.zombieSoundState = "idle";
     this.zombieSoundPreparation = null;
@@ -105,6 +107,8 @@ export class OceanAudio {
     void this.prepareQuestSounds();
     void this.prepareZombieSounds();
     void this.prepareTitanAwakenSound();
+    if (this.regionId === "amazon")
+      void this.mapinguariSounds.prepare(this.context);
     void this.recordedMusic.setRegion(this.regionId);
     this.setPaused(false);
     this.update(0, this.lastDanger, {
@@ -174,7 +178,10 @@ export class OceanAudio {
     if (next === "mariana") this.ensureMarianaMusic().reset(now);
     if (next === "europa") this.ensureEuropaMusic().reset(now);
     if (next === "penglai") this.ensurePenglaiMusic().reset(now);
-    if (next === "amazon") this.ensureAmazonMusic().reset(now);
+    if (next === "amazon") {
+      this.ensureAmazonMusic().reset(now);
+      void this.mapinguariSounds.prepare(this.context);
+    }
     if (next === "odyssey") this.ensureOdysseyMusic().reset(now);
     return next;
   }
@@ -251,6 +258,8 @@ export class OceanAudio {
       !pitches[kind] ||
       !(
         this.regionId === "atlantis" ||
+        (this.regionId === "amazon" &&
+          ["key", "mechanism", "chest"].includes(kind)) ||
         (this.regionId === "bermuda" && ["mechanism", "chest"].includes(kind))
       ) ||
       !this.effectReady(`quest_${kind}`, 1)
@@ -1249,6 +1258,11 @@ export class OceanAudio {
     });
     this.drum(at + 0.48, 0.27, this.effects, 0.67);
     this.duckMusic(0.48, 1.1);
+  }
+
+  /** 雨林首领移动及吸气的一次性发声，晚到的样本不补播。 */
+  mapinguariCue(event, options) {
+    return this.mapinguariSounds.play(this, event, options);
   }
 
   /** 真实出招与蓄力分离；样本迟到只供下一次使用，不补播过期攻击。 */

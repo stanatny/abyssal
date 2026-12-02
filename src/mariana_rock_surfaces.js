@@ -74,6 +74,7 @@ function surfaceShader(material, kind, group) {
           vec3 weights = pow(abs(normalize(vMarRockNormal)), vec3(6.0));
           weights /= max(dot(weights, vec3(1.0)), 0.00001);
           vec3 p = vMarRockPosition / ${settings.tile.toFixed(1)};
+          ${kind === "wall" ? "p.y += 0.17 * p.x + 0.11 * p.z + 0.36 * sin(p.x * 0.55 - p.z * 0.38);" : ""}
           vec3 rock = texture2D(map, p.zy).rgb * weights.x
                     + texture2D(map, p.xz + vec2(0.31, 0.17)).rgb * weights.y
                     + texture2D(map, p.xy + vec2(0.57, 0.29)).rgb * weights.z;
@@ -93,7 +94,7 @@ function surfaceShader(material, kind, group) {
         #endif`,
       );
   };
-  material.customProgramCacheKey = () => `mariana_hf_rock_v1_${kind}`;
+  material.customProgramCacheKey = () => `mariana_hf_rock_v2_${kind}`;
 }
 
 /** 每张地图只拥有两组色图和低分辨率高程；切图或中断构造时连同 ImageBitmap 一起释放。 */

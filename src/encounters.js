@@ -1,3 +1,44 @@
+import {
+  floodAttackContact,
+  floodPodPosition,
+  POD_IMPACT,
+} from "./mapinguari_attack_rules.js";
+import {
+  createRootjawAmbushFx,
+  rootjawRushDistance,
+  stalkRootjaw,
+  rootjawFacesTarget,
+  alignRootjawCharge,
+} from "./rootjaw_ambush.js";
+import {
+  createFloodAttackFx,
+  updateFloodAttackFx,
+} from "./mapinguari_canopy_attack.js";
+import {
+  createRiverCoilFx,
+  coilTouches,
+  steerCoilPass,
+  chooseCoilSide,
+} from "./yacumama_coil.js";
+import {
+  createBarbelCharge,
+  updateBarbelCharge,
+  thunderGeometry,
+  thunderMaterial,
+} from "./thunderbarbel_discharge.js";
+import { AMAZON_FLOOD_PERCH } from "./amazon_flood_perch.js";
+import {
+  createMapinguariWaterFx,
+  MAPINGUARI_EFFECT_RANGE,
+} from "./mapinguari_water_fx.js";
+import {
+  resetMapinguariHabitat,
+  stepMapinguariHabitat,
+} from "./mapinguari_habitat.js";
+import {
+  createMapinguariLeaves,
+  updateMapinguariLeaves,
+} from "./mapinguari_leaf_warning.js";
 import { updateKarkinosFaultField } from "./karkinos_combat.js";
 import { createPolyphemusEyeMarker } from "./polyphemus_weakpoint_fx.js";
 import {
@@ -18,7 +59,7 @@ import {
 import { scyllaCanAim, updateScyllaSwimAttitude } from "./scylla_swim.js";
 import { recoverLordMotion } from "./lord_navigation_recovery.js";
 import {
-  moveScyllaWithClearance,
+  moveLordOnSwimArc,
   resetScyllaNavigation,
 } from "./scylla_navigation.js";
 import {
@@ -76,13 +117,14 @@ import {
 } from "./tentacle_motion.js";
 import { createCreature } from "./creatures.js";
 import { updateLordBody, insideLordCore } from "./lord_body.js";
-import { bodyRadius, castBodySegment } from "./collision.js";
+import { bodyRadius, castBodySegment, isPositionBlocked } from "./collision.js";
 import {
   BOSS_SPECIES,
   BOSS_DEFAULT_TERRITORY_RADIUS,
   createBossState,
   tickBoss,
   bossEngagement,
+  bossCounterOpen,
   bossRequiredHits,
   steerBossPursuit,
   hitBoss,
@@ -441,6 +483,9 @@ function fxSprite(texture, color, opacity = 0.5) {
 
 /** 为每种主宰技能预建有限的装饰网格与粒子，全部在一次战斗中反复复用。 */
 function createAbilityFx(scene, ability, color, textures, species = {}) {
+  if (species.kind === "rootjaw" && ability === "charge")
+    return createRootjawAmbushFx(scene);
+  if (ability === "river_coil") return createRiverCoilFx(scene);
   if (isOdysseyAttack(species, ability))
     return createOdysseyAttackFx(scene, ability, color, species);
   const group = new THREE.Group();
@@ -602,6 +647,11 @@ function createAbilityFx(scene, ability, color, textures, species = {}) {
       group.add(rim);
       fx.rims.push(rim);
     }
+    if (species.kind === "mapinguari") {
+      fx.leaves = createMapinguariLeaves();
+      fx.floodAttack = createFloodAttackFx(fx);
+      group.add(fx.leaves);
+    }
     const rule = species.roar;
     const cone = new THREE.CylinderGeometry(
       rule.baseRadius + rule.range * rule.spread,
@@ -655,6 +705,8 @@ function createAbilityFx(scene, ability, color, textures, species = {}) {
     }
   } else if (["volley", "swords"].includes(ability)) {
     fx.warnOrbs = [];
+    if (species.kind === "thunderbarbel")
+      fx.barbelCharge = createBarbelCharge(group);
     for (let i = 0; i < (species.volleyCount ?? 3); i += 1) {
       const sprite = fxSprite(textures.dot, color, 0);
       group.add(sprite);
@@ -721,7 +773,11 @@ function updateAbilityFx(
   attack,
   ringSize,
   heightAt,
+  reduceFloodMotion = false,
 ) {
+  if (fx.rootjaw)
+    return fx.update(entry, windup, attack, time, reduceFloodMotion);
+  if (fx.ability === "river_coil") return fx.update(entry, windup, attack);
   if (fx.odyssey) {
     fx.update(entry, dt, time, windup, attack, heightAt);
     return;
@@ -846,6 +902,15 @@ function updateAbilityFx(
     const rule = state.species.roar;
     fx.group.position.copy(entry.attackOrigin);
     fx.group.quaternion.setFromUnitVectors(WAVE_AXIS, entry.roarHeading);
+    if (fx.leaves) {
+      fx.leaves.visible = windup;
+      if (windup)
+        updateMapinguariLeaves(fx.leaves, phaseT, time, reduceFloodMotion);
+    }
+    if (fx.floodAttack) {
+      updateFloodAttackFx(fx, entry, windup, phaseT);
+      return;
+    }
     fx.warning.visible = windup;
     fx.warning.material.opacity = 0.035 + phaseT * 0.07;
     for (let i = 0; i < fx.rims.length; i++) {
@@ -944,6 +1009,8 @@ function updateAbilityFx(
       sprite.scale.setScalar(Math.max(0.01, grow));
       sprite.material.opacity = windup ? 0.32 + phaseT * 0.4 : 0;
     }
+    if (fx.barbelCharge)
+      updateBarbelCharge(fx, entry, phaseT, windup, time, reduceFloodMotion);
   } else if (fx.ability === "charge") {
     const forward = entry.heading,
       origin = entry.attackOrigin,
@@ -1019,6 +1086,8 @@ export function createEncounters(
   {
     seabedHeight,
     groundHeightAt = seabedHeight,
+    reducedMotion = () => false,
+    viewHeight,
     navigationBlocked = () => false,
     audio,
     notify,
@@ -1057,25 +1126,8 @@ export function createEncounters(
     electricBoltMat = null;
   function prepareElectricBolt() {
     if (electricBoltGeo) return;
-    // 电弧弹体复用有限三连发池，只替换可见形状与材质。
-    electricBoltGeo = new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(
-        [
-          [-0.1, -3, 0],
-          [0.35, -1.5, 0],
-          [-0.35, -0.5, 0],
-          [0.25, 0.4, 0],
-          [-0.2, 1.4, 0],
-          [0.1, 3, 0],
-        ].map((p) => new THREE.Vector3(...p)),
-      ),
-      18,
-      0.16,
-      5,
-      false,
-    );
-    electricBoltMat = fxMat.clone();
-    electricBoltMat.color.setHex(0xe1e4aa);
+    electricBoltGeo = thunderGeometry();
+    electricBoltMat = thunderMaterial();
   }
   const waterBallMat = fxMat.clone();
   waterBallMat.color.setHex(0x78c7d8);
@@ -1179,6 +1231,8 @@ export function createEncounters(
       attackFeedback: null,
       lastAttackSide: false,
     };
+    if (species.kind === "mapinguari")
+      entry.floodFx = createMapinguariWaterFx();
     if (species.kind === "polyphemus") {
       entry.polyphemusTurn = createPolyphemusTurn(entry.mesh);
       entry.polyphemusEyeMarker = createPolyphemusEyeMarker(scene);
@@ -1315,10 +1369,15 @@ export function createEncounters(
     entry.grapple = createKrakenGrapple();
     entry.mesh.userData.resetKrakenGrip?.();
     entry.patrolAngle = entry.patrolStart;
+    if (species.ability === "river_coil") {
+      entry.coilSide = 1;
+    }
     if (!entry.navigation) {
       entry.heading.set(0, 0, -1);
       entry.mesh.quaternion.identity();
     }
+    if (species.kind === "mapinguari")
+      resetMapinguariHabitat(entry, groundHeightAt);
     entry.attackOrigin.set(0, 0, 0);
     entry.lockTarget.set(0, 0, 0);
     entry.waterDirection.set(0, 0, -1);
@@ -1396,6 +1455,8 @@ export function createEncounters(
       entry.mesh.userData.resetLumenLash?.();
       entry.mesh.userData.resetGroundTravel?.();
       // 禁用池留待复用，但不进入矩阵遍历或新地图材质预编译。
+      entry.floodFx?.reset();
+      entry.floodFx?.root.removeFromParent();
       entry.mesh.removeFromParent();
       entry.ring.removeFromParent();
       entry.label.removeFromParent();
@@ -1414,6 +1475,7 @@ export function createEncounters(
         entry.radius = instance.radius ?? BOSS_DEFAULT_TERRITORY_RADIUS;
       }
       scene.add(entry.mesh, entry.ring, entry.label);
+      if (entry.floodFx) scene.add(entry.floodFx.root);
       for (const fx of entry.fxVariants) scene.add(fx.group);
       place(entry, index);
       entry.polyphemusTurn?.reset();
@@ -1465,6 +1527,15 @@ export function createEncounters(
         20,
       );
     // 漩涡在预计逃跑路径上封路；脉冲切入玩家当前水层，不只扫过领主自身高度。
+    if (state.ability === "river_coil") {
+      entry.attackOrigin.copy(entry.lockTarget);
+      entry.coilYaw =
+        Math.atan2(
+          entry.mesh.position.x - entry.lockTarget.x,
+          entry.mesh.position.z - entry.lockTarget.z,
+        ) +
+        ((state.attackCount % 2 ? 1 : -1) * Math.PI) / 2;
+    }
     if (state.ability === "vortex") entry.attackOrigin.copy(entry.lockTarget);
     if (state.ability === "pulse") entry.attackOrigin.y = entry.lockTarget.y;
     if (state.ability === "undertow")
@@ -1472,17 +1543,25 @@ export function createEncounters(
         entry.attackOrigin,
       );
     if (state.ability === "roar") {
-      entry.attackOrigin.addScaledVector(
-        entry.heading,
-        state.species.length * 0.36,
-      );
-      entry.attackOrigin.y += state.species.length * 0.04;
+      const mouth = entry.mesh.userData.roarMouth;
+      if (mouth) mouth.getWorldPosition(entry.attackOrigin);
+      else {
+        entry.attackOrigin.addScaledVector(
+          entry.heading,
+          state.species.length * 0.36,
+        );
+        entry.attackOrigin.y += state.species.length * 0.04;
+      }
       entry.roarHeading
         .copy(entry.lockTarget)
         .sub(entry.attackOrigin)
         .normalize();
     }
+    // 锁点只控制水环；蛇身从侧翼按入场方向掠过。
+    if (state.ability === "river_coil" || state.species.kind === "rootjaw")
+      return;
     const targetDirection = entry.lockTarget.clone().sub(entry.mesh.position);
+
     // 拉冬在近身预警中侧转呈尾，真实尾节横扫目标；头部正对目标会让尾击永远落在身后。
     if (state.ability === "tail_sweep")
       targetDirection.applyAxisAngle(UP_AXIS, state.species.tailSweepYaw);
@@ -1540,21 +1619,33 @@ export function createEncounters(
       entry.recovery.side =
         Math.abs(side) > 1 ? -Math.sign(side) : state.attackCount % 2 ? 1 : -1;
     }
+    if (state.phase === "hunt" && state.ability === "river_coil")
+      entry.coilSide = chooseCoilSide(
+        entry.mesh.position,
+        playerPosition,
+        entry.heading,
+      );
     if (state.phase === "disoriented") entry.mesh.userData.resetLumenLash?.();
     if (state.phase === "windup") {
       for (const fx of entry.fxVariants) resetAbilityFx(fx);
       entry.fx = entry.fxVariants.find((fx) => fx.ability === state.ability);
       lockAttack(entry, playerPosition);
       entry.phaseHit = false;
+      if (entry.habitatMotion) entry.canopyPodBlocked = false;
       entry.pulseHits.fill(false);
       entry.lashReady = false;
       entry.grapple = createKrakenGrapple();
       entry.volleyShots = 0;
       notify(
-        message`${state.species.label} · ${state.species.skillLabels?.[state.ability] ?? SKILLS[state.ability]}\n${state.species.skillTips?.[state.ability] ?? TIPS[state.ability]}`,
+        message`${state.species.label} · ${state.species.skillLabels?.[state.ability] ?? SKILLS[state.ability]}\n${state.species.habitatSkillTips?.[state.habitat] ?? state.species.skillTips?.[state.ability] ?? TIPS[state.ability]}`,
         state.phaseDuration + 0.4,
       );
-      audio.bossAttack?.(state.species.kind, state.ability);
+      if (entry.floodFx && audio.mapinguariCue)
+        audio.mapinguariCue("inhale", {
+          owner: entry,
+          distance: entry.mesh.position.distanceTo(playerPosition),
+        });
+      else audio.bossAttack?.(state.species.kind, state.ability);
     }
   }
   /** 三条实体腕尖依次扫过锁定点；只在刺出/短暂停留时结算一次命中。 */
@@ -1741,13 +1832,77 @@ export function createEncounters(
     projectiles.push({
       mesh,
       velocity,
-      life: 4,
+      life: state.species.projectileRange
+        ? state.species.projectileRange / state.species.projectileSpeed
+        : 4,
+      hitRadius: state.species.projectileRadius ?? 4,
       damage: state.species.mythic ? state.species.damage : 34,
       ability: state.ability,
       hitMessage: state.species.projectileHitMessage,
       trail,
       trailAge: 0,
     });
+  }
+  function riverMouthTouches(
+    entry,
+    player,
+    position,
+    movementStart,
+    forward,
+    blocked,
+  ) {
+    const { target, candidate } = entry.motion;
+    const mouth = entry.mesh.userData.mouthAnchors[0].getWorldPosition(target);
+    if (blocked(mouth, position)) return false;
+    // 嘴部截面宽约 0.06 个身长。用蛇嘴本帧的相对位移扫过玩家自己的碰撞体。
+    const hitbox = {
+      x: mouth.x,
+      y: mouth.y,
+      z: mouth.z,
+      radius: entry.state.species.length * 0.03,
+    };
+    const body = {
+      colliders: [hitbox],
+      forward,
+      length: player.length,
+      radius: bodyRadius(player.length),
+    };
+    candidate.copy(movementStart).add(mouth).sub(entry.coilPreviousMouth);
+    return (
+      isPositionBlocked(position, body) ||
+      Boolean(castBodySegment(candidate, position, body))
+    );
+  }
+  function pursueRiverSwimmer(entry, position, distance, dt, blockedBetween) {
+    const { species, phase } = entry.state;
+    const { target, offset } = entry.motion;
+    // 蛇身读实时泳向；水环和戒备反击仍使用各自预警时锁定的落点。
+    const lead = offset
+      .copy(playerVelocity)
+      .multiplyScalar(0.65)
+      .clampLength(0, 16);
+    target.copy(position).add(lead);
+    const direction = offset
+      .copy(position)
+      .sub(entry.mesh.position)
+      .normalize();
+    const alignment = entry.heading.dot(direction);
+    const facing = THREE.MathUtils.smoothstep(alignment, -0.35, 0.82);
+    steerCoilPass(target, entry.mesh.position, target, entry.coilSide * facing);
+    // 鼻尖在身体中心前约半个身长。靠近时减速守在玩家身侧，拉开才重新加速追近。
+    const spacing = species.length * 0.67;
+    const fleeing = Math.max(0, direction.dot(playerVelocity));
+    const brake = THREE.MathUtils.smoothstep(distance, spacing * 0.82, spacing);
+    const nearPace = 1.8 + (phase === "recover" ? 1 : 3) * brake;
+    // 折返到蛇尾后的玩家会短时甩开它。先沿小弧线回头，朝向重新对准再加速。
+    const turnPace = species.speed * 0.55 * (1 - facing);
+    const topSpeed = species.speed * (0.62 + 0.58 * facing);
+    const speed = THREE.MathUtils.clamp(
+      nearPace + Math.max(0, distance - spacing) * 0.85 + fleeing,
+      turnPace,
+      topSpeed,
+    );
+    moveBoss(entry, target, speed, dt, blockedBetween);
   }
   function moveBoss(
     entry,
@@ -1767,8 +1922,11 @@ export function createEncounters(
       request.turnRate = turnRate;
       request.active = true;
     }
-    if (entry.state.species.kind === "scylla") {
-      moveScyllaWithClearance(
+    if (
+      entry.state.species.kind === "scylla" ||
+      entry.mesh.userData.swimArcProfile
+    ) {
+      moveLordOnSwimArc(
         entry,
         direction,
         speed,
@@ -2068,6 +2226,10 @@ export function createEncounters(
     if (!corpse) entry.lastTorpedoResult = result;
     recordAttackFeedback(entry, player, result, true);
     if (result.hit) {
+      if (entry.floodFx) {
+        entry.floodFx.closeCounter();
+        entry.ring.visible = false;
+      }
       onTorpedoHit?.(contact, entry.state.species.length);
       notify(
         result.defeated
@@ -2092,6 +2254,7 @@ export function createEncounters(
     entry.recovery.hit = false;
     entry.attackFeedback = null;
     entry.mesh.visible = entry.label.visible = entry.ring.visible = false;
+    if (entry.floodFx?.root.visible) entry.floodFx.reset();
     entry.fx.group.visible = false;
     if (entry.state.species.kind === "polyphemus") {
       boulders?.clear(entry);
@@ -2116,6 +2279,10 @@ export function createEncounters(
     active = null;
     if (player.dead || player.won || player.timedOut) {
       for (const entry of bosses) {
+        if (entry.floodFx?.root.visible) {
+          entry.floodFx.reset();
+          entry.ring.visible = false;
+        }
         audio.stopBossAbility?.(entry);
         if (entry.state.species.kind === "polyphemus") {
           boulders?.clear(entry);
@@ -2158,15 +2325,34 @@ export function createEncounters(
       );
       entry.mesh.userData.setLocked?.(state.locked);
       entry.motion.groundStart.copy(entry.mesh.position);
+      if (state.ability === "river_coil")
+        entry.mesh.userData.mouthAnchors[0].getWorldPosition(
+          (entry.coilPreviousMouth ??= new THREE.Vector3()),
+        );
       if (entry.navigation) {
         entry.navigation.saved.copy(entry.mesh.quaternion);
         entry.navigation.recoveredThisFrame = false;
         if (entry.navigation.request) entry.navigation.request.active = false;
       }
-      const distance = entry.mesh.position.distanceTo(position),
-        homeDistance = entry.home.distanceTo(position),
+      const homeDistance = entry.home.distanceTo(position),
         atHome = homeDistance < entry.radius;
       const inTerritory = bossEngagement(state, atHome);
+      let habitatEvent;
+      if (entry.habitatMotion) {
+        habitatEvent = stepMapinguariHabitat(
+          entry,
+          dt,
+          position,
+          inTerritory,
+          groundHeightAt,
+        );
+        if (entry.habitatMotion.landed && inTerritory)
+          notify("马平瓜里落水收势 · 现在可从水中反击", 3);
+      }
+      const distance = entry.mesh.position.distanceTo(position);
+      const reduceFloodMotion = Boolean(
+        entry.floodFx && distance < MAPINGUARI_EFFECT_RANGE && reducedMotion(),
+      );
       if (
         state.species.pursuitOnUnlock &&
         state.pursuitStarted &&
@@ -2183,8 +2369,11 @@ export function createEncounters(
       // 脱离交战时状态机先返回，后续攻击也不会读取视线；持续追击领主仍由inTerritory保留检测。
       const giant = state.species.kind === "polyphemus";
       // 独眼从真实眼部发现目标；侧后发现与能否开始正向投掷分开。
-      const sightOrigin = giant
-        ? entry.mesh.userData.eyeAnchor.getWorldPosition(entry.motion.target)
+      const sightAnchor = giant
+        ? entry.mesh.userData.eyeAnchor
+        : entry.habitatMotion && entry.mesh.userData.roarMouth;
+      const sightOrigin = sightAnchor
+        ? sightAnchor.getWorldPosition(entry.motion.target)
         : entry.mesh.position;
       const sight = inTerritory && !blockedBetween(sightOrigin, position);
       const turn = entry.polyphemusTurn?.update(
@@ -2221,7 +2410,11 @@ export function createEncounters(
               entry.mesh.quaternion,
               entry.motion.target.copy(position).sub(entry.mesh.position),
             )),
-        aimReady: !giant || (frontalAim && Boolean(turn?.aligned)),
+        aimReady:
+          !entry.habitatMotion?.transit &&
+          (state.species.kind !== "rootjaw" ||
+            rootjawFacesTarget(entry, position)) &&
+          (!giant || (frontalAim && Boolean(turn?.aligned))),
         playerAlive: !player.dead && !player.won && !player.timedOut,
         disoriented: time < entry.disorientedUntil,
       });
@@ -2229,6 +2422,12 @@ export function createEncounters(
         enterPhase(entry, position);
         entry.previousPhase = state.phase;
       }
+      if (
+        habitatEvent &&
+        habitatEvent !== "branchLand" &&
+        distance < MAPINGUARI_EFFECT_RANGE
+      )
+        audio.mapinguariCue?.(habitatEvent, { owner: entry, distance });
       if (
         state.phase === "windup" &&
         state.timer < state.phaseDuration - state.species.lockWindow &&
@@ -2249,11 +2448,31 @@ export function createEncounters(
           });
         entry.audioAttackTime = state.timer;
       }
-      if (state.phase === "hunt") {
+      if (
+        state.ability === "river_coil" &&
+        (state.phase === "hunt" || windup || attack)
+      ) {
+        pursueRiverSwimmer(entry, position, distance, dt, blockedBetween);
+      } else if (!entry.habitatMotion && state.phase === "hunt") {
         const intercept = position
           .clone()
           .addScaledVector(playerVelocity, Math.min(1.4, distance / 65));
         const huntingDirection = intercept.sub(entry.mesh.position).normalize();
+        if (state.species.kind === "rootjaw")
+          stalkRootjaw(
+            entry,
+            huntingDirection,
+            distance,
+            seabedHeight(entry.mesh.position.x, entry.mesh.position.z),
+          );
+        if (state.species.kind === "thunderbarbel") {
+          // 从弧线侧翼切入根窟，转过身才放电，左右绕行随攻击轮次交替。
+          const side = state.attackCount % 2 ? 1 : -1;
+          huntingDirection.applyAxisAngle(
+            UP_AXIS,
+            side * Math.min(0.56, distance / 220),
+          );
+        }
         moveBoss(
           entry,
           huntingDirection,
@@ -2261,6 +2480,17 @@ export function createEncounters(
           dt,
           blockedBetween,
         );
+      } else if (
+        windup &&
+        state.species.kind === "rootjaw" &&
+        state.timer < state.phaseDuration - state.species.lockWindow
+      ) {
+        const aim = entry.motion.target
+          .copy(entry.lockTarget)
+          .sub(entry.mesh.position);
+        if (aim.lengthSq() > 1e-6)
+          moveBoss(entry, aim.normalize(), 8, dt, blockedBetween);
+        alignRootjawCharge(entry);
       } else if (
         windup &&
         state.timer < state.phaseDuration - state.species.lockWindow &&
@@ -2278,7 +2508,7 @@ export function createEncounters(
           dt,
           blockedBetween,
         );
-      } else if (recover) {
+      } else if (!entry.habitatMotion && recover) {
         const guard = entry.recovery;
         if (
           guard.startedAt < 0 &&
@@ -2316,6 +2546,8 @@ export function createEncounters(
             blockedBetween,
             0,
           );
+        } else if (state.ability === "river_coil") {
+          pursueRiverSwimmer(entry, position, distance, dt, blockedBetween);
         } else {
           const toPlayer = entry.motion.target
             .copy(position)
@@ -2339,13 +2571,13 @@ export function createEncounters(
               : LORD_RECOVERY.turnRate,
           );
         }
-      } else if (state.phase === "return") {
+      } else if (!entry.habitatMotion && state.phase === "return") {
         const back = entry.home.clone().sub(entry.mesh.position);
         if (back.length() > 2) {
           back.normalize();
           moveBoss(entry, back, 22, dt, blockedBetween);
         }
-      } else if (state.phase === "dormant") {
+      } else if (!entry.habitatMotion && state.phase === "dormant") {
         patrolBoss(entry, dt, blockedBetween);
       } else if (attack && state.ability === "vortex") {
         const toVortex = entry.motion.target
@@ -2357,7 +2589,12 @@ export function createEncounters(
         const old = entry.mesh.position.clone();
         const next = old
           .clone()
-          .addScaledVector(entry.heading, state.species.chargeSpeed * dt);
+          .addScaledVector(
+            entry.heading,
+            state.species.kind === "rootjaw"
+              ? rootjawRushDistance(state, dt)
+              : state.species.chargeSpeed * dt,
+          );
         if (state.species.groundbound) {
           next.y =
             seabedHeight(next.x, next.z) +
@@ -2423,7 +2660,11 @@ export function createEncounters(
           entry.volleyShots += 1;
         }
       }
-      if (!entry.navigation && !state.species.stationary)
+      if (
+        !entry.habitatMotion &&
+        !entry.navigation &&
+        !state.species.stationary
+      )
         entry.mesh.position.y = Math.min(
           entry.maxCenterY,
           Math.max(
@@ -2486,7 +2727,7 @@ export function createEncounters(
                 creaturePitchLimit(state.species, entry.mesh.userData),
               );
       // 地面与限俯仰游姿的移动朝向已平滑；再次滞后会让躯体横滑并偏离已验证的占地。
-      if (entry.navigation?.recoveredThisFrame) {
+      if (entry.habitatMotion || entry.navigation?.recoveredThisFrame) {
         // 恢复分支已检查并设置本帧完整姿态，不能再转一次而扫进障碍。
       } else if (state.species.kind === "scylla")
         updateScyllaSwimAttitude(
@@ -2567,6 +2808,18 @@ export function createEncounters(
           ? "recover"
           : state.phase,
         state.ability,
+      );
+      if (entry.fx.rootjaw)
+        entry.mesh.userData.setRootjawGape?.(
+          windup
+            ? Math.min(1, state.timer / 0.7)
+            : attack
+              ? 1 - THREE.MathUtils.smoothstep(state.timer, 0.05, 0.38)
+              : 0,
+        );
+      entry.mesh.userData.setBarbelVolley?.(
+        attack ? state.timer : -1,
+        state.species.volleyInterval,
       );
       entry.mesh.userData.setKrakenTarget?.(position);
       if (!attack || state.ability !== "vortex") entry.grapple.escapeCost = 0;
@@ -2679,7 +2932,9 @@ export function createEncounters(
           entry.phaseHit = damage(
             player,
             state.species.damage,
-            "毁灭冲锋命中 · 锁定后向侧面闪避",
+            state.species.kind === "rootjaw"
+              ? "裂颚扑袭命中 · 侧闪避开双排齿痕"
+              : "毁灭冲锋命中 · 锁定后向侧面闪避",
           );
       }
       if (
@@ -2705,6 +2960,8 @@ export function createEncounters(
         !["loom", "water", "lash", "roar"].includes(state.ability) &&
         !(attack && state.species.pulseWaveCount > 1) &&
         (windup || attack);
+      if (state.ability === "river_coil" || entry.fx.rootjaw)
+        entry.ring.visible = false;
       entry.ring.position.copy(
         ["pulse", "vortex"].includes(state.ability)
           ? entry.attackOrigin
@@ -2720,6 +2977,7 @@ export function createEncounters(
                 ((state.species.abilityRadius - 8) * state.timer) /
                   state.phaseDuration
             : state.species.length * 0.65;
+      if (entry.floodFx) entry.ring.renderOrder = 0;
       entry.ring.scale.setScalar(ringSize);
       entry.ring.material.opacity = windup
         ? 0.35 + Math.sin(time * 12) * 0.2
@@ -2760,6 +3018,18 @@ export function createEncounters(
           seabedHeight,
           blockedBetween,
         );
+      if (
+        attack &&
+        state.habitat === "branch" &&
+        !entry.canopyPodBlocked &&
+        dt > 0 &&
+        state.timer - dt < POD_IMPACT.flight
+      ) {
+        entry.canopyPodBlocked = blockedBetween(
+          floodPodPosition(entry, state.timer - dt, entry.motion.target),
+          floodPodPosition(entry, state.timer, entry.motion.next),
+        );
+      }
       updateAbilityFx(
         entry.fx,
         entry,
@@ -2769,6 +3039,8 @@ export function createEncounters(
         attack,
         ringSize,
         seabedHeight,
+        reduceFloodMotion ||
+          ((entry.fx.barbelCharge || entry.fx.rootjaw) && reducedMotion()),
       );
       if (!attack || !sight) {
         if (entry.grapple.held) entry.grapple.spent = true;
@@ -2908,6 +3180,28 @@ export function createEncounters(
             "沧溟龙息命中 · 横向或升降避开水流",
           );
         }
+        if (
+          state.ability === "river_coil" &&
+          !entry.phaseHit &&
+          dt > 0 &&
+          coilTouches(
+            framePlayerStart,
+            position,
+            entry.attackOrigin,
+            entry.coilYaw,
+            state.species.abilityRadius,
+            Math.max(0, state.timer - dt) / state.phaseDuration,
+            state.timer / state.phaseDuration,
+            player.length * 0.12,
+          ) &&
+          !blockedBetween(entry.attackOrigin, position)
+        ) {
+          entry.phaseHit = damage(
+            player,
+            state.species.damage,
+            "双鳞盘流命中 · 换层或穿过金色缺口",
+          );
+        }
         if (state.ability === "vortex") {
           const mouth = entry.mesh.userData.mouthAnchors?.[0];
           if (mouth) mouth.getWorldPosition(entry.motion.target);
@@ -3027,22 +3321,33 @@ export function createEncounters(
         if (
           state.ability === "roar" &&
           !entry.phaseHit &&
-          guardianRoarContact(
-            framePlayerStart,
-            position,
-            entry.attackOrigin,
-            entry.roarHeading,
-            Math.max(0, state.timer - dt),
-            state.timer,
-            state.species.roar,
-            player.length * 0.13,
-          ) &&
-          !blockedBetween(entry.attackOrigin, position)
+          (entry.habitatMotion
+            ? floodAttackContact(
+                entry,
+                framePlayerStart,
+                position,
+                Math.max(0, state.timer - dt),
+                state.timer,
+                player.length * 0.13,
+                blockedBetween,
+              )
+            : guardianRoarContact(
+                framePlayerStart,
+                position,
+                entry.attackOrigin,
+                entry.roarHeading,
+                Math.max(0, state.timer - dt),
+                state.timer,
+                state.species.roar,
+                player.length * 0.13,
+              ) && !blockedBetween(entry.attackOrigin, position))
         )
           entry.phaseHit = damage(
             player,
             state.species.damage,
-            "虎啸音浪命中 · 横移或升降离开音浪",
+            state.species.habitatHitMessages?.[state.habitat] ??
+              state.species.roar.hitMessage ??
+              "虎啸音浪命中 · 横移或升降离开音浪",
           );
         if (state.ability === "pulse") {
           const radial = Math.hypot(
@@ -3188,6 +3493,7 @@ export function createEncounters(
         !(
           attack &&
           ((state.ability === "charge" && state.species.chargeHandlesContact) ||
+            state.ability === "river_coil" ||
             state.ability === "vortex" ||
             state.ability === "water" ||
             state.ability === "lash" ||
@@ -3204,8 +3510,17 @@ export function createEncounters(
         state.phase !== "disoriented" &&
         inTerritory &&
         sight &&
-        distance < state.species.length * 0.3 + player.length * 0.18 &&
-        entry.contactCooldown <= 0
+        entry.contactCooldown <= 0 &&
+        (state.ability === "river_coil"
+          ? riverMouthTouches(
+              entry,
+              player,
+              position,
+              movementStart,
+              forward,
+              blockedBetween,
+            )
+          : distance < state.species.length * 0.3 + player.length * 0.18)
       ) {
         damage(
           player,
@@ -3222,6 +3537,48 @@ export function createEncounters(
         bite: krakenBite,
         target: position,
       });
+      if (entry.floodFx) {
+        const canCounter =
+          inTerritory &&
+          bossCounterOpen(state) &&
+          !state.openingSpent &&
+          !state.locked &&
+          !state.defeated &&
+          player.length >= state.species.minAttackLength &&
+          !player.dead &&
+          !player.won &&
+          !player.timedOut;
+        if (canCounter) {
+          const splash = entry.habitatMotion.splash;
+          entry.ring.renderOrder = 2;
+          entry.ring.visible = true;
+          entry.ring.geometry.setDrawRange(0, Infinity);
+          entry.ring.position.copy(entry.mesh.position);
+          entry.ring.position.y = AMAZON_FLOOD_PERCH.swim[1] - 0.15;
+          entry.ring.rotation.set(-Math.PI / 2, 0, 0);
+          entry.ring.material.color.setHex(splash > 0 ? 0xd8fff2 : 0x82ebbf);
+          entry.ring.material.opacity =
+            splash > 0
+              ? 0.2 + (0.5 * splash) / 2.2
+              : 0.35 + Math.sin(time * 6) * 0.12;
+          entry.ring.scale.setScalar(
+            splash > 0 ? 11 + (2.2 - splash) * 17 : state.species.length * 0.55,
+          );
+        } else if (state.habitat === "water" && recover) {
+          entry.ring.visible = false;
+        }
+        entry.floodFx.update(
+          entry,
+          position,
+          distance,
+          dt,
+          time,
+          habitatEvent,
+          canCounter,
+          reduceFloodMotion,
+          distance < MAPINGUARI_EFFECT_RANGE ? viewHeight?.() : undefined,
+        );
+      }
       if (
         (inTerritory || state.phase === "return") &&
         (!giant || state.phase !== "dormant")
@@ -3255,7 +3612,10 @@ export function createEncounters(
                               state.timer >=
                                 state.phaseDuration - state.species.lockWindow
                             ? "目标已锁定 · 立刻横移或上下闪避"
-                            : (state.species.skillTips?.[state.ability] ??
+                            : (state.species.habitatSkillTips?.[
+                                state.habitat
+                              ] ??
+                              state.species.skillTips?.[state.ability] ??
                               TIPS[state.ability]),
           };
     }
@@ -3290,12 +3650,14 @@ export function createEncounters(
         }
       }
       if (blockedBetween(old, p.mesh.position)) p.life = 0;
+      const sweptContact = new THREE.Line3(
+        old,
+        p.mesh.position,
+      ).closestPointToPoint(position, true, new THREE.Vector3());
       if (
         p.life > 0 &&
-        new THREE.Line3(old, p.mesh.position)
-          .closestPointToPoint(position, true, new THREE.Vector3())
-          .distanceTo(position) <
-          4 + player.length * 0.2
+        sweptContact.distanceTo(position) < p.hitRadius + player.length * 0.2 &&
+        (p.hitRadius <= 4 || !blockedBetween(sweptContact, position))
       ) {
         damage(
           player,
@@ -3331,6 +3693,7 @@ export function createEncounters(
       audio.stopBossAbility?.(entry);
       for (const fx of entry.fxVariants) resetAbilityFx(fx);
       entry.polyphemusEyeMarker?.dispose();
+      entry.floodFx?.dispose();
       entry.polyphemusTurn?.dispose();
       entry.mesh.userData.disposeLocalMotion?.();
       disposeTentacleMotion(entry.mesh);
@@ -3343,6 +3706,8 @@ export function createEncounters(
       materials.add(entry.label.material);
       if (entry.label.material.map) textures.add(entry.label.material.map);
       for (const fx of entry.fxVariants) {
+        fx.leaves?.dispose();
+        fx.floodAttack?.prepare.dispose();
         fx.group.removeFromParent();
         fx.group.traverse((object) => {
           if (object.isMesh) geometries.add(object.geometry);
@@ -3384,17 +3749,22 @@ export function createEncounters(
     bodyColliders(position, length = 0, previous = position) {
       const colliders = [];
       if (disposed) return colliders;
+      const isPoint =
+        previous.x === position.x &&
+        previous.y === position.y &&
+        previous.z === position.z;
+      if (!isPoint) bodyQuery.set(previous, position);
       for (const entry of bosses) {
         if (!entry.enabled || entry.state.defeated || !entry.mesh.visible)
           continue;
         const range = entry.state.species.length * 1.2 + length + 12;
-        const nearest = bodyQuery
-          .set(previous, position)
-          .closestPointToPoint(
-            entry.mesh.position,
-            true,
-            entry.motion.candidate,
-          );
+        const nearest = isPoint
+          ? position
+          : bodyQuery.closestPointToPoint(
+              entry.mesh.position,
+              true,
+              entry.motion.candidate,
+            );
         if (entry.mesh.position.distanceToSquared(nearest) > range * range)
           continue;
         if (entry.bodyGeneration !== bodyGeneration) {

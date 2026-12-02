@@ -13,6 +13,7 @@ import {
   amazonSeabedHeight,
   amazonIslandCeiling,
 } from "../src/amazon_config.js";
+import { AMAZON_FLOOD_PERCH } from "../src/amazon_flood_perch.js";
 import { createAmazonOcean } from "../src/amazon_ocean.js";
 import {
   bodyRadius,
@@ -28,6 +29,29 @@ before(() => {
   grid = createStaticColliderGrid(ocean.colliders);
 });
 after(() => ocean?.dispose());
+
+test("runtime heights retain the measured bends, guardian shelf and lagoon at exact coordinates", () => {
+  const samples = [
+    [-425.535, -590, -76.14212329107579],
+    [-350.693, -1950, -211.71237194589168],
+    [463.634, -795, -94.69379021436153],
+    [377.064, -1220, -139.64479946785474],
+    [-415.328, -1040, -173.06881910716567],
+    [419.413, -1680, -246.19104860366227],
+    [438, -495, -30.907201915365857],
+    [552, -495, 26.198453782612415],
+    [179, -2219.99, -789.149256125619],
+    [0, -2315, -255],
+  ];
+  for (const [x, z, measured] of samples) {
+    assert.ok(Math.abs(ocean.heightAt(x, z) - measured) < 1e-8);
+    for (const offset of [0.0001, -0.0001, 0, 0.0001, 0])
+      assert.equal(
+        ocean.heightAt(x + offset, z),
+        amazonSeabedHeight(x + offset, z),
+      );
+  }
+});
 
 test("Amazon grows real wet area and bed depth rather than only its boundary metadata", () => {
   assert.equal((W.maxX - W.minX) * (W.maxZ - W.minZ), 3585600);
@@ -254,5 +278,141 @@ test("Rendered floor tiles and forest roofs agree with their physical samplers",
   assert.ok(
     ocean.colliders.length > 2000,
     "render culling preserves real solids",
+  );
+});
+
+test("Six bends have a raised inner point bar opposite a deep outer scour", () => {
+  for (const [id, z, innerSide] of [
+    ["west_main", -590, -1],
+    ["west_main", -1950, 1],
+    ["east_main", -795, 1],
+    ["east_main", -1220, -1],
+    ["west_oxbow", -1040, 1],
+    ["east_blackwater_loop", -1680, -1],
+  ]) {
+    const c = amazonWaterways(z).find((channel) => channel.id === id);
+    const bar = amazonSeabedHeight(
+      c.center + innerSide * c.halfWidth * 0.48,
+      z,
+    );
+    const center = amazonSeabedHeight(c.center, z);
+    const scour = amazonSeabedHeight(
+      c.center - innerSide * c.halfWidth * 0.43,
+      z,
+    );
+    assert.ok(bar - center > (c.tributary ? 12 : 18), id);
+    assert.ok(center - scour > (c.tributary ? 8 : 20), id);
+  }
+});
+
+test("The outer flooded-forest shelf has usable water and a connected adult approach", () => {
+  for (let z = -540; z <= -450; z += 5)
+    for (let x = 405; x <= 459; x += 3)
+      assert.ok(Math.abs(amazonSeabedHeight(x, z) + 31) < 0.66);
+  const z = -495,
+    main = amazonChannels(z)[1];
+  followPath(
+    "floodplain apron",
+    [
+      [main.center, -15, z],
+      [432, -15, z],
+    ],
+    30,
+  );
+  followPath(
+    "floodplain shelf",
+    [
+      [432, -15, -535],
+      [432, -15, -455],
+    ],
+    30,
+  );
+});
+
+test("Floodplain guardian bank and both perch feet meet the rendered shore and branching kapok", () => {
+  ocean.root.updateMatrixWorld(true);
+  const perch = ocean.root.getObjectByName("flood_forest_perch_tree");
+  const tree = perch.getObjectByName("perch_kapok_near_hf");
+  const timber = perch.children.filter(
+    (mesh) => mesh.name === "mapinguari_perch_bough_hf",
+  );
+  assert.equal(timber.length, 2);
+  assert.equal(
+    ocean.colliders.filter((c) => c.kind === "perch_kapok_bough").length,
+    2,
+  );
+  const [bx, by, bz] = AMAZON_FLOOD_PERCH.bank;
+  const ray = new THREE.Raycaster(
+    new THREE.Vector3(bx, by + 10, bz),
+    new THREE.Vector3(0, -1, 0),
+  );
+  const floors = [];
+  ocean.root.traverse((mesh) => {
+    if (mesh.name === "river_lowest_floor") floors.push(mesh);
+  });
+  assert.ok(Math.abs(ray.intersectObjects(floors)[0].point.y - by) < 0.45);
+  for (let i = 0; i < 16; i++) {
+    const angle = (i * Math.PI) / 8;
+    ray.set(
+      new THREE.Vector3(
+        bx + Math.cos(angle) * 19,
+        by + 8,
+        bz + Math.sin(angle) * 19,
+      ),
+      new THREE.Vector3(0, -1, 0),
+    );
+    assert.ok(
+      Math.abs(ray.intersectObjects(floors)[0].point.y - by) < 0.45,
+      "full turning stance rests on the bank surface",
+    );
+  }
+  const [x, y, z] = AMAZON_FLOOD_PERCH.branch;
+  assert.ok(by > W.surfaceY + 12 && y > by + 16);
+  for (const side of [-1, 1]) {
+    for (const width of [7.5, 9, 10]) {
+      ray.set(
+        new THREE.Vector3(x, y + 10, z + side * width),
+        new THREE.Vector3(0, -1, 0),
+      );
+      const hit = ray.intersectObjects(timber)[0];
+      assert.ok(
+        hit && Math.abs(hit.point.y - y) < 1.0,
+        "two substantial bark contact patches for the feet",
+      );
+    }
+  }
+  for (const collider of ocean.colliders.filter(
+    (c) => c.kind === "perch_kapok_bough",
+  )) {
+    ray.set(
+      new THREE.Vector3(collider.a.x - 20, collider.a.y, collider.a.z),
+      new THREE.Vector3(1, 0, 0),
+    );
+    const contacts = ray.intersectObject(tree, false).map((hit) => hit.point.x);
+    assert.ok(
+      contacts[0] < collider.a.x && contacts.at(-1) > collider.a.x,
+      "bough base enters the actual trunk",
+    );
+  }
+  const v = new THREE.Vector3(),
+    pos = tree.geometry.attributes.position;
+  let bearing = 0;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    if (v.y > 0.6) continue;
+    v.applyMatrix4(tree.matrixWorld);
+    const clearance = v.y - amazonSeabedHeight(v.x, v.z);
+    assert.ok(clearance < 0.08, "each low root touches terrain");
+    if (clearance > -1.5) bearing++;
+  }
+  assert.ok(bearing > 100);
+  followPath(
+    "safe return past the perch",
+    [
+      [452, -15, -515],
+      [432, -16, -495],
+      [380, -20, -480],
+    ],
+    30,
   );
 });

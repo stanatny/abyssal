@@ -45,6 +45,16 @@ export function bossAttackFeedback(boss, player, { ranged = false } = {}) {
       message`体型不足 · ${hits}/${total}`,
       message`达到${boss.species.minAttackLength}米后才能伤害领主，先撤离补给。`,
     );
+  if (
+    boss.species.counterHabitat &&
+    boss.habitat !== boss.species.counterHabitat
+  )
+    return result(
+      "protected",
+      false,
+      message`等待落水 · ${hits}/${total}`,
+      message`横游避开腹口声浪，等守卫落水再反击。`,
+    );
   // 同轮已用必须先于短暂冷却显示；脱离和等待冷却不会刷新这个窗口。
   if (boss.openingSpent)
     return result(
@@ -235,7 +245,13 @@ export function compactBossFeedback(
     case "spent":
       return show(message`躲过下一轮技能，再进攻`, "neutral");
     case "protected":
-      return show(message`躲开技能，等收势再进攻`, "neutral");
+      return show(
+        boss.species.counterHabitat &&
+          boss.habitat !== boss.species.counterHabitat
+          ? feedback.advice
+          : message`躲开技能，等收势再进攻`,
+        "neutral",
+      );
     case "too_small":
       return show(
         message`需${boss.species.minAttackLength}米才能伤害领主`,

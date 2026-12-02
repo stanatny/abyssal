@@ -24,16 +24,32 @@ export function bodyRadius(length) {
  * @returns {object} position、contacts、blocked、recovered、stuck；不修改输入。
  */
 export function resolveMotion(previousPosition, desiredPosition, options = {}) {
-  const { colliders = [], radius = 0, floorHeight, bounds } = options;
+  const {
+    colliders = [],
+    radius = 0,
+    floorHeight,
+    bounds,
+    terrainSlide = false,
+  } = options;
   const offsets = bodyOffsets(options);
   const contacts = [];
   const constrain = (point) => constrainPosition(point, floorHeight, bounds);
+  let floorBlocked = false;
+  const constrainMove = (start, end) => {
+    if (!terrainSlide || !floorHeight) return constrain(end);
+    const result = slideAlongFloor(start, end, floorHeight, bounds, constrain);
+    floorBlocked ||= result.blocked;
+    return result.position;
+  };
   const originalDelta = sub(desiredPosition, previousPosition);
   let position = constrain(previousPosition);
   let recovery = recover(position, colliders, radius, offsets, constrain);
   position = recovery.position;
   contacts.push(...recovery.contacts);
-  let remaining = sub(constrain(add(position, originalDelta)), position);
+  let remaining = sub(
+    constrainMove(position, add(position, originalDelta)),
+    position,
+  );
   let blocked = recovery.contacts.length > 0;
 
   // 连续扫掠不依赖帧率；一次高速位移也不能跨过薄甲板或岩拱。
@@ -51,14 +67,17 @@ export function resolveMotion(previousPosition, desiredPosition, options = {}) {
     blocked = true;
     contacts.push(hit);
     const travel = Math.max(0, hit.time - SKIN / magnitude(remaining));
-    position = constrain(add(position, scale(remaining, travel)));
+    position = constrainMove(position, add(position, scale(remaining, travel)));
     remaining = scale(remaining, 1 - hit.time);
     // 去除法向速度，保留切向速度；角落同时受多个接触面的约束。
     for (const contact of contacts) {
       const inward = dot(remaining, contact.normal);
       if (inward < 0) remaining = sub(remaining, scale(contact.normal, inward));
     }
-    remaining = sub(constrain(add(position, remaining)), position);
+    remaining = sub(
+      constrainMove(position, add(position, remaining)),
+      position,
+    );
   }
 
   const finalRecovery = recover(
@@ -72,10 +91,61 @@ export function resolveMotion(previousPosition, desiredPosition, options = {}) {
   return {
     position: finalRecovery.position,
     contacts,
-    blocked: blocked || finalRecovery.contacts.length > 0,
+    blocked: blocked || floorBlocked || finalRecovery.contacts.length > 0,
     recovered: recovery.moved || finalRecovery.moved,
     stuck: finalRecovery.stuck,
   };
+}
+
+/** 水下斜坡只消耗原位移的切向分量，不能由目标XZ的垂直投影白送上升速度。 */
+function slideAlongFloor(start, end, floorHeight, bounds, constrain) {
+  const desired = constrainPosition(end, null, bounds),
+    floorAt = (x, z) => Math.min(floorHeight(x, z), bounds?.maxY ?? Infinity),
+    endFloor = floorAt(desired.x, desired.z);
+  if (desired.y >= endFloor - EPSILON)
+    return { position: desired, blocked: false };
+  const delta = sub(desired, start);
+  if (magnitude(delta) < EPSILON)
+    return { position: constrain(desired), blocked: true };
+
+  let low = 0,
+    high = 1;
+  if (start.y > floorAt(start.x, start.z) + EPSILON)
+    for (let i = 0; i < 12; i++) {
+      const t = (low + high) / 2,
+        point = add(start, scale(delta, t));
+      if (point.y >= floorAt(point.x, point.z)) low = t;
+      else high = t;
+    }
+  const contact = add(start, scale(delta, low)),
+    h = 0.1,
+    gx =
+      (floorAt(contact.x + h, contact.z) - floorAt(contact.x - h, contact.z)) /
+      (2 * h),
+    gz =
+      (floorAt(contact.x, contact.z + h) - floorAt(contact.x, contact.z - h)) /
+      (2 * h),
+    normal = normalize({ x: -gx, y: 1, z: -gz }),
+    rest = sub(desired, contact),
+    tangent = sub(rest, scale(normal, Math.min(0, dot(rest, normal)))),
+    budget = magnitude(tangent);
+  let position = constrain(add(contact, tangent));
+  // 真正的完整身体支撑在三角边/曲面上会换主导点；继续保留地表净空，
+  // 只缩短前进量，不把这次换点造成的抬升再加到游泳位移之外。
+  if (distance(contact, position) > budget + EPSILON) {
+    low = 0;
+    high = 1;
+    position = { ...contact };
+    for (let i = 0; i < 12; i++) {
+      const t = (low + high) / 2,
+        candidate = constrain(add(contact, scale(tangent, t)));
+      if (distance(contact, candidate) <= budget + EPSILON) {
+        low = t;
+        position = candidate;
+      } else high = t;
+    }
+  }
+  return { position, blocked: true };
 }
 
 /**

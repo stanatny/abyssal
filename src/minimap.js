@@ -79,6 +79,7 @@ export function createMinimap(container) {
     <g class="minimap-waypoints"></g><g class="minimap-contacts"></g>
     <path class="minimap-key-marker" visibility="hidden" d="M -2 -3 a 2 2 0 1 0 0 4 a 2 2 0 1 0 0 -4 M -.6 .5 L 3.4 4.5 M 2 3.1 L 3.5 1.6 M 3.3 4.4 L 4.8 2.9"/>
     <path class="minimap-home" d="M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z"/>
+    <path class="minimap-seed-bearing" visibility="hidden" d="M -3 -6.8 L 0 -10.8 L 3 -6.8 L 0 -8.1 Z"/>
     <g class="minimap-player"><circle r="4.8"/><path d="M 0 -4.5 L 3 3.5 L 0 2 L -3 3.5 Z"/></g>
     <g class="minimap-attitude">
       <path class="minimap-pitch-scale" d="M 86 33 V 65 M 83 33 H 89 M 84 41 H 88 M 82 49 H 90 M 84 57 H 88 M 83 65 H 89"/>
@@ -107,6 +108,7 @@ export function createMinimap(container) {
   const route = container.querySelector(".minimap-home-route");
   const playerMarker = container.querySelector(".minimap-player");
   const homeMarker = container.querySelector(".minimap-home");
+  const seedArrow = container.querySelector(".minimap-seed-bearing");
   const contactLayer = container.querySelector(".minimap-contacts");
   const homeLabel = container.querySelector(".minimap-home-label");
   const depthLabel = container.querySelector(".minimap-depth-label");
@@ -147,7 +149,13 @@ export function createMinimap(container) {
       delete container.dataset[key];
     playerMarker.setAttribute("visibility", "hidden");
     homeMarker.setAttribute("visibility", "hidden");
+    homeMarker.classList.remove("is-dropped-seed");
+    seedArrow.setAttribute("visibility", "hidden");
     route.setAttribute("d", "");
+    container.setAttribute(
+      "aria-label",
+      t("海域雷达，北向固定，下方为浅海，菱形为出生点"),
+    );
     homeLabel.textContent = t("浅滩出生点 ◇");
     depthLabel.textContent = t("北向固定");
     pitchMarker.setAttribute("transform", "translate(86 49)");
@@ -169,6 +177,7 @@ export function createMinimap(container) {
       currentOpacity = 0,
       rareArea = null,
       rescueNavigation = null,
+      seedRun = null,
     }) {
       if (disposed) return null;
       const rescueGuide = europaRescueNavigationPresentation(rescueNavigation, {
@@ -404,13 +413,29 @@ export function createMinimap(container) {
             ? "冰穹"
             : "浅",
       );
+      const travelling = seedRun?.state?.phase === "travel" && !rescueGuide;
       snapshot = getMinimapState({
         position,
         forward,
-        spawn: rescueGuide ? rescueGuide.target : spawn,
+        spawn: rescueGuide ? rescueGuide.target : seedRun?.target || spawn,
+        travelBearing: travelling ? seedRun.bearing(position) : undefined,
         fallbackHeading: snapshot?.heading,
         world,
       });
+      const seekingLeafPlug =
+        seedRun?.state?.phase === "plant" && !seedRun.state.plugCleared;
+      const recoveringSeed =
+        seedRun?.state?.phase === "dropped" && !rescueGuide;
+      if (seedRun?.target) {
+        const destination = recoveringSeed
+          ? "掉落种子"
+          : seekingLeafPlug
+            ? "积叶"
+            : seedRun.state.phase === "plant"
+              ? "播种泥床"
+              : "落果岸";
+        snapshot.homeLabel = tr`${destination} ${snapshot.compassArrow} ${snapshot.horizontalDistance}m`;
+      }
       if (rescueGuide) {
         snapshot.homeLabel = rescueGuide.horizontalLabel;
         snapshot.depthLabel = rescueGuide.vertical;
@@ -446,8 +471,9 @@ export function createMinimap(container) {
       container.dataset.homeBearing = bearing === null ? "" : degrees(bearing);
       container.dataset.homeRelativeBearing =
         relativeBearing === null ? "" : degrees(relativeBearing);
-      container.dataset.ascent = String(snapshot.ascent);
-      container.dataset.homeElevation = snapshot.elevation;
+      container.dataset.ascent =
+        snapshot.ascent === null ? "" : String(snapshot.ascent);
+      container.dataset.homeElevation = snapshot.elevation ?? "";
       container.dataset.sonarActive = String(Boolean(sonarActive));
       container.setAttribute(
         "aria-label",
@@ -460,17 +486,39 @@ export function createMinimap(container) {
         "transform",
         tr`translate(${player.x} ${player.y}) rotate(${degrees(heading)})`,
       );
-      homeMarker.setAttribute("visibility", "visible");
+      seedArrow.setAttribute(
+        "visibility",
+        travelling && bearing !== null ? "visible" : "hidden",
+      );
+      if (travelling && bearing !== null)
+        seedArrow.setAttribute(
+          "transform",
+          `translate(${player.x} ${player.y}) rotate(${degrees(bearing)})`,
+        );
+      homeMarker.setAttribute("visibility", travelling ? "hidden" : "visible");
+      homeMarker.classList.toggle("is-dropped-seed", recoveringSeed);
       homeMarker.setAttribute(
         "d",
         rescueGuide
           ? "M -4 -1 V -4 H -1 M 1 -4 H 4 V -1 M 4 1 V 4 H 1 M -1 4 H -4 V 1"
-          : "M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z",
+          : recoveringSeed
+            ? "M-5 2Q-5-2-1-4Q1 0-2 2Q-4 4-5 2ZM0 4Q0 1 5-1Q6 3 3 5Q1 6 0 4Z"
+            : seekingLeafPlug
+              ? "M-5 1Q-4-5 4-3Q4 3-3 3ZM-5 4L2-1"
+              : seedRun?.target
+                ? seedRun.state.phase === "plant"
+                  ? "M0 4V0Q-4 0-4-4Q0-4 0 0Q1-4 5-3Q4 1 0 1"
+                  : "M-2-2Q-3-4-1-4Q1-4 1-2Q5-2 4 1Q3 5 0 4Q-4 4-4 1Q-4-1-2-2"
+                : "M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z",
       );
-      homeMarker.setAttribute("transform", tr`translate(${home.x} ${home.y})`);
+      if (home)
+        homeMarker.setAttribute(
+          "transform",
+          tr`translate(${home.x} ${home.y})`,
+        );
       route.setAttribute(
         "d",
-        snapshot.nearby
+        travelling || snapshot.nearby
           ? ""
           : tr`M ${player.x} ${player.y} L ${home.x} ${home.y}`,
       );
@@ -520,6 +568,8 @@ export function createMinimap(container) {
                         ? tr`秘境 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`
                         : tr`关卡 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`,
         );
+      if (travelling || seedRun?.target)
+        depthLabel.textContent = t(snapshot.depthLabel);
       if (rescueGuide) depthLabel.textContent = rescueGuide.vertical;
       const edge = nearestWorldBoundary(position, world);
       const nearEdge = edge.distance < BOUNDARY_NOTICE_DISTANCE;

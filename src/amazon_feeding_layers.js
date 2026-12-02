@@ -1,3 +1,10 @@
+import {
+  amazonCentralChannel,
+  amazonWaterways,
+  amazonSeabedHeight,
+  amazonIslandCeiling,
+} from "./amazon_config.js";
+
 // 只追加最终栖地数据；在共享分布与增密之后使用，避免再次乘倍或搬走原有鱼群。
 const SCHOOL_HOMES = {
   redtail_catfish: [
@@ -111,25 +118,7 @@ export function addAmazonFeedingLayers(source) {
           nurseryResident: false,
           densityLimit: 6,
         }));
-        const profiles = [...entry.schoolProfiles, ...additions];
-        return freeze({
-          ...entry,
-          ...revision,
-          population: entry.population + additions.length * 6,
-          schoolProfiles: profiles,
-          schoolAnchors: profiles.map((profile) => profile.anchor),
-          spawnAnchors: profiles.flatMap((profile) =>
-            Array.from({ length: profile.count }, () => profile.anchor),
-          ),
-          depthMin: Math.min(
-            entry.depthMin,
-            ...additions.map((profile) => profile.depthMin),
-          ),
-          depthMax: Math.max(
-            entry.depthMax,
-            ...additions.map((profile) => profile.depthMax),
-          ),
-        });
+        return appendSchoolProfiles(entry, additions, revision);
       }
       const anchors = residents.map((anchor) => [...anchor]);
       return freeze({
@@ -141,6 +130,255 @@ export function addAmazonFeedingLayers(source) {
           entry.depthMax,
           ...anchors.map((anchor) => -anchor[1] + 45),
         ),
+      });
+    }),
+  );
+}
+
+function appendSchoolProfiles(entry, additions, revision) {
+  const profiles = [...entry.schoolProfiles, ...additions];
+  return freeze({
+    ...entry,
+    ...revision,
+    population:
+      entry.population +
+      additions.reduce((sum, profile) => sum + profile.count, 0),
+    schoolProfiles: profiles,
+    schoolAnchors: profiles.map((profile) => profile.anchor),
+    spawnAnchors: profiles.flatMap((profile) =>
+      Array.from({ length: profile.count }, () => profile.anchor),
+    ),
+    depthMin: Math.min(
+      entry.depthMin,
+      ...additions.map((profile) => profile.depthMin),
+    ),
+    depthMax: Math.max(
+      entry.depthMax,
+      ...additions.map((profile) => profile.depthMax),
+    ),
+  });
+}
+
+// 上层主河、岛下根道和末端湖的观测空档；给原本没有同层鱼群的河段加小群，保留已有槽位。
+const FLOODPLAIN_ROUTES = [
+  {
+    id: "west_main",
+    depth: 46,
+    stations: [-750, -990, -1110, -1270, -1380, -1750, -1890, -2010],
+  },
+  {
+    id: "east_main",
+    depth: 48,
+    stations: [-865, -1090, -1330, -1435, -1805, -1935, -2060],
+  },
+  {
+    id: "root_gallery",
+    depth: 77,
+    stations: [
+      -270, -560, -750, -880, -1010, -1140, -1270, -1400, -1535, -1665, -1795,
+      -1925, -2055, -2160,
+    ],
+  },
+  { id: "west_oxbow", depth: 39, stations: [-920, -1060, -1230] },
+  { id: "east_blackwater_loop", depth: 53, stations: [-1860] },
+  { id: "backwater", depth: 81, stations: [-235, -125, 0, 125, 235] },
+];
+
+// 根廊浅段和支流有小型底栖鱼，主河深潭在潭肩与中层各留一群。
+// 同一条水道会突然变深，因此按局部河床取深度，避免锚点落在泥脊内。
+const CHANNEL_SCHOOLS = [
+  {
+    route: "root_gallery",
+    kind: "armored_cory",
+    layer: "bed",
+    stations: [-285, -480],
+  },
+  {
+    route: "root_gallery",
+    kind: "redtail_catfish",
+    layer: "bed",
+    stations: [-680, -1055, -1270, -1420, -1560, -1710, -1860, -2010, -2130],
+  },
+  {
+    route: "root_gallery",
+    kind: "arapaima",
+    layer: "mid",
+    stations: [-835, -1100, -1395, -1780, -1930, -2080],
+  },
+  {
+    route: "west_main",
+    kind: "flood_arapaima",
+    layer: "mid",
+    stations: [-1280, -1430, -1585, -1695],
+  },
+  {
+    route: "west_main",
+    kind: "flood_arapaima",
+    layer: "bed",
+    stations: [-1310, -1680],
+  },
+  {
+    route: "west_main",
+    kind: "redtail_catfish",
+    layer: "bed",
+    stations: [-1975],
+  },
+  {
+    route: "east_main",
+    kind: "flood_arapaima",
+    layer: "mid",
+    stations: [-1830, -1990, -2145],
+  },
+  {
+    route: "east_main",
+    kind: "redtail_catfish",
+    layer: "bed",
+    stations: [-1510],
+  },
+  {
+    route: "east_main",
+    kind: "flood_arapaima",
+    layer: "bed",
+    stations: [-1850, -2180],
+  },
+  {
+    route: "west_oxbow",
+    kind: "redtail_catfish",
+    layer: "bed",
+    stations: [-1160],
+  },
+  {
+    route: "east_blackwater_loop",
+    kind: "redtail_catfish",
+    layer: "bed",
+    stations: [-1730],
+  },
+];
+
+// 扩图后的岸肩离河心鱼群较远；把小群落在支流各自的水柱内。
+const BANK_SCHOOLS = [
+  ["west_main", -831, 0.55, "shallow"],
+  ["east_main", -1545, 0.55, "shallow"],
+  ["root_gallery", -369, -0.55, "bed"],
+  ["root_gallery", -705, -0.55, "shallow"],
+  ["west_oxbow", -957, -0.55, "middle"],
+  ["east_blackwater_loop", -1671, -0.55, "shallow"],
+  ["east_main", -1839, 0.55, "middle"],
+  ["root_gallery", -1923, 0.55, "shallow"],
+  ["west_main", -369, 0.55, "bed"],
+  ["east_main", -369, -0.55, "bed"],
+  ["east_main", -537, 0.55, "shallow"],
+  ["root_gallery", -537, -0.55, "bed"],
+  ["west_main", -579, -0.55, "shallow"],
+  ["east_main", -705, -0.55, "shallow"],
+  ["east_main", -957, -0.55, "middle"],
+  ["west_main", -1041, 0.55, "middle"],
+  ["root_gallery", -1041, 0.55, "shallow"],
+  ["east_main", -1125, -0.55, "shallow"],
+];
+
+// 两只外围巨龟与分开的亚成年猎物从水面战场进出，同一深潭居民的老编号仍有效。
+const FLOOD_FOREST_RESIDENTS = {
+  rootback_colossus: [
+    [267, -32, -430],
+    [396, -32, -675],
+  ],
+  purussaurus: [[350, -32, -625]],
+  titanoboa: [[246, -32, -467]],
+};
+
+export function addAmazonFloodplainEcology(source) {
+  const additions = new Map();
+  function addSchool(kind, anchor, count, range) {
+    const depth = -anchor[1];
+    if (!additions.has(kind)) additions.set(kind, []);
+    additions.get(kind).push({
+      anchor,
+      count,
+      depthMin: depth - range,
+      depthMax: depth + range,
+      fixedHabitat: true,
+      nurseryResident: false,
+      densityLimit: count,
+    });
+  }
+  const kinds = [
+    "amazon_pacu",
+    "silver_arowana",
+    "redtail_catfish",
+    "arapaima",
+  ];
+  for (const [routeIndex, route] of FLOODPLAIN_ROUTES.entries()) {
+    for (const [index, station] of route.stations.entries()) {
+      const kind = kinds[(index + routeIndex) % kinds.length];
+      const z = route.id === "backwater" ? -2280 : station;
+      const offset = index % 2 ? 9 : -9;
+      const x =
+        route.id === "backwater"
+          ? station
+          : (route.id === "root_gallery"
+              ? amazonCentralChannel(z)
+              : amazonWaterways(z).find((channel) => channel.id === route.id)
+            ).center + offset;
+      const depth = route.depth + ((index % 3) - 1) * 4;
+      addSchool(kind, [x, -depth, z], 4, 9);
+    }
+  }
+  for (const { route, kind, layer, stations } of CHANNEL_SCHOOLS) {
+    for (const [index, z] of stations.entries()) {
+      const gallery = route === "root_gallery";
+      const channel = gallery
+        ? amazonCentralChannel(z)
+        : amazonWaterways(z).find((part) => part.id === route);
+      const x = channel.center + (index % 2 ? 10 : -10);
+      const floor = amazonSeabedHeight(x, z);
+      const roof = gallery ? amazonIslandCeiling(x, z) : 0;
+      const y =
+        layer === "mid"
+          ? (roof + floor) * 0.5
+          : floor + (kind === "flood_arapaima" ? 34 : 16);
+      const count = kind === "flood_arapaima" ? 3 : 4;
+      addSchool(kind, [x, y, z], count, 8);
+    }
+  }
+  for (const [route, z, fraction, band] of BANK_SCHOOLS) {
+    const gallery = route === "root_gallery";
+    const channel = gallery
+      ? amazonCentralChannel(z)
+      : amazonWaterways(z).find((part) => part.id === route);
+    const x = channel.center + channel.halfWidth * fraction;
+    const floor = amazonSeabedHeight(x, z);
+    const roof = gallery ? amazonIslandCeiling(x, z) : 0;
+    const y =
+      band === "bed"
+        ? floor + 21
+        : band === "middle"
+          ? roof + (floor - roof) * 0.47
+          : roof - 19;
+    const kind =
+      band === "bed"
+        ? "redtail_catfish"
+        : band === "middle"
+          ? "arapaima"
+          : gallery
+            ? "amazon_pacu"
+            : "silver_arowana";
+    addSchool(kind, [x, y, z], 4, 8);
+  }
+  return Object.freeze(
+    source.map((entry) => {
+      if (entry.amazonFloodplainHabitat) return entry;
+      const added = additions.get(entry.kind);
+      const revision = { amazonFloodplainHabitat: true };
+      if (added) return appendSchoolProfiles(entry, added, revision);
+      const homes = FLOOD_FOREST_RESIDENTS[entry.kind];
+      if (!homes) return entry;
+      return freeze({
+        ...entry,
+        ...revision,
+        population: entry.population + homes.length,
+        spawnAnchors: [...entry.spawnAnchors, ...homes],
+        depthMin: Math.min(entry.depthMin, 12),
       });
     }),
   );

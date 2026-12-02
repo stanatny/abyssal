@@ -350,29 +350,42 @@ test("Both end lagoons connect the arms and admit an adult body", () => {
   ocean.dispose();
 });
 
-test("Amazon ending needs three persistent local defeats and actual maximum growth", () => {
+test("Amazon ending needs all four local lords, both planted beds and maximum growth", () => {
   const region = getExpedition("amazon").region,
     state = createExpeditionObjective(region),
     player = createPlayer();
-  player.expeditionComplete = false;
   player.length = 30;
   const bosses = region.bossInstances.map((b) => ({
     id: b.id,
     enabled: true,
     state: { defeated: false },
   }));
-  assert.equal(advanceExpeditionObjective(state, player, bosses).won, false);
-  bosses[0].state.defeated = true;
-  assert.equal(advanceExpeditionObjective(state, player, bosses).won, false);
-  bosses[1].state.defeated = true;
-  assert.equal(advanceExpeditionObjective(state, player, bosses).won, false);
-  bosses[2].state.defeated = true;
+  assert.equal(bosses.length, 4);
+  bosses.slice(0, 3).forEach((b) => {
+    b.state.defeated = true;
+  });
+  const advance = (seeds) =>
+    advanceExpeditionObjective(state, player, bosses, {
+      floodSeedsPlanted: seeds,
+    }).won;
+  assert.equal(advance(1), false);
+  const three = createExpeditionObjective(region);
+  assert.equal(
+    advanceExpeditionObjective(three, player, bosses, { floodSeedsPlanted: 2 })
+      .won,
+    false,
+  );
+  bosses[3].state.defeated = true;
+  assert.equal(advance(1), false);
+  player.dead = true;
+  assert.equal(advance(2), false);
+  assert.equal(state.floodSeedsPlanted, 1);
+  player.dead = false;
   player.length = 29.9;
-  assert.equal(advanceExpeditionObjective(state, player, bosses).won, false);
+  assert.equal(advance(2), false);
   player.length = 30;
-  assert.equal(advanceExpeditionObjective(state, player, bosses).won, true);
-  advanceExpeditionObjective(state, player, bosses);
-  assert.equal(state.defeated.size, 3);
+  assert.equal(advance(0), true);
+  assert.equal(state.defeated.size, 4);
 });
 
 test("River models use finite normalized geometry and independent live animation", () => {
@@ -460,16 +473,21 @@ test("The rendered island roof and lowest floor agree with gameplay samplers", (
   }
   assert.equal(
     species.reduce((n, s) => n + s.population, 0),
-    1483,
+    1828,
   );
   for (const kind of ["silver_arowana", "arapaima", "redtail_catfish"]) {
     const s = species.find((s) => s.kind === kind);
-    assert.equal(
-      s.schoolProfiles.length,
-      kind === "arapaima" ? 26 : kind === "redtail_catfish" ? 22 : 14,
+    // 单独核对上版已经承诺的栖地；新增的洪泛林小群在航线覆盖测试里验证。
+    const retained = s.schoolProfiles.slice(
+      0,
+      { silver_arowana: 14, arapaima: 26, redtail_catfish: 22 }[kind],
     );
     assert.equal(
-      s.schoolProfiles.filter(
+      s.schoolProfiles.length,
+      { silver_arowana: 31, arapaima: 46, redtail_catfish: 48 }[kind],
+    );
+    assert.equal(
+      retained.filter(
         (p) =>
           Math.abs(p.anchor[0] - amazonCentralChannel(p.anchor[2]).center) <
             1e-6 && p.anchor[2] < -300,
@@ -479,7 +497,7 @@ test("The rendered island roof and lowest floor agree with gameplay samplers", (
     );
     for (const branch of AMAZON_LAYOUT.sidePools)
       assert.equal(
-        s.schoolProfiles.filter((profile) => {
+        retained.filter((profile) => {
           const waterway = amazonWaterways(profile.anchor[2]).find(
             (channel) => channel.id === branch.id,
           );

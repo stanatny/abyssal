@@ -80,7 +80,12 @@ export function* createAmazonForestSteps(parent, resources, colliders) {
       const bankSign = channel.tributary ? channel.side : index % 2 ? 1 : -1;
       let edge = channel.center + bankSign * channel.halfWidth * 1.02,
         ground = amazonSurfaceHeight(edge, z);
-      for (let fit = 0; fit < 8 && ground < 6; fit++) {
+      // 浅滩向东切进旧外岸；沿该处岸线继续寻找露出水面的真实根脚。
+      const steps =
+        channel.id === "east_main" && bankSign > 0 && Math.abs(z + 495) < 100
+          ? 32
+          : 8;
+      for (let fit = 0; fit < steps && ground < 6; fit++) {
         edge += bankSign * 6;
         ground = amazonSurfaceHeight(edge, z);
       }

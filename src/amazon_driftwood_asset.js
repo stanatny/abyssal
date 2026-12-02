@@ -20,6 +20,16 @@ export function acquireAmazonDriftwood() {
       metalness: 0,
     });
     material.name = "amazon_driftwood_hf_surface";
+    const standingMaterial = material.clone();
+    standingMaterial.name = "amazon_kapok_bough_hf_surface";
+    standingMaterial.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        float barkLight = sqrt(max(dot(diffuseColor.rgb, vec3(0.24, 0.62, 0.14)), 0.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.39, 0.32, 0.23) * (0.19 + 2.7 * barkLight), 0.86);`,
+      );
+    };
     const prepare = createMaterialPreparation(
       [
         {
@@ -30,15 +40,20 @@ export function acquireAmazonDriftwood() {
           ),
           colorSpace: THREE.SRGBColorSpace,
           apply(texture) {
-            material.map = texture;
-            material.vertexColors = false;
-            material.needsUpdate = true;
+            for (const bark of [material, standingMaterial]) {
+              bark.map = texture;
+              bark.vertexColors = false;
+              bark.needsUpdate = true;
+            }
           },
         },
       ],
-      (ready) => (material.userData.texturesReady = ready),
+      (ready) => {
+        material.userData.texturesReady =
+          standingMaterial.userData.texturesReady = ready;
+      },
     );
-    cached = { geometry, material, prepare, references: 0 };
+    cached = { geometry, material, standingMaterial, prepare, references: 0 };
   }
   const asset = cached;
   asset.references++;
@@ -46,6 +61,7 @@ export function acquireAmazonDriftwood() {
   return {
     geometry: asset.geometry,
     material: asset.material,
+    standingMaterial: asset.standingMaterial,
     prepare: asset.prepare,
     release() {
       if (released) return;
@@ -54,6 +70,7 @@ export function acquireAmazonDriftwood() {
       asset.prepare.dispose();
       asset.geometry.dispose();
       asset.material.dispose();
+      asset.standingMaterial.dispose();
       if (cached === asset) cached = undefined;
     },
   };

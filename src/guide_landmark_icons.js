@@ -1,5 +1,7 @@
 // 图鉴地标使用可复用的静态矢量轮廓；不改变场景、奖励或地图上的任务标记。
 export const GUIDE_LANDMARK_ICONS = Object.freeze({
+  amazon_seed_run:
+    '<path d="M12 17c6 3 13 2 19-2m1-8c1 7-1 12-6 15M31 9c4-7 12-6 15-5-2 7-6 11-14 11"/><ellipse cx="23" cy="23" rx="6" ry="7"/><path d="M13 35c6-3 11-3 16 0s11 3 17-1M8 54c10-4 21 4 31 0s14-3 19-1M42 51V39c-5 0-9-3-10-9 6 0 10 3 10 9 2-7 7-10 13-10-1 7-5 11-13 13"/>',
   aetherwind_corridor:
     '<path d="M7 20h34c9 0 13-9 5-11M5 31h45l8-7M9 42h26c9 0 14 9 6 13M44 15l8 5-8 5M50 26l8-2-2 8"/>',
   atlantis_key_chest:
@@ -39,7 +41,7 @@ export const GUIDE_LANDMARK_ICONS = Object.freeze({
   mariana_realms:
     '<path d="M6 12h43l7 8H20M6 25h39l7 8H16M6 38h35l7 8H12M6 51h31l7 8H7M12 16v5m15 8 3 3-3 3-3-3zM19 42h9m-5-4v8M11 55h10"/>',
   mariana_refuge:
-    '<path d="M7 55V39l10-10 10 10v16M12 55V44h9v11m6-13c0-15 22-15 22 0v13H27M36 55V44h5v11M49 55V36h8v19M32 5l3 8 8 2-8 3-3 8-3-8-8-3 8-2z"/>',
+    '<path d="M31 43 28 7m1 3c8-7 15 8 27 1l-4 8 5 6c-11 6-18-6-27-1M7 52l8-8 7 2 8-8 7 3 7-3 12 13M6 55h51M36 14l8 6m-1-6-6 7M14 49l5 1m4-5 4 1m5-2 5 2m4 4 5-1"/>',
   mariana_survey:
     '<path d="m5 42 7 10h20l7-10H5M13 42V31h16v11M20 31V15m-7 8 7-8 7 8M42 7h14v50H39l5-10-4-8 6-9-4-8zM48 15h8m-7 12h7m-8 12h8M7 58h23"/>',
   mariana_survival:

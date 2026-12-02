@@ -38,7 +38,7 @@ test("driftwood keeps a small shared surface and releases only after its final o
   assert.notEqual(c.geometry, a.geometry);
   c.release();
 });
-test("normal Amazon construction initiates driftwood color and retains 98 fitted instanced trunks", async (t) => {
+test("normal Amazon construction initiates driftwood color and retains 125 fitted instanced trunks", async (t) => {
   const descriptors = Object.fromEntries(
     ["window", "createImageBitmap"].map((k) => [
       k,
@@ -67,20 +67,42 @@ test("normal Amazon construction initiates driftwood color and retains 98 fitted
     for (let i = 0; i < 100 && !logs[0].material.userData.texturesReady; i++)
       await new Promise((r) => setImmediate(r));
     assert.ok(logs[0].material.userData.texturesReady);
+    assert.equal(await ocean.root.userData.prepareMaterials(), true);
+    const floor = ocean.root.getObjectByName("river_lowest_floor").material;
+    const shader = {
+      uniforms: {},
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    };
+    floor.onBeforeCompile(shader);
+    assert.equal(
+      shader.uniforms.riverSediment.value.wrapS,
+      THREE.MirroredRepeatWrapping,
+    );
+    assert.ok(shader.fragmentShader.includes("texture2D(riverSediment"));
+    assert.ok(
+      requests.some((url) => url.endsWith("/amazon_flood_sediment_hf.webp")),
+    );
+    let sedimentDisposals = 0;
+    shader.uniforms.riverSediment.value.addEventListener(
+      "dispose",
+      () => sedimentDisposals++,
+    );
     assert.ok(
       requests.some((url) => url.endsWith("/river_driftwood_hf_color.webp")),
     );
     assert.equal(
       logs.reduce((s, o) => s + o.count, 0),
-      98,
+      125,
     );
     assert.equal(new Set(logs.map((o) => o.geometry)).size, 1);
-    assert.equal(ocean.colliders.length, 3496);
+    assert.equal(ocean.colliders.length, 3380);
     let textures = 0;
     logs[0].material.map.addEventListener("dispose", () => textures++);
     ocean.dispose();
     ocean.dispose();
     assert.equal(textures, 1);
+    assert.equal(sedimentDisposals, 1);
   } finally {
     ocean.dispose();
   }
@@ -120,8 +142,8 @@ test("driftwood rests beside rocks with matching contacts and clear river crossi
           instances.push({ matrix: m, geometry: o.geometry });
         }
     });
-    assert.equal(contacts.length, 98);
-    assert.equal(instances.length, 98);
+    assert.equal(contacts.length, 125);
+    assert.equal(instances.length, 125);
     for (let i = 0; i < contacts.length; i++) {
       const c = contacts[i],
         { matrix: m, geometry } = instances[i];

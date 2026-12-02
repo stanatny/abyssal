@@ -101,3 +101,14 @@ test("The Bermuda lair reuses only unlock and relic cues, without claiming Atlan
   a.regionId = "hawaii";
   assert.equal(a.quest("chest"), false);
 });
+
+test("Amazon uses harvest, seed and completion feedback only", () => {
+  const a = new OceanAudio({ context: { state: "running", currentTime: 5 } });
+  a.ready = true;
+  a.regionId = "amazon";
+  a.effects = {};
+  a.note = () => {};
+  for (const kind of ["key", "mechanism", "chest"])
+    assert.equal(a.quest(kind), true);
+  assert.equal(a.quest("guardian"), false);
+});

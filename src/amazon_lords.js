@@ -1,5 +1,8 @@
 import { AMAZON_LORD_SITES } from "./amazon_config.js";
-/** 只属于亚马逊的三位幻想守卫，沿用真实25米门槛和三次独立命中。 */
+import { AMAZON_FLOOD_PERCH } from "./amazon_flood_perch.js";
+
+const waterlineOffset = 43 * 0.16;
+/** 只属于亚马逊的幻想守卫，沿用真实25米门槛和三次独立命中。 */
 export const AMAZON_LORDS = Object.freeze([
   Object.freeze({
     kind: "thunderbarbel",
@@ -9,9 +12,11 @@ export const AMAZON_LORDS = Object.freeze([
     health: 210,
     minAttackLength: 25,
     speed: 33,
-    engageRange: 110,
+    engageRange: 200,
     lockWindow: 0.7,
-    projectileSpeed: 62,
+    projectileSpeed: 98,
+    projectileRange: 265,
+    projectileRadius: 8,
     damage: 34,
     ability: "volley",
     depthMin: 110,
@@ -23,9 +28,9 @@ export const AMAZON_LORDS = Object.freeze([
     attackDuration: 1.8,
     volleyInterval: 0.5,
     projectileHitMessage: "雷须电弧命中 · 横移或借沉根遮挡后续放电",
-    abilityColors: { volley: 0xd9dfa2 },
+    abilityColors: { volley: 0x72dcfe },
     skillLabels: { volley: "雷须三连击" },
-    skillTips: { volley: "长须亮起后分拍放电 · 横向变向，借沉根阻断电弧" },
+    skillTips: { volley: "须端转金即锁定 · 横游或借沉根避开三束叉状电弧" },
   }),
   Object.freeze({
     kind: "yacumama",
@@ -40,9 +45,15 @@ export const AMAZON_LORDS = Object.freeze([
     speed: 34,
     engageRange: 112,
     lockWindow: 0.8,
-    abilityRadius: 42,
+    abilityRadius: 54,
     damage: 38,
-    ability: "vortex",
+    ability: "river_coil",
+    huntDuration: 2.4,
+    abilityColors: { river_coil: 0x67dba7 },
+    skillLabels: { river_coil: "双鳞盘流" },
+    skillTips: {
+      river_coil: "绿浪向内合拢，立刻换层或从两枚金色浪尖之间游出。",
+    },
     depthMin: 260,
     depthMax: 610,
     nutrition: 100,
@@ -65,6 +76,9 @@ export const AMAZON_LORDS = Object.freeze([
     engageRange: 116,
     lockWindow: 0.7,
     chargeSpeed: 85,
+    abilityColors: { charge: 0xcda052 },
+    skillLabels: { charge: "沉根裂颚" },
+    skillTips: { charge: "双排齿痕合拢变橙时侧闪，泥沙散开时从侧后反击。" },
     chargeBodyContact: true,
     chargeHandlesContact: true,
     damage: 42,
@@ -75,23 +89,108 @@ export const AMAZON_LORDS = Object.freeze([
     growth: 30,
     tier: 3,
     windupDuration: 2.0,
-    attackDuration: 1.4,
+    attackDuration: 1.65,
+  }),
+  Object.freeze({
+    kind: "mapinguari",
+    label: "洪林守卫 · 马平瓜里",
+    freshwater: true,
+    upright: true,
+    counterHabitat: "water",
+    habitatLabels: Object.freeze({
+      water: "东汊水面",
+      bank: "东汊河岸",
+      branch: "木棉树叉",
+      crossing: "转移中",
+    }),
+    length: 43,
+    waterlineOffset,
+    health: 210,
+    minAttackLength: 25,
+    speed: 13,
+    engageRange: 158,
+    lockWindow: 0.75,
+    ability: "roar",
+    roar: Object.freeze({
+      range: 168,
+      speed: 110,
+      baseRadius: 4,
+      spread: 0.22,
+      band: 6,
+      hitMessage: "腹口林啸命中 · 横移出扇区或借沉木遮挡",
+    }),
+    habitatSkillTips: Object.freeze({
+      water: "水面宽啸 · 横游出青色波前",
+      bank: "泥岸双啸 · 两声相隔半秒，等第二道波越过再回头",
+      branch: "树冠棘果 · 金圈锁定爆点，立刻向圈外冲刺",
+    }),
+    habitatHitMessages: Object.freeze({
+      bank: "岸上双啸命中 · 等第二道波过去再回头",
+      branch: "棘果震爆命中 · 提前冲出金圈或借沉木遮挡",
+    }),
+    bankRoar: Object.freeze({
+      range: 168,
+      speed: 151,
+      baseRadius: 2.8,
+      spread: 0.154,
+      band: 4.5,
+    }),
+    abilityColors: { roar: 0xf1a15d },
+    skillLabels: { roar: "腹口林啸" },
+    skillTips: {
+      roar: "水中横游避开宽声浪；岸上有两拍；树上吐果时游出金圈。等它落水收势再靠近。",
+    },
+    damage: 32,
+    habitatLabel: "东汊淹林浅滩、河岸与大木棉树叉",
+    depthMin: 0,
+    depthMax: 70,
+    nutrition: 100,
+    growth: 30,
+    tier: 3,
+    windupDuration: 2.3,
+    attackDuration: 1.7,
+    counterPhases: Object.freeze(["recover"]),
+    abilityTimings: { roar: { windup: 2.3, attack: 1.7, recover: 5.2 } },
   }),
 ]);
-export const AMAZON_BOSS_INSTANCES = Object.freeze(
-  ["thunderbarbel", "yacumama", "rootjaw"].map((kind) => {
-    const site = AMAZON_LORD_SITES[kind];
+export const AMAZON_BOSS_INSTANCES = Object.freeze([
+  ...Object.values(AMAZON_LORD_SITES).map((site) => {
     return Object.freeze({
       id: site.id,
-      kind,
+      kind: site.kind,
       home: site.home,
-      radius: site.radius,
+      radius: site.encounterRadius ?? site.radius,
       maxCenterY: site.maxCenterY,
       persistentDefeat: true,
     });
   }),
-);
+  Object.freeze({
+    id: "amazon_mapinguari",
+    kind: "mapinguari",
+    home: Object.freeze(
+      AMAZON_FLOOD_PERCH.swim.map((value, i) =>
+        i === 1 ? value - waterlineOffset : value,
+      ),
+    ),
+    maxCenterY: 95,
+    radius: 140,
+    persistentDefeat: true,
+  }),
+]);
 export const AMAZON_LORD_DESCRIPTIONS = Object.freeze({
+  mapinguari: {
+    name: "马平瓜里",
+    latin: "MAPINGUARI / FLOODPLAIN GUARDIAN",
+    category: "lord",
+    role: "洪林守卫",
+    color: "#dc935a",
+    ability: "腹口林啸",
+    appearance:
+      "湿重的棕红长毛覆盖肩背，低伏的眉弓探出水面。长爪探入浅水，腹部裂口内露出成排獠牙。",
+    text: "它在水中摇尾划出宽声浪，爬上泥岸后两次顿臂，朝同一方向送出错拍的窄声浪。跃上木棉后，它会吐出棘果；果核落到预警圈中心，向四周震开。",
+    counter:
+      "横游躲开水波和岸上双啸。树叉下出现金圈时立刻冲出，来得及也可上浮或下潜。25米后，等它落水或在水中收势，趁水纹亮起咬击或射击，每轮一次。",
+  },
   thunderbarbel: {
     name: "雷须鲶王",
     latin: "THUNDERBARBEL / FANTASY RIVER LORD",
@@ -101,7 +200,7 @@ export const AMAZON_LORD_DESCRIPTIONS = Object.freeze({
     ability: "雷须三连击",
     appearance:
       "宽扁骨颅、六条长须和厚鳃盖连接沉重的青褐色躯干，分叉尾与宽大胸鳍在根窟中推进。",
-    text: "栖守林岛下的暗水根窟。长须蓄光后发出三道错拍电弧；释放后的电弧不会追踪，沉根能阻挡它们。这是原创幻想领主，不代表亚马逊真实存在电鲶巨兽。",
+    text: "栖守林岛下的暗水根窟。它沿弧线绕近，张开长须，锁定后向远处射出三束叉状电弧。放电时胸鳍向后收，尾巴随每一击抽动。这是基于亚马逊河流生态创作的幻想领主。",
     counter:
       "不要沿电弧直线后退；连续横移或借根系遮挡。25米后在恢复期接近身体，每个破绽只进攻一次。",
   },
@@ -111,12 +210,12 @@ export const AMAZON_LORD_DESCRIPTIONS = Object.freeze({
     category: "lord",
     role: "河母主宰",
     color: "#a5a858",
-    ability: "盘涡追猎",
+    ability: "双鳞盘流",
     appearance:
       "亚马逊河母蛇传说中的长躯巨兽：橄榄金鳞、黑色斑纹、宽扁蛇头和连续盘游长尾。",
-    text: "巡守西支流蛇母深潭。蓄力后制造近身漩涡，吸引靠近的目标；恢复期从侧翼反击。",
+    text: "河母守在西支流的深潭。它贴近你的侧翼放出绿浪，随后转弯来追你。水环会留在锁定的位置，两枚金色浪尖之间可以游过。",
     counter:
-      "绕沉根与深潭边缘躲避旋涡，25米后从侧面完成三次独立进攻；每次咬中后离开再切入。",
+      "看见盘流后立即换层，或朝两枚金色浪尖之间的缺口游出。25米后，等蛇身收势再从侧面反击。",
   },
   rootjaw: {
     name: "根颚君王",
@@ -124,11 +223,11 @@ export const AMAZON_LORD_DESCRIPTIONS = Object.freeze({
     category: "lord",
     role: "沉根主宰",
     color: "#b0a272",
-    ability: "巨颚冲锋",
+    ability: "沉根裂颚",
     appearance:
       "淡水深渊领主：宽大双颌、交错齿列、层叠骨甲、桨足与根状骨冠，区别于普通凯门鳄。",
-    text: "巡守东支流巨颚沉渊。预警后锁定冲锋方向，直线高速撞击；锁定末段侧移躲开。",
+    text: "巡守东支流巨颚沉渊。它压低身体从侧面逼近，沙泥从桨足后扬起；两排齿痕合拢后，它沿锁定方向猛扑、刹停。",
     counter:
-      "利用深潭宽处横向闪避，不在狭窄河弯与它正面对冲；25米后从侧面完成三次独立进攻。",
+      "看到橙色齿痕就横向闪开，也可借沉木挡住冲锋。25米后，趁它减速收颚从侧后咬击。",
   },
 });

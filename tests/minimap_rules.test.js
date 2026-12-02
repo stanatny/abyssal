@@ -127,3 +127,41 @@ test("habitat radii use the exact coordinate scale for wide and tall worlds", ()
     assert.equal(projectMinimapRadius(-10, world), 0);
   }
 });
+
+test("a travel bearing reports the course around the river, without exposing a destination point or a distance", () => {
+  const position = { x: -312, y: -54, z: -447 };
+  const stateFor = (travelBearing, spawn = SPAWN, forward = NORTH) =>
+    getMinimapState({ position, spawn, forward, travelBearing });
+  for (const [x, z, name] of [
+    [0, -1, "北"],
+    [1, -1, "东北"],
+    [1, 0, "东"],
+    [1, 1, "东南"],
+    [0, 1, "南"],
+    [-1, 1, "西南"],
+    [-1, 0, "西"],
+    [-1, -1, "西北"],
+  ]) {
+    const state = stateFor({ x, z });
+    assert.equal(state.homeLabel, `航向 ${name}`);
+    assert.equal(state.depthLabel, "入区后定位");
+    assert.equal(state.home, null);
+    assert.equal(state.horizontalDistance, null);
+    assert.equal(state.ascent, null);
+    assert.equal(state.descent, null);
+    assert.equal(state.elevation, null);
+    assert.deepEqual(
+      state,
+      stateFor({ x: x * 125, z: z * 125 }, [220, -191, -700]),
+    );
+    assert.equal(
+      state.bearing,
+      stateFor({ x, z }, SPAWN, { x: 1, z: 0 }).bearing,
+    );
+  }
+  const unknown = stateFor(null);
+  assert.equal(unknown.bearing, null);
+  assert.equal(unknown.home, null);
+  assert.equal(unknown.homeLabel, "寻找播种区");
+  assert.notEqual(stateFor(undefined).home, null);
+});

@@ -441,15 +441,17 @@ test("actual resetInput clears active keyboard/touch feedback and captured point
   nodes.boostButton.captured.add(2);
   slow.captured.add(3);
   slow.setAttribute("aria-pressed", "true");
+  let sowingCancellations = 0;
   const result = new Function(
     "environment",
-    `const { keys, pointer, joystick, $, resetMovementHud, movementHudElements } = environment;
+    `const { ocean, keys, pointer, joystick, $, resetMovementHud, movementHudElements } = environment;
      let { touchBoost, touchSlow, movementFeedback, joystickId, boostPointerId, slowPointerId } = environment;
      ${source.slice(reset.start, reset.end)}
      resetInput();
      return { touchBoost, touchSlow, movementFeedback, joystickId, boostPointerId, slowPointerId,
        keys: [...keys] };`,
   )({
+    ocean: { seedRun: { cancelSowing: () => sowingCancellations++ } },
     keys: new Set(["Space", "KeyW"]),
     pointer,
     joystick,
@@ -466,6 +468,7 @@ test("actual resetInput clears active keyboard/touch feedback and captured point
       return id === "touch-boost" ? nodes.boostButton : slow;
     },
   });
+  assert.equal(sowingCancellations, 1);
   assert.deepEqual(result.keys, []);
   assert.equal(result.touchBoost, false);
   assert.equal(result.touchSlow, false);

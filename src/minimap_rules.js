@@ -4,6 +4,7 @@ import { WORLD } from "./world_config.js";
 const TAU = Math.PI * 2;
 const MAP_PADDING = 9;
 const MAP_SIZE = 100;
+const COMPASS_POINTS = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
 
 /** 范围圈与水平坐标共用米制，避免海域长宽不同时缩放失配。 */
 export function projectMinimapRadius(radius, world = WORLD) {
@@ -46,6 +47,7 @@ export function getMinimapState({
   position,
   forward,
   spawn,
+  travelBearing,
   fallbackHeading = 0,
   world = WORLD,
 }) {
@@ -56,11 +58,39 @@ export function getMinimapState({
     headingLength > 1e-6
       ? normalizeAngle(Math.atan2(forward.x, -forward.z))
       : normalizeAngle(finite(fallbackHeading));
-  const dx = home.x - player.x;
-  const dz = home.z - player.z;
+  const travelling = travelBearing !== undefined;
+  const dx = travelling ? finite(travelBearing?.x) : home.x - player.x;
+  const dz = travelling ? finite(travelBearing?.z) : home.z - player.z;
   const horizontalDistance = Math.hypot(dx, dz);
   const bearing =
     horizontalDistance > 1e-6 ? normalizeAngle(Math.atan2(dx, -dz)) : null;
+  const relativeBearing =
+    bearing === null
+      ? null
+      : Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading));
+  const depth = Math.max(0, Math.round(-player.y * WORLD.displayDepthScale));
+  // 远程航向只表达下一段水道的方向，不构造目标坐标、距离或深度。
+  if (travelling) {
+    const point =
+      bearing === null
+        ? null
+        : COMPASS_POINTS[Math.round(bearing / (Math.PI / 4)) % 8];
+    return {
+      player: projectMinimapPosition(player, world),
+      home: null,
+      heading,
+      bearing,
+      relativeBearing,
+      horizontalDistance: null,
+      elevation: null,
+      ascent: null,
+      descent: null,
+      depth,
+      nearby: false,
+      homeLabel: point ? tr`航向 ${point}` : "寻找播种区",
+      depthLabel: "入区后定位",
+    };
+  }
   const verticalOffset = home.y - player.y;
   const elevation =
     verticalOffset > 3 ? "above" : verticalOffset < -3 ? "below" : "level";
@@ -87,7 +117,6 @@ export function getMinimapState({
         ? "浅滩正下方"
         : "浅滩附近"
     : tr`浅滩 ${arrow} ${formatDistance(distance)}`;
-  const depth = Math.max(0, Math.round(-player.y * WORLD.displayDepthScale));
   let depthLabel =
     elevation === "above"
       ? tr`上浮 ${ascent}m`
@@ -112,10 +141,8 @@ export function getMinimapState({
     home: projectMinimapPosition(home, world),
     heading,
     bearing,
-    relativeBearing:
-      bearing === null
-        ? null
-        : Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading)),
+    compassArrow: arrow,
+    relativeBearing,
     horizontalDistance: distance,
     elevation,
     ascent,

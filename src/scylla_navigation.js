@@ -38,7 +38,7 @@ export function resetScyllaNavigation(entry) {
 }
 
 /** 先检查一段真实转弯弧线，提前绕柱；位移始终来自身体前向。 */
-export function moveScyllaWithClearance(
+export function moveLordOnSwimArc(
   entry,
   wanted,
   speed,
@@ -47,8 +47,29 @@ export function moveScyllaWithClearance(
   blocked,
   turnRate,
 ) {
-  if (!entry.navigation || !(dt > 0 && speed > 0) || turnRate === 0)
-    return false;
+  if (!entry.navigation || !(dt > 0 && speed > 0)) return false;
+  const profile = entry.mesh.userData.swimArcProfile;
+  if (turnRate === 0) {
+    if (!profile) return false;
+    const next = entry.motion.next
+      .copy(entry.mesh.position)
+      .addScaledVector(wanted, speed * dt);
+    if (
+      blocked(entry.mesh.position, next) ||
+      !lordMoveClear(
+        entry,
+        entry.mesh.position,
+        next,
+        entry.mesh.quaternion,
+        heightAt,
+        blocked,
+      )
+    )
+      return false;
+    entry.mesh.position.copy(next);
+    entry.navigation.recoveredThisFrame = true;
+    return true;
+  }
   const state = routeState(entry),
     position = entry.mesh.position,
     rotation = entry.mesh.quaternion,
@@ -70,6 +91,7 @@ export function moveScyllaWithClearance(
       turnRate,
       speed * stepDt,
       length,
+      profile,
     );
     lordHeadingQuaternion(
       outQ,
@@ -215,3 +237,5 @@ export function moveScyllaWithClearance(
   entry.navigation.recoveredThisFrame = true;
   return true;
 }
+
+export { moveLordOnSwimArc as moveScyllaWithClearance };

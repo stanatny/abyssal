@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { addAmazonFeedingLayers } from "../src/amazon_feeding_layers.js";
+import {
+  addAmazonFeedingLayers,
+  addAmazonFloodplainEcology,
+} from "../src/amazon_feeding_layers.js";
+import {
+  amazonCentralChannel,
+  amazonChannels,
+  amazonWaterways,
+} from "../src/amazon_config.js";
 import { getRegionSpecies } from "../src/region_ecology.js";
 import { createAmazonOcean } from "../src/amazon_ocean.js";
 import {
@@ -131,11 +139,11 @@ test("Lower-basin adult recovery has obtainable size-eligible substantial meals"
 });
 
 test("Layer data is frozen and cannot be appended twice", () => {
-  const again = addAmazonFeedingLayers(species);
+  const again = addAmazonFloodplainEcology(addAmazonFeedingLayers(species));
   assert.deepEqual(again, species);
   assert.equal(
     again.reduce((sum, entry) => sum + entry.population, 0),
-    1483,
+    1828,
   );
   for (const entry of again) {
     assert.ok(Object.isFrozen(entry));
@@ -147,5 +155,96 @@ test("Layer data is frozen and cannot be appended twice", () => {
         assert.ok(Object.isFrozen(profile.anchor));
       }
     }
+  }
+});
+
+test("Upper river, gallery, oxbows and backwater retain same-layer schools along sampled routes", () => {
+  const food = residents().filter(({ species }) => !species.predator);
+  let samples = 0,
+    substantialSchools = 0;
+  function check(x, y, z) {
+    const station = new THREE.Vector3(x, y, z);
+    const nearby = food.filter(
+      ({ point }) =>
+        Math.abs(point.y - y) <= 25 &&
+        point.distanceToSquared(station) <= 80 ** 2,
+    );
+    samples++;
+    if (nearby.filter(({ species }) => species.length >= 1).length >= 3)
+      substantialSchools++;
+    assert.ok(
+      nearby.length >= 3,
+      `same layer at ${station.toArray()}: only ${nearby.length} prey`,
+    );
+  }
+  for (let z = -250; z >= -2220; z -= 40) {
+    for (const channel of amazonChannels(z)) check(channel.center, -45, z);
+    if (z >= -2200) check(amazonCentralChannel(z).center, -76, z);
+  }
+  for (const [id, start, end, depth] of [
+    ["west_oxbow", -840, -1240, 38],
+    ["east_blackwater_loop", -1480, -1880, 55],
+  ]) {
+    for (let z = start; z >= end; z -= 20)
+      check(
+        amazonWaterways(z).find((channel) => channel.id === id).center,
+        -depth,
+        z,
+      );
+  }
+  for (let x = -270; x <= 270; x += 36) check(x, -82, -2280);
+  assert.equal(samples, 207);
+  // 旧版只有55处能遇到至少三条1米以上的猎物。
+  assert.ok(
+    substantialSchools >= 170,
+    `substantial nearby meals at ${substantialSchools}/207 stations`,
+  );
+});
+
+test("Previously bare middle water and riverbed routes retain neighboring schools", () => {
+  const fish = residents().filter(({ species }) => !species.predator);
+  // Independent stations from the old map, spanning both rivers and the island underpass.
+  for (const coords of [
+    [-416, -325, -1525],
+    [367, -394, -2020],
+    [-60, -130, -490],
+    [32, -187, -1300],
+    [-27, -217, -1795],
+    [41, -235, -2020],
+    [367, -770, -1885],
+  ]) {
+    const point = new THREE.Vector3(...coords);
+    const shoal = fish.filter(
+      ({ point: p }) =>
+        Math.abs(p.y - point.y) <= 35 && point.distanceToSquared(p) <= 90 ** 2,
+    );
+    assert.ok(
+      shoal.length >= 3,
+      `expected a school near ${coords}, found ${shoal.length}`,
+    );
+  }
+});
+
+test("Empty channel shoulders now hold same-depth meals across all five routes", () => {
+  const meals = residents().filter(
+    ({ species }) => !species.predator && species.length >= 1,
+  );
+  for (const coords of [
+    [-391, -119, -327],
+    [176, -120, -327],
+    [-16, -116, -327],
+    [-305, -19, -831],
+    [257, -19, -1503],
+  ]) {
+    const station = new THREE.Vector3(...coords);
+    const nearby = meals.filter(
+      ({ point }) =>
+        Math.abs(point.y - station.y) <= 27 &&
+        point.distanceToSquared(station) <= 76 ** 2,
+    );
+    assert.ok(
+      nearby.length >= 3,
+      `expected a shoal on the bank near ${coords}, found ${nearby.length}`,
+    );
   }
 });

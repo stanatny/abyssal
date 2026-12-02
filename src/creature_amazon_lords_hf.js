@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { SERPENT_SWIM, bindSerpentTrail } from "./yacumama_coil.js";
+import { ROOTJAW_SWIM } from "./rootjaw_ambush.js";
 import { amazonLordAsset } from "./amazon_lord_asset.js";
 import { bindOrganicBody } from "./hf_organic_asset.js";
 import {
@@ -15,6 +17,34 @@ export const AMAZON_HF_LORDS = new Set([
   "yacumama",
   "rootjaw",
 ]);
+
+// 根颚用实际通过碰撞检查的游程驱动尾鳍。锁定和顶住沉根时，后躯随惯性收住。
+function bindRootjawStroke(root, chain, bones) {
+  let measuredSpeed = null,
+    drive = 0,
+    stroke = 0;
+  root.userData.setSwimTravel = (distance, dt) => {
+    if (dt > 0) measuredSpeed = distance / (dt * root.userData.length);
+  };
+  root.userData.resetSwimTravel = () => {
+    measuredSpeed = null;
+    drive = stroke = 0;
+  };
+  return (dt, effort) => {
+    // 图鉴没有实体位移，保留慢游展示；正式遭遇每帧都提供实际速度。
+    const target = Math.min(1.5, measuredSpeed ?? effort * 0.65);
+    drive = THREE.MathUtils.damp(drive, target, 8, dt);
+    stroke += dt * (0.35 + drive * 3.1);
+    let previousAngle = 0;
+    for (const [i, id] of chain.ids.entries()) {
+      const u = i / (chain.ids.length - 1);
+      const bend =
+        Math.sin(stroke - u * 3.7) * smooth(0.12, 0.85, u) * drive * 0.46;
+      bones[id].rotation.y = bend - previousAngle;
+      previousAngle = bend;
+    }
+  };
+}
 
 /** Neutral meshes are fitted offline; living poses use only the existing simulation clock. */
 export function buildAmazonLordHF(kind, root, motions) {
@@ -283,9 +313,19 @@ export function buildAmazonLordHF(kind, root, motions) {
   root.userData.aquaticUpright = true;
   // 深潭守卫的导航与实际游姿共用俯仰/转速，不能先检查另一套朝向。
   if (kind === "rootjaw" || snake) {
-    root.userData.aquaticPitchLimit = snake ? 0.65 : 1.05;
+    root.userData.aquaticPitchLimit = snake ? 0.65 : ROOTJAW_SWIM.pitchLimit;
+    if (!snake) root.userData.swimArcProfile = ROOTJAW_SWIM;
     root.userData.aquaticTurnRate = 2.4;
   }
+  const followsTrail = snake
+    ? bindSerpentTrail(
+        root,
+        base,
+        tailPoints,
+        tail.ids.map((id) => bones[id]),
+      )
+    : null;
+  if (snake) root.userData.swimArcProfile = SERPENT_SWIM;
   root.userData.amazonAnatomy = kind;
   root.userData.prepareMaterials = asset.prepare;
   asset.prepare();
@@ -302,10 +342,28 @@ export function buildAmazonLordHF(kind, root, motions) {
         anchor(0.073, -0.045, -0.435),
       ]
     : [anchor(0, snake ? -0.014 : -0.03, -0.48)];
+  let dischargeKick = 0,
+    rootjawGape = 0;
+  if (kind === "rootjaw")
+    root.userData.setRootjawGape = (value) => {
+      rootjawGape = value;
+    };
+  if (cat) {
+    root.userData.barbelTips = barbels.map((chain) => bones[chain.ids.at(-1)]);
+    root.userData.setBarbelVolley = (clock, interval) => {
+      const shot = Math.floor((clock + 1e-6) / interval);
+      dischargeKick =
+        shot >= 0 && shot < 3
+          ? Math.exp(-Math.max(0, clock - shot * interval) * 11)
+          : 0;
+    };
+  }
   let state = "dormant",
     previous,
     tension = 0,
     disposed = false;
+  const rootjawStroke =
+    kind === "rootjaw" ? bindRootjawStroke(root, tail, bones) : null;
   const effort = lordEffortSmoother();
   root.userData.setBossPhase = (value) => (state = value);
   root.userData.setHunterPhase = root.userData.setBossPhase;
@@ -325,34 +383,41 @@ export function buildAmazonLordHF(kind, root, motions) {
       ((state === "windup" ? 1 : state === "attack" ? 0.8 : 0) - tension) *
       (1 - Math.exp(-dt * 5));
     const drive = smooth(0.2, 3, effort(phase, speed));
-    let prior = 0;
-    tail.ids.forEach((id, i) => {
-      const t = i / (tail.ids.length - 1);
-      const tangent =
-        Math.sin(
-          phase * (snake ? 0.74 : 0.85) - t * Math.PI * (snake ? 2.6 : 1.35),
-        ) *
-        smooth(0, snake ? 0.22 : 0.4, t) *
-        (snake ? 0.42 : 0.4) *
-        (1 + drive * 0.18);
-      bones[id].rotation.y = tangent - prior;
-      bones[id].rotation.x = bones[id].rotation.z = 0;
-      prior = tangent;
-    });
+    if (rootjawStroke) rootjawStroke(dt / (1.7 + speed * 1.1), speed);
+    else if (!followsTrail?.()) {
+      let prior = 0;
+      tail.ids.forEach((id, i) => {
+        const t = i / (tail.ids.length - 1);
+        const tangent =
+          (snake ? tension * Math.sin(t * Math.PI * 1.55) * 0.3 : 0) +
+          (cat ? smooth(0, 1, t) * (tension * 0.31 - dischargeKick * 0.6) : 0) +
+          Math.sin(
+            phase * (snake ? 0.74 : 0.85) - t * Math.PI * (snake ? 2.6 : 1.35),
+          ) *
+            smooth(0, snake ? 0.22 : 0.4, t) *
+            (snake ? 0.42 : 0.4) *
+            (1 + drive * 0.18);
+        bones[id].rotation.y = tangent - prior;
+        bones[id].rotation.x = bones[id].rotation.z = 0;
+        prior = tangent;
+      });
+    }
     for (const c of fins) {
       const b = bones[c.ids[0]];
       b.rotation.y =
         c.side * (0.08 + drive * 0.11 + Math.sin(phase * 0.8) * 0.055);
       b.rotation.z =
+        (cat ? c.side * (tension * 0.25 - dischargeKick * 0.35) : 0) +
         c.side *
-        (Math.sin(phase * 0.67 + (c.rear ? 1 : 0)) * 0.07 - drive * 0.03);
+          (Math.sin(phase * 0.67 + (c.rear ? 1 : 0)) * 0.07 - drive * 0.03);
     }
     for (const c of barbels)
       c.ids.forEach((id, i) => {
         bones[id].rotation.y =
           c.side *
           (Math.sin(phase * 0.65 - i * 0.6 - c.index * 0.8) * 0.04 -
-            tension * 0.06);
+            tension * 0.12 +
+            dischargeKick * 0.2);
         bones[id].rotation.x =
           Math.sin(phase * 0.6 - i * 0.8 + c.index) * 0.025;
       });
@@ -370,7 +435,9 @@ export function buildAmazonLordHF(kind, root, motions) {
       b.rotation.x = Math.sin(phase * 0.55 + (c.rear ? 1.8 : 0)) * 0.012;
     }
     bones[jaw.ids[0]].rotation.x =
-      -(cat ? 0.05 : snake ? 0.06 : 0.085) * tension;
+      kind === "rootjaw"
+        ? -(0.035 * tension + rootjawGape * 0.27)
+        : -(cat ? 0.05 : 0.06) * tension;
     if (charged) charged.emissiveIntensity = 0.12 + tension * 1.2;
   });
 }

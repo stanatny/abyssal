@@ -84,6 +84,7 @@ export function acquireAmazonLily(kind) {
       },
     );
     cache.set(kind, {
+      kind,
       geometry,
       material,
       prepare,
@@ -129,8 +130,38 @@ export function createAmazonLilyMaterial(asset, time, resources) {
       transformed.y += sin(lilyTime * 0.63 + phase) * position.x * 0.008;
       #endif`,
       );
+    if (asset.kind === "leaf") {
+      // 叶肉透过上方的天空光；实体叶柄、上表面和厚实的直立叶缘保持原有照明。
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying float vLaminaUnderside;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          vLaminaUnderside = smoothstep(0.05, 0.82, -normal.y)
+            * smoothstep(0.026, 0.095, length(position.xz))
+            * smoothstep(-0.14, -0.065, position.y);`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying float vLaminaUnderside;",
+        )
+        .replace(
+          "#include <lights_fragment_end>",
+          `#include <lights_fragment_end>
+          #if NUM_HEMI_LIGHTS > 0
+            vec3 transmittedSky = getHemisphereLightIrradiance(hemisphereLights[0], -normal);
+            reflectedLight.indirectDiffuse += transmittedSky * diffuseColor.rgb
+              * vec3(1.45, 0.87, 0.65) * vLaminaUnderside;
+          #endif`,
+        );
+    }
   };
-  material.customProgramCacheKey = () => "amazon_lily_float_v1";
+  material.customProgramCacheKey = () =>
+    asset.kind === "leaf" ? "amazon_lily_lamina_v2" : "amazon_lily_float_v1";
   resources.add({
     dispose() {
       asset.subscribers.delete(material);

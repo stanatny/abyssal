@@ -41,8 +41,8 @@ test("四位主宰均大于玩家上限，技能不同且栖息区在世界之�
     BOSS_SPECIES.filter((s) => !s.alien && !s.freshwater && !s.mythic).length,
     4,
   );
-  assert.equal(BOSS_SPECIES.length, 19);
-  assert.equal(new Set(BOSS_SPECIES.map((s) => s.ability)).size, 11);
+  assert.equal(BOSS_SPECIES.length, 20);
+  assert.equal(new Set(BOSS_SPECIES.map((s) => s.ability)).size, 13);
   for (const species of BOSS_SPECIES.filter((s) => !s.mythic)) {
     assert.equal(species.tier, 3);
     assert.ok(species.length > 30);
@@ -53,7 +53,9 @@ test("四位主宰均大于玩家上限，技能不同且栖息区在世界之�
         : WORLD.maxDepth;
     assert.ok(species.depthMax <= regionalMaxDepth);
     assert.ok(species.depthMin < species.depthMax);
-    assert.ok(species.speed > PLAYER_MOVEMENT.sprintSpeed);
+    if (species.kind === "mapinguari")
+      assert.ok(species.roar.speed > PLAYER_MOVEMENT.sprintSpeed);
+    else assert.ok(species.speed > PLAYER_MOVEMENT.sprintSpeed);
     assert.ok(species.windupDuration >= 1.6 && species.windupDuration <= 2.5);
   }
 });
@@ -108,6 +110,7 @@ test("四位领主始终要求真实25米，狂食不会降低门槛或允许直
     for (const frenzy of [false, true]) {
       const boss = createBossState(species);
       const player = grownPlayer(24);
+      if (species.counterHabitat) boss.phase = "recover";
       if (frenzy) collectPickup(player, "frenzy");
       assert.equal(hitBoss(player, boss, FLANK).reason, "too_small");
       player.length = 24.999;
@@ -433,7 +436,7 @@ test("从领地较远处即可发招，预警末段留有明确锁定和规避�
     const boss = createBossState(species);
     // 实体触腕先靠近自身射程，再蓄势；远程法术继续沿用原距离。
     const distance = species.ability === "lash" ? 78 : 105;
-    tickBoss(boss, 1, { ...CLOSE, distance });
+    tickBoss(boss, species.huntDuration ?? 1, { ...CLOSE, distance });
     assert.equal(boss.phase, "windup");
     assert.ok(species.lockWindow >= 0.6);
     assert.ok(

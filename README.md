@@ -6,7 +6,9 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.34**: Explore the larger Amazon with layered feeding habitats, protect Europa’s crew capsule along its evacuation route, and discover clearer landmark symbols and Sprint feedback. [Release notes](docs/release_v0_11_34.md).
+**v0.11.35**: Carry seeds across the Amazon flood forest, face four distinct river lords and descend through Mariana’s faulted rock shelves to a pirate hoard. [Release notes](docs/release_v0_11_35.md).
+
+Mapinguari hunts from water, shore and trees. Collect fallen fruit on one bank, follow the river bearing to the opposite tributary and plant both seeds. A damaging creature attack can knock them loose; recover them from the radar marker and continue. More small shoals occupy the banks and deeper channels. [Gameplay and review notes](docs/amazon_flood_forest.md).
 
 [![Live Amazon River gameplay from ABYSSAL v0.11.34, English interface](docs/images/abyssal_amazon_v0_11_34.png)](https://stanatny.github.io/abyssal/)
 
@@ -26,7 +28,7 @@ Desktop keyboard and mobile touch controls are supported. Select English or Simp
 | **Ruins of Atlantis** | Find a hidden key, solve a randomly selected environmental puzzle, defeat the true guardian and open the treasure chest. |
 | **Bermuda Triangle**  | Explore stormy wrecks, defeat four lords and descend into a winding slumber cave to steal its guarded heart and escape.  |
 | **Mariana Trench**    | Start at 15 m, defeat four ordered gatekeepers and reach the trench floor.                                               |
-| **Amazon River**      | Explore winding rainforest channels and deep pools, find layered food habitats and overcome three river lords.           |
+| **Amazon River**      | Explore rainforest channels, disperse seeds across the river and overcome four river lords.                              |
 | **Europa**            | Face three alien lords beneath the ice and guard a crew capsule along its marked evacuation route.                       |
 | **Penglai Sanctuary** | Swim and fly through mythic landscapes; challenge the Four Symbols and Sword Sage.                                       |
 | **Odyssean Sea**      | Explore a Greek-inspired sea, defeat four guardians, solve their wind puzzles and open the homeward route.               |
@@ -88,7 +90,7 @@ npm run build
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.34](docs/release_v0_11_34.md)
+- [Current release — v0.11.35](docs/release_v0_11_35.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)

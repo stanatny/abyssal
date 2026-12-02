@@ -29,6 +29,8 @@ import {
   localizeRecord,
 } from "./i18n.js";
 import * as THREE from "three";
+import { SEED_RUN_GUIDE } from "./amazon_seed_run.js";
+import { REGION_OBJECTIVES } from "./expedition_objectives.js";
 import { europaGuideEntries } from "./europa_guide.js";
 import { createCreature } from "./creatures.js";
 import {
@@ -327,6 +329,7 @@ export function buildOceanCatalog(regionId) {
       skills: creatureGuideSkills(config, DESCRIPTIONS[config.kind]),
       requiredHits: bossRequiredHits(config),
       counterPhases: config.counterPhases,
+      counterHabitat: config.counterHabitat,
       damageTarget: config.damageTarget,
       text:
         (config.damageTarget === "eye"
@@ -343,7 +346,7 @@ export function buildOceanCatalog(regionId) {
           : config.mythic
             ? t(DESCRIPTIONS[config.kind].text)
             : config.freshwater
-              ? tr`${DESCRIPTIONS[config.kind].text} ${tr`成长至30米，击败全部三位河道主宰。`}`
+              ? tr`${DESCRIPTIONS[config.kind].text} ${t(REGION_OBJECTIVES.amazon.summary)}`
               : config.alien
                 ? tr`${DESCRIPTIONS[config.kind].text} ${tr`成长至30米，击败全部三位冰下深渊领主。`}`
                 : regionId === "mariana"
@@ -358,20 +361,22 @@ export function buildOceanCatalog(regionId) {
       length: config.length,
       size: tr`${config.length} m`,
       tier: 3,
-      habitat: config.western
-        ? "神话海路与四位守卫的风门领地"
-        : config.mythic
-          ? "蓬莱仙山与云海领地"
-          : regionId === "mariana" && config.kind === "hydra"
-            ? "首层深水岩谷，第一道压力帘上方"
-            : regionId === "mariana" &&
-                MARIANA_GATES.some((g) => g.kind === config.kind)
-              ? tr`${MARIANA_GATES.find((g) => g.kind === config.kind).depth * 4} m（幻想领地）`
-              : regionId === "bermuda"
-                ? getExpedition("bermuda").region.bossInstances.find(
-                    (site) => site.kind === config.kind,
-                  )?.habitat
-                : tr`${Math.round(config.depthMin * WORLD.displayDepthScale)}—${Math.round(config.depthMax * WORLD.displayDepthScale)} m（幻想领地）`,
+      habitat: config.habitatLabel
+        ? t(config.habitatLabel)
+        : config.western
+          ? "神话海路与四位守卫的风门领地"
+          : config.mythic
+            ? "蓬莱仙山与云海领地"
+            : regionId === "mariana" && config.kind === "hydra"
+              ? "首层深水岩谷，第一道压力帘上方"
+              : regionId === "mariana" &&
+                  MARIANA_GATES.some((g) => g.kind === config.kind)
+                ? tr`${MARIANA_GATES.find((g) => g.kind === config.kind).depth * 4} m（幻想领地）`
+                : regionId === "bermuda"
+                  ? getExpedition("bermuda").region.bossInstances.find(
+                      (site) => site.kind === config.kind,
+                    )?.habitat
+                  : tr`${Math.round(config.depthMin * WORLD.displayDepthScale)}—${Math.round(config.depthMax * WORLD.displayDepthScale)} m（幻想领地）`,
     })),
     {
       id: "atlantis_key_chest",
@@ -444,6 +449,7 @@ export function buildOceanCatalog(regionId) {
     ...HUMAN_CATALOG,
     ...bermudaGuideEntries(),
     ...marianaGuideEntries(),
+    SEED_RUN_GUIDE,
     ...europaGuideEntries(),
   ]
     .map((entry) => ({
@@ -1133,7 +1139,7 @@ export function createOceanGuide(trigger) {
     }
     const combat =
       entry.category === "lord"
-        ? tr`${entry.damageTarget === "eye" ? tr`25米可交战 · ${entry.requiredHits}次分轮眼部命中。只有投石后的收势期，攻击真实独眼才会造成伤害；身体和侧背均不受伤。咬击、鱼雷与尸爆共享每轮一次的眼部窗口，命中后需脱离。` : entry.counterPhases ? tr`25米可交战 · ${entry.requiredHits}次分轮反击。只有技能后的收势期能伤到本体，正面命中也有效。每轮最多一次，咬击与鱼雷共用；实体阻挡穿行，命中后需脱离。` : tr`25米可交战 · ${entry.requiredHits}次独立命中。身体侧面、背部是弱点；攻击后的收势期，正面咬中身体也有效。每轮最多一次有效伤害，需等下一轮技能结束再进攻；鱼雷共用这个间隔。身体会阻挡穿行，命中后需脱离再接近。`} · ${tr`每次有效咬击恢复${BOSS_BITE_HUNGER}点饱食（不超过当前上限），不额外回血或成长；击败奖励另计。`}`
+        ? tr`${entry.damageTarget === "eye" ? tr`25米可交战 · ${entry.requiredHits}次分轮眼部命中。只有投石后的收势期，攻击真实独眼才会造成伤害；身体和侧背均不受伤。咬击、鱼雷与尸爆共享每轮一次的眼部窗口，命中后需脱离。` : entry.counterHabitat ? tr`25米可交战 · 只在落水或水中咆哮收势时开放反击。岸上、枝头和跃动中都受保护；三次分轮命中即可击败。` : entry.counterPhases ? tr`25米可交战 · ${entry.requiredHits}次分轮反击。只有技能后的收势期能伤到本体，正面命中也有效。每轮最多一次，咬击与鱼雷共用；实体阻挡穿行，命中后需脱离。` : tr`25米可交战 · ${entry.requiredHits}次独立命中。身体侧面、背部是弱点；攻击后的收势期，正面咬中身体也有效。每轮最多一次有效伤害，需等下一轮技能结束再进攻；鱼雷共用这个间隔。身体会阻挡穿行，命中后需脱离再接近。`} · ${tr`每次有效咬击恢复${BOSS_BITE_HUNGER}点饱食（不超过当前上限），不额外回血或成长；击败奖励另计。`}`
         : entry.category === "player"
           ? tr`巡游 ${characterMovement(entry.characterId).cruiseSpeed} m/s · 冲刺 ${characterMovement(entry.characterId).sprintSpeed} m/s`
           : entry.role;

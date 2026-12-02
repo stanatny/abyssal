@@ -21,7 +21,12 @@ for (const kind of kinds) {
       b = createCreature(kind, 1, 42),
       { mesh } = a.userData.hfRig,
       g = mesh.geometry;
-    assert.equal(a.userData.artRevision, "trellis_amazon_varied_20261025");
+    assert.equal(
+      a.userData.artRevision,
+      kind === "electric_eel"
+        ? "trellis_flux_eel_20261202"
+        : "trellis_amazon_varied_20261025",
+    );
     assert.equal(g, b.userData.hfRig.mesh.geometry);
     assert.equal(mesh.material, b.userData.hfRig.mesh.material);
     assert.notEqual(mesh.skeleton, b.userData.hfRig.mesh.skeleton);

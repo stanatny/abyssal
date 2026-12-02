@@ -78,7 +78,7 @@ test("Amazon height samples are unaffected by interleaved calls and mutated quer
 
 // 从未优化的扩充河道采样器a522fea0aa840bc5独立记录这些地形、过渡、战区、
 // 穿越点和牛轭湖数值；容差仅用于不同平台的Math运算差异。
-test("Amazon terrain retains independently recorded expanded-river height samples", () => {
+test("Amazon terrain outside regraded floodplain reaches retains independently recorded heights", () => {
   const samples = [
     [-720, -2350, 14.011411360057988, 14.011411360057988],
     [0, -2280, -255, -255],
@@ -100,7 +100,6 @@ test("Amazon terrain retains independently recorded expanded-river height sample
     [-300, -370, 24.25475360144247, -142.90558051250636],
     [0, -370, 20.534625430329626, -140.5326390421755],
     [300, -370, -75.60433756569323, -75.60433756569323],
-    [-400, -970, -189.00670374684887, -189.00670374684887],
     [0, -970, 20.898258942475866, -350],
     [400, -970, -139.32335134183342, -150.73211427809898],
     [-400, -1570, -650.6039462077084, -650.6039462077084],
@@ -123,4 +122,11 @@ test("Amazon terrain retains independently recorded expanded-river height sample
       `bed at [${x}, ${z}]`,
     );
   }
+});
+
+test("The inner oxbow at the cross-cut retains a gradual settled sand shoulder", () => {
+  const baseline = -189.00670374684887;
+  const rise = amazonSeabedHeight(-400, -970) - baseline;
+  assert.ok(rise > 2 && rise < 3);
+  assert.equal(amazonSeabedHeight(-400, -970), amazonSurfaceHeight(-400, -970));
 });

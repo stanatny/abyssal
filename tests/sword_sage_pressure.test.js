@@ -102,7 +102,7 @@ test("Remote unlock starts Sage pursuit without sight; other lords remain territ
     );
     assert.deepEqual(
       other.counterPhases,
-      ["white_tiger", "polyphemus"].includes(other.kind)
+      ["white_tiger", "polyphemus", "mapinguari"].includes(other.kind)
         ? ["recover"]
         : undefined,
     );

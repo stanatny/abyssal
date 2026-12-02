@@ -8,13 +8,23 @@ export function createMarianaLayer(parent, keep, { gate, material, bounds }) {
     colors = [],
     colliders = [];
   const segments = 96,
-    rings = 9,
-    thickness = 32;
+    rings = 9;
   const rx = gate.width * 0.5,
     rz = gate.depthSize * 0.5;
   const pale = new THREE.Color(gate.color),
     dark = new THREE.Color(0x414653);
   const color = new THREE.Color();
+  // 两层共用同一组边界射线；烘焙起伏和接触体时无需为每个径向顶点重新求交。
+  const reaches = Array.from(
+    { length: segments },
+    (_, i) =>
+      marianaPitReach(
+        gate.x,
+        gate.z,
+        (i / segments) * Math.PI * 2,
+        -gate.depth,
+      ) + 34,
+  );
   for (let layer = 0; layer < 2; layer++)
     for (let ring = 0; ring <= rings; ring++)
       for (let i = 0; i <= segments; i++) {
@@ -25,15 +35,24 @@ export function createMarianaLayer(parent, keep, { gate, material, bounds }) {
           1 + Math.sin(a * 3 + gate.depth) * 0.12 + Math.cos(a * 7) * 0.07;
         const innerX = rx * c * inner,
           innerZ = rz * s * inner;
-        const reach = marianaPitReach(gate.x, gate.z, a, -gate.depth) + 24;
+        const reach = reaches[i % segments];
         const t = ring / rings;
-        const x = gate.x + THREE.MathUtils.lerp(innerX, c * (reach + 10), t);
-        const z = gate.z + THREE.MathUtils.lerp(innerZ, s * (reach + 10), t);
+        const x = gate.x + THREE.MathUtils.lerp(innerX, c * reach, t);
+        const z = gate.z + THREE.MathUtils.lerp(innerZ, s * reach, t);
         const relief =
           t *
           (Math.sin(x * 0.047 + z * 0.025) * 9 +
             Math.sin(z * 0.084 - x * 0.023) * 4);
-        const y = -gate.depth + relief - layer * thickness;
+        const seam = Math.sin(a * 4 + gate.depth * 0.013 + t * 2.6);
+        const shelf = Math.cos(
+          a * 7 - gate.depth * 0.008 + 1.5 * Math.sin(a * 2 + t),
+        );
+        // 喉口的悬垂厚唇被水流削平，远离开口后才逐渐过渡到完整岩层。
+        const lipRelief = seam * 11 + shelf * 7;
+        const thickness =
+          32 + lipRelief - Math.max(0, lipRelief) * 0.6 * (1 - t) + t * 4;
+        const y =
+          -gate.depth + relief + t * (9 * seam + 6 * shelf) - layer * thickness;
         points.push(x, y, z);
         color
           .copy(dark)
@@ -60,7 +79,16 @@ export function createMarianaLayer(parent, keep, { gate, material, bounds }) {
         a + 1 + stride,
       );
       // 单元包络保守覆盖岩面，不把整个房间或下降口变为避障球。
-      const ids = [a, a + 1, b, b + 1],
+      const ids = [
+          a,
+          a + 1,
+          b,
+          b + 1,
+          a + stride,
+          a + 1 + stride,
+          b + stride,
+          b + 1 + stride,
+        ],
         lo = [Infinity, Infinity, Infinity],
         hi = [-Infinity, -Infinity, -Infinity];
       for (const id of ids)
@@ -68,7 +96,6 @@ export function createMarianaLayer(parent, keep, { gate, material, bounds }) {
           lo[k] = Math.min(lo[k], points[id * 3 + k]);
           hi[k] = Math.max(hi[k], points[id * 3 + k]);
         }
-      lo[1] -= thickness;
       colliders.push({
         type: "box",
         id: `layer_${gate.id}_${j}_${i}`,

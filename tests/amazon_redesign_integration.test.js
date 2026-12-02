@@ -74,7 +74,7 @@ test("redesigned river story, split home text and all landmark names have both l
     region.departureHint,
     ...AMAZON_BIOMES.map((b) => b.name),
     "沿分汊曲流深入淹没雨林，穿过牛轭回湾与暗水根拱。",
-    "浑水藏着猎手，宽阔深潭通往三位河道主宰。",
+    "浑水藏着猎手；东汊浅滩与深潭藏着四位主宰。",
     "沿沉根与鱼群深入曲流，四条根拱横道连接分汊；浑水河湾藏有猎手，宽阔深潭留出绕行与反击空间。",
     "狩猎河道猎手 · 沿曲流与回湾补给",
   ];

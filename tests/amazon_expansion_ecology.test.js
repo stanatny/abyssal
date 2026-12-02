@@ -110,7 +110,23 @@ test("Expanded Amazon keeps the twenty accepted kinds and all individual feeding
   for (const old of baseline.lordRules) {
     const current = AMAZON_LORDS.find((entry) => entry.kind === old.kind);
     assert.ok(current, old.kind);
-    for (const [key, value] of Object.entries(old))
+    // 雷须鲶扩大警戒圈、加快放电，并以新颜色和提示标明锁定。
+    const revised =
+      old.kind === "thunderbarbel"
+        ? {
+            engageRange: 200,
+            projectileSpeed: 98,
+            abilityColors: { volley: 0x72dcfe },
+            skillTips: {
+              volley: "须端转金即锁定 · 横游或借沉根避开三束叉状电弧",
+            },
+          }
+        : old.kind === "yacumama"
+          ? { abilityRadius: 54, ability: "river_coil" }
+          : old.kind === "rootjaw"
+            ? { attackDuration: 1.65 }
+            : {};
+    for (const [key, value] of Object.entries({ ...old, ...revised }))
       assert.deepEqual(current[key], value, `${old.kind}: ${key}`);
   }
 });
@@ -177,7 +193,7 @@ test("Larger wet area retains at least the published biological density and dist
       if (amazonSeabedHeight(x, z) < baseline.wetAreaGrid.floorBelow)
         wetArea += grid * grid;
   const residents = population();
-  assert.ok(residents.length >= 1129 && residents.length <= 1500);
+  assert.equal(residents.length, 1483 + 38 * 4 + 4 + 117 + 18 * 4);
   assert.ok(wetArea > baseline.wetAreaGrid.area * 2);
   assert.ok(
     residents.length / wetArea >=
@@ -343,8 +359,11 @@ test("Shared meal settlement supplies every growth stage and substantial meals a
 
 test("Expanded lord sites use physically separate broad basins and allow grown-body food approaches", () => {
   const environment = ocean();
-  for (const instance of AMAZON_BOSS_INSTANCES) {
-    const site = AMAZON_LORD_SITES[instance.kind];
+  for (const site of Object.values(AMAZON_LORD_SITES)) {
+    const instance = AMAZON_BOSS_INSTANCES.find(
+      (lord) => lord.kind === site.kind,
+    );
+    assert.ok(instance, site.kind);
     assert.equal(instance.home, site.home);
     assert.ok(instance.radius >= 165);
     const home = new THREE.Vector3(...site.home);

@@ -211,9 +211,9 @@ export function regionZone(regionId, depth, position = null) {
                     "巨柱之间有绕行岩廊，先补给再挑战最后的守卫。",
                   ]
                 : [
-                    "挑战者秘境",
-                    "CHALLENGER REFUGE",
-                    "沿暖光抵达底部街区，突破四关并成长至30米即可获胜。",
+                    "海盗藏宝地",
+                    "THE CAPTAIN’S HOARD",
+                    "循海盗旗抵达海沟藏宝地，突破四关并成长至30米即可获胜。",
                   ];
     return { ...zone, name: row[0], code: row[1], description: row[2] };
   }

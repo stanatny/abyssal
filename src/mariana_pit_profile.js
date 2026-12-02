@@ -15,6 +15,13 @@ export function marianaPitFrame(y) {
   };
 }
 
+/** 同一条倾斜层理驱动崖面的实际起伏及露头色带。 */
+export function marianaBedding(angle, y) {
+  return (
+    y * 0.027 + 2.2 * Math.sin(angle * 3 + y * 0.002) + Math.cos(angle * 5)
+  );
+}
+
 export function marianaPitPoint(angle, y) {
   const f = marianaPitFrame(y),
     c = Math.cos(angle),
@@ -24,7 +31,23 @@ export function marianaPitPoint(angle, y) {
       Math.sin(angle * 3 + y * 0.002) * 0.055 +
       Math.cos(angle * 5 - y * 0.003 + 1.2) * 0.035 +
       Math.sin(angle * 9 + y * 0.012) * 0.018;
-  return [f.x + c * f.rx * lobe, f.z + s * (s >= 0 ? f.front : f.back) * lobe];
+  // 断裂沿纵深延伸，倾斜地层被局部侵蚀出凹槽；两者交错留下不等宽的岩肋。
+  const fault = angle * 6 + 1.35 * Math.sin(angle * 3 - y * 0.004) + y * 0.003;
+  const bed = marianaBedding(angle, y);
+  const recess = Math.max(0, Math.cos(fault));
+  const bedding = Math.sin(bed);
+  const erosion =
+    28 * recess * recess +
+    ((10 + 6 * Math.cos(angle * 4 - y * 0.006)) * bedding) /
+      (0.65 + Math.abs(bedding)) +
+    6 * Math.cos(angle * 13 - y * 0.012 + Math.sin(bed));
+  // 保留浅层出生水道原有的宽敞唇口，进入深水后才显露完整的断崖。
+  const relief =
+    erosion * (1 - 0.92 * Math.max(0, s) ** 4 * Math.exp(-((y / 440) ** 2)));
+  return [
+    f.x + c * (f.rx * lobe + relief),
+    f.z + s * ((s >= 0 ? f.front : f.back) * lobe + relief),
+  ];
 }
 
 /** 雷达只描绘当前水层的坑壁截面，不把保护性矩形边界误画成海沟形状。 */

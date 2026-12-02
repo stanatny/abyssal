@@ -155,8 +155,8 @@ test("Amazon canopy retains bounded independent fauna and one visible level per 
     const forest = ocean.root.getObjectByName("amazon_rainforest"),
       chunks = forest.children.filter((n) => n.name === "rainforest_chunk"),
       monkeys = forest.getObjectByName("amazon_spider_monkeys");
-    assert.equal(chunks.length, 279);
-    assert.equal(ocean.colliders.length, 3496);
+    assert.equal(chunks.length, 278);
+    assert.equal(ocean.colliders.length, 3380);
     assert.equal(ocean.barriers.length, 28);
     assert.equal(monkeys.children.length, 11);
     assert.equal(monkeys.userData.supports.length, monkeys.children.length);

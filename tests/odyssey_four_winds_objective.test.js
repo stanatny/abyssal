@@ -137,11 +137,23 @@ test("new objectives and other regions do not inherit a previous Four Winds comp
   const fresh = fixture();
   assert.equal(fresh.step().won, false);
   assert.notEqual(fresh.objective.homewardArrived, true);
-  const amazon = fixture("amazon", ["a", "b", "c"]);
+  const amazon = fixture("amazon", [
+    "yacumama",
+    "rootjaw",
+    "thunderbarbel",
+    "mapinguari",
+  ]);
   assert.equal(amazon.step(complete).won, false);
   assert.equal(amazon.objective.windGates, undefined);
   defeatAll(amazon);
-  assert.equal(amazon.step().won, true);
+  assert.equal(amazon.step(complete).won, false);
+  assert.equal(amazon.objective.floodSeedsPlanted, 0);
+  assert.equal(
+    advanceExpeditionObjective(amazon.objective, amazon.player, amazon.bosses, {
+      floodSeedsPlanted: 2,
+    }).won,
+    true,
+  );
 });
 
 function actualWorldVertices(root) {

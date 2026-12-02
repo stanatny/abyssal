@@ -16,6 +16,7 @@ import { applyNutrition, vitalLimit } from "./simulation.js";
 export function createBossState(species) {
   return {
     species,
+    habitat: species.counterHabitat,
     health: species.health,
     maxHealth: species.health,
     phase: "dormant",
@@ -365,9 +366,17 @@ export function bossRequiredHits(species) {
 /** 指定反击阶段的守卫不保留收势以外的可用破绽；其他领主沿用原规则。 */
 export function bossCounterOpen(boss) {
   return (
-    !boss.species.counterPhases ||
-    boss.species.counterPhases.includes(boss.phase)
+    (!boss.species.counterHabitat ||
+      boss.habitat === boss.species.counterHabitat) &&
+    (!boss.species.counterPhases ||
+      boss.species.counterPhases.includes(boss.phase))
   );
+}
+
+/** Returning from the canopy creates one new, reachable opening. Repeated water frames do not refresh it. */
+export function openBossLandingRecovery(boss) {
+  boss.openingSpent = false;
+  setPhase(boss, "recover");
 }
 
 /** 有界转向处理正后方目标；直立守卫的升降运动不依赖模型的水平朝向。 */
@@ -388,6 +397,9 @@ export function steerBossPursuit(current, desired, dt, turnRate, out) {
 export const BOSS_DEFAULT_TERRITORY_RADIUS = 125;
 
 /** 主宰均属于tier3，必须通过hitBoss交战；不能作为普通猎物直接吞食。 */
+// These original Amazon slots feed deterministic appearance/patrol seeds on all maps.
+const originalRiverLord = (species) =>
+  species.kind === "yacumama" || species.kind === "rootjaw";
 export const BOSS_SPECIES = Object.freeze(
   [
     {
@@ -517,7 +529,7 @@ export const BOSS_SPECIES = Object.freeze(
       attackDuration: 1.8,
       abilityTimings: { lash: { windup: 2.4, attack: 1.8, recover: 4 } },
     },
-    ...AMAZON_LORDS.filter((s) => s.kind !== "thunderbarbel"),
+    ...AMAZON_LORDS.filter(originalRiverLord),
     ...PENGLAI_LORDS,
     ...ODYSSEY_LORDS,
     {
@@ -544,7 +556,7 @@ export const BOSS_SPECIES = Object.freeze(
       skillLabels: { pulse: "盐晶震层" },
       skillTips: { pulse: "盐环锁定水层 · 上浮或下潜避开，借岩拱掩护" },
     },
-    ...AMAZON_LORDS.filter((s) => s.kind === "thunderbarbel"),
+    ...AMAZON_LORDS.filter((s) => !originalRiverLord(s)),
   ].map((species) => Object.freeze(species)),
 );
 

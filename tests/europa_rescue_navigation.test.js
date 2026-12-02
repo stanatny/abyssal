@@ -21,7 +21,7 @@ class Element {
     this.childNodes = [];
     this.dataset = {};
     this.style = { setProperty() {} };
-    this.classList = { add() {}, toggle() {} };
+    this.classList = { add() {}, remove() {}, toggle() {} };
     this.attributes = new Map();
     this.queries = new Map();
     this.textContent = "";

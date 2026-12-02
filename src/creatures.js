@@ -1,3 +1,4 @@
+import { buildMapinguariHF } from "./mapinguari_hf.js";
 import { ODYSSEY_HF_FINAL } from "./creature_odyssey_final_hf.js";
 import { ODYSSEY_HF_PEOPLE } from "./creature_odyssey_people_hf.js";
 import { ODYSSEY_HF_DEEP } from "./creature_odyssey_deep_hf.js";
@@ -235,6 +236,7 @@ export function createCreature(kind, length = 6, seed = 1) {
   else if (kind === "mechanical_shark") buildMechanicalShark(root, motions);
   else if (kind === "zombie_shark") buildZombieShark(root, motions);
   else if (EUROPA_HF_LORDS.has(kind)) buildEuropaLordHF(kind, root, motions);
+  else if (kind === "mapinguari") buildMapinguariHF(root, motions);
   else if (AMAZON_HF_LORDS.has(kind)) buildAmazonLordHF(kind, root, motions);
   else if (kind === "sword_sage") buildPenglaiSageHF(root, motions);
   else if (PENGLAI_HF_GUARDIANS_BATCH2.has(kind))

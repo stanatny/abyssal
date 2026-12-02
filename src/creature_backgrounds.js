@@ -747,6 +747,12 @@ add(
   "沉根间的微光常被误认成落入河底的萤火。雷须鲶王藏在林岛阴影里，以长须探寻暗水中的动静；须端依次亮起时，沉根后方才是旅人的退路。",
   "Glints between submerged roots resemble fallen fireflies. Thunderbarbel hides beneath the forest island, reading dark water with its long barbels. When their tips light in sequence, shelter behind the roots offers a way out.",
 );
+add(
+  "mapinguari",
+  "神话传说",
+  "马平瓜里是亚马逊森林传说中的怪物。关于它的形貌有多种讲法，这片淹没林中出现的是长爪、腹部生有巨口的形象。",
+  "Mapinguari is a creature of Amazonian forest folklore. Its appearance varies across tellings. The guardian in this flooded forest follows the image of a long-clawed creature with a mouth in its belly.",
+);
 for (const [kind, zh, en] of CREATURE_LORE) {
   const previous = records.get(kind);
   add(

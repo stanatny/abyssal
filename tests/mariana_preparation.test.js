@@ -21,7 +21,7 @@ test("分片海沟保留已验收实体、障碍及本轮群落之外的近景�
   const hash = (value) =>
     createHash("sha256").update(JSON.stringify(value)).digest("hex");
   // 认证基线 f2adc31 在同一 Node/Three 环境构造；保持逐字比较，避免跨运行时硬编码浮点哈希。
-  // 四层后缘岩湾和 HF 岩体明确更换实体；其余全地图实体仍与冻结基线逐项一致。
+  // 变更的断崖、岩台和岩桥仍须保留相同的接触体数量、顺序与类型。
   const changedSite = (id) =>
     [
       "hydra_shoulder",
@@ -33,37 +33,52 @@ test("分片海沟保留已验收实体、障碍及本轮群落之外的近景�
         id?.startsWith(`landmark_${site}_`) ||
         id?.startsWith(`mariana_hf_strata_${site}_`),
     );
+  const redrawnTerrain = (id) =>
+    /^(trench_(side|back|front|strata)_|natural_passage_|layer_mariana_|mariana_outcrop_)/.test(
+      id,
+    ) || id === "landmark_hadal_warm_approach_wall_support";
   const revisedBuilding = (id) =>
+    id?.startsWith("mariana_treasure_") ||
     id === "pineapple_house" ||
-    id === "mariana_bottom_refuge_1" ||
-    /^refuge_(pineapple|stone|rock_house|restaurant|bank_|hf_)/.test(id);
-  assert.equal(
-    hash(
-      ocean.colliders.filter(
-        (c) => !changedSite(c.id) && !revisedBuilding(c.id),
-      ),
-    ),
-    hash(
-      reference.colliders.filter(
-        (c) => !changedSite(c.id) && !revisedBuilding(c.id),
-      ),
-    ),
-  );
+    /^mariana_bottom_refuge_[123]$/.test(id) ||
+    /^refuge_(pineapple|stone|rock_house|restaurant|bank_|hf_|plinth|arch_|sponge|starfish|snail)/.test(
+      id,
+    );
+  const acceptedCollider = (c) => !changedSite(c.id) && !revisedBuilding(c.id);
+  const stableContacts = (o) =>
+    o.colliders
+      .filter(acceptedCollider)
+      .map((c) => (redrawnTerrain(c.id) ? [c.type, c.id] : c));
+  assert.equal(hash(stableContacts(ocean)), hash(stableContacts(reference)));
   assert.equal(hash(ocean.obstacles), hash(reference.obstacles));
   assert.equal(hash(ocean.landmarks), hash(reference.landmarks));
+  // 岩壁群落重贴新网格；校验宿主、类型、数量和比例，海底群落仍逐坐标校验。
+  const stableAttachments = (o) =>
+    o.root.userData.marineAttachments.map((record) => {
+      if (!/^trench_(side|front|back)_/.test(record.host)) return record;
+      const { root, normal, ...fixed } = record;
+      return fixed;
+    });
   assert.equal(
-    hash(ocean.root.userData.marineAttachments),
-    hash(reference.root.userData.marineAttachments),
+    hash(stableAttachments(ocean)),
+    hash(stableAttachments(reference)),
   );
 
   const geometryHash = (root, legacy = false) => {
     const digest = createHash("sha256");
     root.traverse((node) => {
       if (!node.isMesh) return;
-      // 本批只更新避难所建筑/铺地，居民的逐顶点基线由专门检查保留。
+      // 独立验收的藏宝室有自己的实体覆盖；其余海域保留冻结对照。
       for (let p = node.parent; p; p = p.parent)
         if (p.name === "mariana_bottom_refuge") return;
-      // 只排除这四个地貌岩湾；最低暖色地标、避难所及其余岩壁、浮岩仍严格比较。
+      if (
+        node.userData.pitSector ||
+        node.name.startsWith("trench_layer_") ||
+        node.parent?.name.startsWith("trench_spur_") ||
+        node.name === "mariana_landmark_hadal_warm_approach_stone"
+      )
+        return;
+      // 四个深层地标各有独立的逐面接触与摆放验收。
       if (
         [
           "hydra_shoulder",
@@ -136,7 +151,9 @@ test("分片海沟保留已验收实体、障碍及本轮群落之外的近景�
       if (geometry.index)
         digest.update(Buffer.from(geometry.index.array.buffer));
       if (node.isInstancedMesh) {
-        digest.update(Buffer.from(node.instanceMatrix.array.buffer));
+        // 生物和小岩石的局部几何保持精确，仅允许原实例随宿主重新贴壁。
+        if (!/^trench_(ecology|marine)_/.test(node.parent?.name))
+          digest.update(Buffer.from(node.instanceMatrix.array.buffer));
         if (node.instanceColor)
           digest.update(Buffer.from(node.instanceColor.array.buffer));
       }

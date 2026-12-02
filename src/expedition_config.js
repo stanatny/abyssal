@@ -135,11 +135,11 @@ export const REGIONS = Object.freeze(
       surfaceMode: "river",
       world: AMAZON_WORLD,
       description:
-        "从浮叶育幼湾深入分汊曲流、牛轭回湾与淹没雨林。浑水沉根藏着电鳗和森蚺；三位河道主宰分守雷沼根殿、蛇母黑水潭和巨颚沉根渊。",
+        "从浮叶育幼湾深入分汊曲流、牛轭回湾与淹没雨林。浑水沉根藏着电鳗和森蚺；三位河道主宰分守深处，马平瓜里则在东汊水面、河岸和树叉之间游猎。",
       departureHint:
         "这里是浮叶育幼湾 · 沿根系捕食鱼群\n沿分汊曲流深入，浑水与沉根后可能藏着猎手",
       speciesKinds: REGION_SPECIES_KINDS.amazon,
-      bossKinds: ["yacumama", "rootjaw", "thunderbarbel"],
+      bossKinds: ["yacumama", "rootjaw", "thunderbarbel", "mapinguari"],
       bossInstances: AMAZON_BOSS_INSTANCES,
       humanActivity: {
         swimmers: false,

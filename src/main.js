@@ -423,15 +423,22 @@ const surfaceOptions = {
   },
 };
 let surface = createSurface(scene, audio, notify, surfaceOptions);
+// 只有实际命中的生物攻击会震落种子；饥饿和环境伤害保留各自的反馈。
+function onCreatureHit(flash) {
+  hitFlash = flash;
+  effects.hurt(position, player.length);
+  if (!player.dead) ocean.seedRun?.dropOnHit(position);
+}
 const encounters = createEncounters(scene, {
+  reducedMotion: () => reducedMotionQuery.matches,
+  viewHeight: () => camera.position.y,
   seabedHeight: activeSeabedHeight,
   groundHeightAt: activeGroundHeight,
   navigationBlocked: (a, b, radius) => blockedBetween(a, b, radius),
   audio,
   notify,
   onDamage() {
-    hitFlash = 0.9;
-    effects.hurt(position, player.length);
+    onCreatureHit(0.9);
   },
   onTorpedoHit(point, length) {
     effects.blood(point, Math.min(length, 8));
@@ -990,7 +997,7 @@ function updateRegionPresentation() {
     aether
       ? "15米起步，冲刺升空，滑翔恢复体力。<br />留意高空雷云与罡风，穿越仙山解除四象结界；真君随后全域追击。"
       : expedition.region.surfaceMode === "river"
-        ? "沿分汊曲流深入淹没雨林，穿过牛轭回湾与暗水根拱。<br />浑水藏着猎手，宽阔深潭通往三位河道主宰。"
+        ? "沿分汊曲流深入淹没雨林，穿过牛轭回湾与暗水根拱。<br />浑水藏着猎手；东汊浅滩与深潭藏着四位主宰。"
         : ice
           ? "潜入冰壳之下，循着盐脉与微光。<br />在陌生生命之间，寻找冰下的深渊领主。"
           : trench
@@ -1008,7 +1015,7 @@ function updateRegionPresentation() {
       : ice
         ? ["冰穹育幼", "悬生群落", "星渊深窟"]
         : trench
-          ? ["珍珠浅棚", "幽蓝阶渊", "挑战者秘境"]
+          ? ["珍珠浅棚", "幽蓝阶渊", "海盗藏宝地"]
           : storm
             ? ["宁静礁湾", "风暴外海", "失落沉船"]
             : night
@@ -1220,6 +1227,7 @@ function updateSonar() {
     forward,
     spawn: expedition.region.spawn,
     rescueNavigation: ocean.rescue?.navigation(position),
+    seedRun: ocean.seedRun,
     contacts: scan.contacts,
     sonarActive: visible,
     world: activeWorld(),
@@ -1924,6 +1932,7 @@ function activeObjectiveHint() {
       : message`巢穴封印 ${quest.state.completed}/3 · ${phase} ${Math.ceil(quest.state.remaining)}秒`;
   }
   return (
+    ocean.seedRun?.hint() ||
     ocean.rescue?.hint(player) ||
     ocean.windTrial?.hint() ||
     expeditionObjectiveHint(objectiveState, player)
@@ -2015,6 +2024,8 @@ function resetExpedition(preserveWorld = false) {
   ocean.relic?.reset();
   ocean.titanQuest?.reset();
   ocean.windTrial?.reset();
+  ocean.seedRun?.reset();
+  ocean.siltDrift?.reset();
   ocean.rescue?.reset();
   selectAvatar(expedition.character);
   inkAbility = createInkState();
@@ -2179,6 +2190,7 @@ function showOverlay(kind) {
     forward,
     spawn: expedition.region.spawn,
     contacts: [],
+    seedRun: kind === "paused" ? ocean.seedRun : null,
     sonarActive: false,
     world: activeWorld(),
     riverPaths: ocean.windTrial?.mapPaths(ocean.radarPaths) || ocean.radarPaths,
@@ -2384,6 +2396,7 @@ function resolvePlayerMotion(previous, merge = false) {
     forward,
     length: player.length,
     floorHeight: playerFloorHeight,
+    terrainSlide: expedition.region.id === "amazon" && !surface.airborne,
     bounds: {
       minX: mode === "epilogue" ? -85 : activeWorld().minX + WORLD_EDGE_INSET,
       maxX: mode === "epilogue" ? 85 : activeWorld().maxX - WORLD_EDGE_INSET,
@@ -2477,6 +2490,8 @@ function recordCaptureStart() {
 function feedingMouth(out) {
   return avatar.userData.getFeedingMouth?.(out) ?? capturePoint(out);
 }
+const seedMouth = new THREE.Vector3(),
+  seedArm = new THREE.Vector3();
 const playerMovementStart = new THREE.Vector3();
 const playerMovementFacing = new THREE.Vector3();
 const previousPredatorFacing = new THREE.Vector3();
@@ -3304,8 +3319,7 @@ function updateEntities(dt) {
           sight &&
           takeDamage(player, 18)
         ) {
-          effects.hurt(position, player.length);
-          hitFlash = 0.5;
+          onCreatureHit(0.5);
           audio.hit();
           notify("电击命中 · 保持距离", 2.5);
         }
@@ -3829,8 +3843,7 @@ function updateEntities(dt) {
         )
       ) {
         audio.bitten();
-        hitFlash = 0.85;
-        effects.hurt(position, player.length);
+        onCreatureHit(0.85);
         effects.bite(position, direction, species.length);
         burst(position, 8);
         notify(message`${species.label} 咬伤！冲刺脱离攻击范围`, 2);
@@ -4022,13 +4035,33 @@ function followCameraPose() {
     );
   return { position: desired, target };
 }
-function shortenCamera(point) {
+function clipCameraToScenery(point) {
   const hit = queryWorldSegment(position, point, 0.6);
   if (hit)
     point
       .copy(hit.point)
       .addScaledVector(new THREE.Vector3().copy(hit.normal), 0.04);
+}
+function shortenCamera(point) {
+  clipCameraToScenery(point);
   point.copy(clipTerrainCamera(position, point, activeContactSurface()));
+  if (expedition.region.id === "amazon") {
+    const guardian = encounters.bosses.find(
+      (entry) =>
+        entry.enabled &&
+        entry.mesh.visible &&
+        !entry.state.defeated &&
+        entry.mesh.userData.cameraClearance,
+    );
+    // 保持玩家的跟随距离，仅在近裁剪面碰到守卫时让镜头越过皮肤。
+    const originalHeight = point.y;
+    guardian?.mesh.userData.cameraClearance.lift(
+      point,
+      elapsed,
+      Math.max(0.7, camera.near * (1 + camera.aspect)),
+    );
+    if (point.y > originalHeight) clipCameraToScenery(point);
+  }
 }
 function updateCamera(dt) {
   // 插值前移除上一帧的表现偏移，避免震颤累积漂移。
@@ -4087,7 +4120,11 @@ function atmosphere(dt) {
   const odyssey = expedition.region.id === "odyssey";
   const river = expedition.region.surfaceMode === "river";
   const riverOptics = river
-    ? sampleAmazonAtmosphere(position, amazonAtmosphereSample)
+    ? sampleAmazonAtmosphere(
+        position,
+        amazonAtmosphereSample,
+        ocean.siltDrift?.densityAt(position),
+      )
     : null;
   const depth = -position.y;
   const blend = Clamp((depth - 25) / 350, 0, 1);
@@ -4619,6 +4656,12 @@ function updateHud() {
   );
   if (priorityHint !== $("objective").textContent)
     $("objective").textContent = t(priorityHint);
+  if (
+    ocean.seedRun?.state &&
+    ocean.seedRun.state.phase !== "complete" &&
+    (!nursery || ocean.seedRun.state.phase !== "seek")
+  )
+    $("objective").textContent = t(ocean.seedRun.hint());
   const rescue = ocean.rescue;
   const rescueNavigation = rescue?.navigation(position);
   rescueNavigationUI.update(rescueNavigation, {
@@ -4833,16 +4876,24 @@ function updateHud() {
     $("boss-weakness").dataset.feedback = feedback.feedback ?? "";
     $("boss-attack-state").textContent = t(feedback.title);
     $("boss-attack-advice").textContent = t(feedback.advice);
-    $("boss-phase").textContent = t(
+    const phaseLabel =
       {
         hunt: state.species.pursuitOnUnlock ? "全域追猎" : "领地主宰",
         windup: "危险 · 技能蓄力",
         attack: "技能释放",
-        recover: state.openingSpent ? "护甲重整" : "弱点暴露",
+        recover:
+          state.openingSpent ||
+          (state.species.counterHabitat &&
+            state.habitat !== state.species.counterHabitat)
+            ? "护甲重整"
+            : "弱点暴露",
         disoriented: "墨汁迷失",
         return: "已脱离领地",
-      }[state.phase] || "领地边界",
-    );
+      }[state.phase] || "领地边界";
+    const habitatLabel = state.species.habitatLabels?.[state.habitat];
+    $("boss-phase").textContent = habitatLabel
+      ? tr`${habitatLabel} · ${phaseLabel}`
+      : t(phaseLabel);
   }
   const recovery = healthRecoveryStatus(player);
   $("feeding-mode").textContent = recovery.boosted
@@ -5222,6 +5273,59 @@ function frame(now) {
         effects.hurt(position, player.length);
       }
     }
+    if (ocean.siltDrift?.step(dt, position, reducedMotionQuery.matches))
+      notify("外弯涌起泥沙 · 上浮或沿内侧绕过", 3);
+    if (ocean.seedRun) {
+      const event = ocean.seedRun.step(dt, {
+        player,
+        sprint: movementFeedback.sprintState === "active",
+        position,
+        slow: keys.has("KeyK") || touchSlow,
+        blocked: blockedBetween,
+        mouthStart: captureStart,
+        mouthEnd: capturePoint(seedMouth),
+        armStart: captureFrontStart,
+        armEnd:
+          player.characterId === "squid" ? capturePoint(seedArm, 1) : null,
+      });
+      if (event === "rustle") {
+        notify("果岸传来沙沙声 · 靠近水面的涟漪", 3);
+      }
+      if (event === "gathered") {
+        notify("接到两份种子 · 跟随雷达航向，运往对岸支流", 5);
+        audio.quest("key");
+      }
+      if (event === "dropped")
+        notify("受到攻击，种子掉了 · 游回雷达标记处拾取", 5);
+      if (event === "recovered") {
+        notify(
+          ocean.seedRun.state.phase === "travel"
+            ? "捡回种子 · 继续沿航向前往对岸"
+            : "捡回种子 · 继续前往播种点",
+          4,
+        );
+        audio.quest("key");
+      }
+      if (event === "missed") notify("这批果实漂走了 · 留在果岸等下一批", 3);
+      if (event === "located") {
+        notify("进入播种河湾 · 雷达已锁定积叶进水口", 5);
+        audio.quest("key");
+      }
+      if (event === "opened") {
+        notify("积叶已冲散 · 到露出的泥床上方按住缓游", 4);
+        audio.quest("mechanism");
+      }
+      if (event === "washed")
+        notify("种子仍在 · 按住缓游稳住，等水纹平静再松开", 2);
+      if (event === "planted") {
+        notify("第一株嫩苗扎根 · 去第二处泥床，留意水纹", 4);
+        audio.quest("mechanism");
+      }
+      if (event === "restored") {
+        notify("两处泥床已播种 · 洪泛林更新", 5);
+        audio.quest("chest");
+      }
+    }
     handleEuropaRescueEvents(
       ocean.rescue?.step(roundDt, {
         player,
@@ -5259,6 +5363,7 @@ function frame(now) {
         clueContact: touchingKeyClue,
         trenchArrived: !!ocean.progress?.arrived,
         titanRelicCollected: !!ocean.titanQuest?.state.secured,
+        floodSeedsPlanted: ocean.seedRun?.state?.planted,
         windTrial: ocean.windTrial?.status,
         europaRescue: ocean.rescue?.status,
       },
@@ -5642,6 +5747,8 @@ $("touch-slow").addEventListener("pointerdown", (e) => {
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   $("touch-slow").addEventListener(event, (e) => {
     if (e.pointerId !== slowPointerId) return;
+    if (event !== "pointerup" && !keys.has("KeyK"))
+      ocean.seedRun?.cancelSowing();
     slowPointerId = null;
     touchSlow = false;
     e.currentTarget.setAttribute("aria-pressed", "false");
@@ -5658,6 +5765,7 @@ let joystickId = null,
   slowPointerId = null;
 /** 暂停与回首页共同释放旧触点，避免旧手指在下一局继续转向或冲刺。 */
 function resetInput() {
+  ocean.seedRun?.cancelSowing();
   keys.clear();
   touchBoost = false;
   touchSlow = false;

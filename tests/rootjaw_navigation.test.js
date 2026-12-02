@@ -111,9 +111,20 @@ for (const [name, offset] of [
         "Can resume after obstruction",
       );
       assert.ok(phases.has("attack") && phases.has("recover"));
-      if (name === "ascent") assert.ok(maxPitch > 0.6 && maxY > initial.y + 20);
+      assert.ok(
+        maxPitch <= 0.32 + 1e-6 && minPitch >= -0.32 - 1e-6,
+        "Shallow stroke through the entire bank encounter",
+      );
+      if (name === "ascent")
+        assert.ok(
+          maxPitch > 0.14 && maxY > initial.y + 20,
+          "Gains at least 20 units without rearing",
+        );
       if (name === "descent")
-        assert.ok(minPitch < -0.4 && minY < initial.y - 20);
+        assert.ok(
+          minPitch < -0.14 && minY < initial.y - 20,
+          "Descends at least 20 units on a shallow arc",
+        );
       encounters.reset(["rootjaw"], {}, instances);
       const restarted = encounters.bosses.find((e) => e.enabled);
       assert.deepEqual(restarted.mesh.position.toArray(), initial.toArray());

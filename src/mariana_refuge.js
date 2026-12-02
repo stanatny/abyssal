@@ -1,206 +1,309 @@
 import * as THREE from "three";
-import { addMarianaResidents } from "./mariana_residents.js";
-import { createBermudaBuilder as baseBuilder } from "./bermuda_geometry.js";
-import { addMarianaRefugeBuildings } from "./mariana_refuge_buildings.js";
-import { addSurfaceDetail } from "./ocean_visuals.js";
-import { createMarianaRefugePaving } from "./mariana_refuge_paving.js";
+import { acquireAtlantisQuestAsset } from "./atlantis_quest_asset.js";
+import { createMaterialPreparation } from "./material_loading.js";
+import { addCaptainRelics } from "./mariana_treasure_relics.js";
 
-// 世界坐标深度，不是 HUD 换算后的海拔；在最后一位守卫之前开始下载，距可见范围留 600 单位。
 const MATERIAL_PRELOAD_Y = -1800;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-function createBermudaBuilder(...args) {
-  const builder = baseBuilder(...args),
-    add = builder.add;
-  builder.add = (g, ...rest) => {
-    // 多面体与倒角箱默认不带索引，统一索引后才能与旋转曲面合批。
-    if (!g.index)
-      g.setIndex(
-        Array.from({ length: g.attributes.position.count }, (_, i) => i),
-      );
-    return add(g, ...rest);
-  };
-  return builder;
-}
-
-/** 暖色终点街区：HF 建筑、石板广场与原有居民分别持有资源和接触。 */
+/** The final gate's original arrival point overlooks the hoard from open water. */
 export function createMarianaRefuge(parent, { keep, heightAt }) {
   const root = new THREE.Group();
   root.name = "mariana_bottom_refuge";
+  root.position.set(0, heightAt(0, -460), -460);
   parent.add(root);
-  const origin = new THREE.Vector3(0, heightAt(0, -460), -460);
-  root.position.copy(origin);
-  const b = createBermudaBuilder(root, keep, origin),
-    colliders = b.colliders;
-  const m = (name, color, emissive = 0) => {
-    const material = keep(
+  const colliders = [];
+  const piles = [];
+  const floor = (x, z) => heightAt(x, z + root.position.z) - root.position.y;
+  const ground = (x, z) =>
+    piles.reduce(
+      (h, p) => {
+        const r = 1 - ((x - p.x) / p.rx) ** 2 - ((z - p.z) / p.rz) ** 2;
+        return r > 0 ? Math.max(h, p.y + p.ry * Math.sqrt(r)) : h;
+      },
+      floor(x, z),
+    );
+  const material = (name, color, roughness, metalness = 0) => {
+    const m = keep(
       new THREE.MeshStandardMaterial({
         color,
-        roughness: 0.72,
+        roughness,
+        metalness,
         emissive: color,
-        emissiveIntensity: emissive,
+        emissiveIntensity: 0.13,
       }),
     );
-    material.name = name;
-    return material;
+    m.name = name;
+    return m;
   };
-  const ridge = m("pineapple_scales", 0xecd078),
-    green = m("leaf_green", 0x577e64),
-    sand = m("refuge_sand", 0xaaa698),
-    blue = m("door_ocean_blue", 0x558893),
-    dark = m("deep_recesses", 0x45475b),
-    warm = m("warm_windows", 0xf6d99a, 1.2);
-  addSurfaceDetail(sand, "stone", 0.23);
-  b.box(createMarianaRefugePaving(keep), [0, 0, 10], [160, 12, 170], true);
-  colliders[0].id = "refuge_plinth";
-  b.box(sand, [-52, 7.5, -19.5], [34, 3, 34], true);
-  // 两侧天然石拱像海底裂隙，作为彩蛋广场边界，而非平面背景板。
-  for (const side of [-1, 1]) {
-    const points = Array.from({ length: 17 }, (_, i) => {
-      const a = (i / 16) * Math.PI;
-      return new THREE.Vector3(
-        side * 75,
-        6 + Math.sin(a) * 25,
-        12 + Math.cos(a) * 26,
-      );
+  const mesh = (g, m, p = root) => {
+    const obj = new THREE.Mesh(keep(g), m);
+    p.add(obj);
+    return obj;
+  };
+  function solid(g, id, axes, center) {
+    g.updateWorldMatrix(true, false);
+    const point = g.localToWorld(center);
+    colliders.push({
+      id: "mariana_treasure_" + id,
+      type: "ellipsoid",
+      ...point,
+      axes,
+      rotation: g.getWorldQuaternion(new THREE.Quaternion()),
     });
-    const curve = new THREE.CatmullRomCurve3(points);
-    b.add(new THREE.TubeGeometry(curve, 48, 3.7, 9, false), sand);
-    for (let i = 0; i < points.length - 1; i++)
-      colliders.push({
-        type: "capsule",
-        id: `refuge_arch_${side}_${i}`,
-        a: points[i].clone().add(origin),
-        b: points[i + 1].clone().add(origin),
-        radius: 3.7,
-      });
   }
-  addNeighborhood(b, colliders, origin, {
-    sand,
-    blue,
-    dark,
-    warm,
-    ridge,
-    green,
+  function capsule(g, id, a, b, radius) {
+    colliders.push({
+      id: "mariana_treasure_" + id,
+      type: "capsule",
+      a: g.localToWorld(V(...a)),
+      b: g.localToWorld(V(...b)),
+      radius,
+    });
+  }
+  const gold = material("hoard_coin_beds", 0xb78137, 0.6, 0.22);
+  for (const [x, z, spreadX, rise, spreadZ] of [
+    [15, -29, 36, 14, 24],
+    [-20, -24, 24, 8, 17],
+    [42, -16, 21, 7, 17],
+    [-48, -11, 13, 3.6, 10],
+    [2, -4, 12, 2.8, 8],
+    [50, -43, 14, 4.3, 11],
+  ]) {
+    // Bury most of each ellipsoid: the exposed caps taper into the silt and the
+    // full ellipsoid remains an exact contact even where two coin banks meet.
+    const rx = spreadX * 1.155,
+      rz = spreadZ * 1.155,
+      ry = rise * 1.85;
+    const y = floor(x, z) - ry * 0.5;
+    const g = new THREE.SphereGeometry(1, 40, 18);
+    g.scale(rx, ry, rz);
+    const uv = g.attributes.uv,
+      pos = g.attributes.position;
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, (pos.getX(i) + x) / 14, (pos.getZ(i) + z) / 14);
+    const mound = mesh(g, gold);
+    mound.name = "doubloon_bank_" + piles.length;
+    mound.position.set(x, y, z);
+    solid(mound, "bank_" + piles.length, V(rx, ry, rz), V(0, 0, 0));
+    piles.push({ x, y, z, rx, ry, rz });
+  }
+  const { flagMaterial, pose } = addCaptainRelics({
+    root,
+    keep,
+    material,
+    mesh,
+    ground,
+    solid,
+    capsule,
   });
-  // 低矮石阶逐层埋入海床，渲染方体与接触使用同一尺寸，避免悬空薄片。
-  for (let i = 0; i < 5; i++) {
-    const reach = (i + 1) * 2.4,
-      inner = i * 2.4,
-      top = 5 - i;
-    for (const side of [-1, 1]) {
-      const parts = [
-        [
-          [side * (80 + inner + 1.2), (top - 6) / 2, 10],
-          [2.4, top + 6, 170 + inner * 2],
-        ],
-        [
-          [0, (top - 6) / 2, 10 + side * (85 + inner + 1.2)],
-          [160 + reach * 2, top + 6, 2.4],
-        ],
-      ];
-      for (let j = 0; j < parts.length; j++) {
-        b.box(sand, ...parts[j], true);
-        colliders.at(-1).id = `refuge_bank_${i}_${side}_${j}`;
-      }
-    }
+  const chest = acquireAtlantisQuestAsset("chest");
+  const crate = new THREE.Group();
+  crate.name = "galleon_strongbox";
+  root.add(crate);
+  crate.position.set(-22, ground(-22, -17) - 2.4 * 2.6, -17);
+  crate.scale.setScalar(2.6);
+  crate.rotation.y = Math.PI - 0.32;
+  crate.add(chest.create());
+  const lid = chest.create(1);
+  lid.position.set(0, 5.6, 2.35);
+  lid.rotation.x = 1.0;
+  crate.add(lid);
+  const inside = material("hoard_walnut_lining", 0x513324, 0.91);
+  const liner = mesh(new THREE.BoxGeometry(6.08, 0.14, 3.65), inside, crate);
+  liner.position.y = 5.42;
+  const lidLiner = mesh(new THREE.BoxGeometry(6.24, 0.14, 3.7), inside, lid);
+  lidLiner.position.set(0, 0.05, -2.35);
+  function boxContact(part, id, center, dimensions) {
+    const point = part.localToWorld(center),
+      scale = part.getWorldScale(V());
+    colliders.push({
+      id: "mariana_treasure_" + id,
+      type: "box",
+      ...point,
+      halfSize: dimensions.multiply(scale).multiplyScalar(0.5),
+      rotation: part.getWorldQuaternion(new THREE.Quaternion()),
+    });
   }
-  b.finish();
-  const buildings = addMarianaRefugeBuildings(root, keep, origin, colliders);
-  const residents = addMarianaResidents(root, keep, origin, colliders);
-  let materialsRequested = false,
-    disposed = false;
+  boxContact(crate, "chest", V(0, 4.03, 0), V(6.85, 3.24, 4.52));
+  boxContact(lid, "lid", V(0, 0.85, -2.35), V(6.9, 1.75, 4.5));
+  const loose = material("hoard_loose_coin", 0xffffff, 0.43, 0.38);
+  loose.emissive.setHex(0x9e6b28);
+  const coins = new THREE.InstancedMesh(
+    keep(new THREE.CylinderGeometry(1, 0.98, 0.15, 12)),
+    loose,
+    620,
+  );
+  root.add(coins);
+  coins.name = "spilled_pieces_of_eight";
+  keep(coins);
+  const transform = new THREE.Object3D();
+  let seed = 92741;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const coinColors = [
+    0xf6c356, 0xcd903a, 0xffda78, 0xbc8642, 0xe4ba72, 0xc3c4ac,
+  ];
+  for (let i = 0; i < coins.count; i++) {
+    const p = piles[i % piles.length];
+    const a = random() * Math.PI * 2,
+      r = Math.sqrt(random()) * 1.48;
+    const x = p.x + Math.cos(a) * p.rx * r,
+      z = p.z + Math.sin(a) * p.rz * r;
+    const s = 0.44 + random() * 0.53,
+      n = i % 13 === 0 ? Math.floor(random() * 5) : 0;
+    transform.position.set(x, ground(x, z) + 0.04 + s * 0.12 + n * 0.045, z);
+    const dx = (ground(x + 0.3, z) - ground(x - 0.3, z)) / 0.6,
+      dz = (ground(x, z + 0.3) - ground(x, z - 0.3)) / 0.6;
+    transform.quaternion.setFromUnitVectors(
+      V(0, 1, 0),
+      V(-dx, 1, -dz).normalize(),
+    );
+    transform.rotateY(a);
+    transform.rotateZ(0.15 * (random() - 0.5));
+    transform.scale.set(s, 1 + n * 0.48, s);
+    transform.updateMatrix();
+    coins.setMatrixAt(i, transform.matrix);
+    coins.setColorAt(
+      i,
+      new THREE.Color(coinColors[Math.floor(random() * coinColors.length)]),
+    );
+  }
+  // Faceted stones share one draw for both the chest lining and the spill under its rim.
+  const gemMaterial = material("hoard_cut_stones", 0xffffff, 0.26, 0.14);
+  gemMaterial.emissive.setHex(0x91a894);
+  gemMaterial.emissiveIntensity = 0.12;
+  gemMaterial.flatShading = true;
+  const gems = new THREE.InstancedMesh(
+    keep(new THREE.OctahedronGeometry(1)),
+    gemMaterial,
+    49,
+  );
+  gems.name = "spilled_jewels";
+  keep(gems);
+  root.add(gems);
+  const jewelColors = [0xd92953, 0x1de09e, 0x31b4da, 0x9763d4, 0xffda72];
+  for (let i = 0; i < gems.count; i++) {
+    if (i < 24) {
+      const point = crate.localToWorld(
+        V((random() - 0.5) * 5.2, 5.58, (random() - 0.5) * 3.0),
+      );
+      transform.position.copy(root.worldToLocal(point));
+    } else {
+      const x = -20 + (random() - 0.5) * 38,
+        z = -11 + (random() - 0.5) * 19;
+      transform.position.set(x, ground(x, z) + 0.55, z);
+    }
+    const size = 0.48 + random() * 0.9;
+    transform.rotation.set(0.21, random() * 6, 0.23);
+    transform.scale.set(size, size * 0.76, size * 0.69);
+    transform.updateMatrix();
+    gems.setMatrixAt(i, transform.matrix);
+    gems.setColorAt(i, new THREE.Color(jewelColors[i % jewelColors.length]));
+  }
+  const finish = (m, texture) => {
+    m.map = texture;
+    m.emissiveMap = texture;
+    m.color.setHex(0xffffff);
+    m.emissive.setHex(0xffffff);
+    m.needsUpdate = true;
+  };
+  const paint = createMaterialPreparation(
+    [
+      {
+        name: "doubloons",
+        url: new URL(
+          "./assets/textures/mariana_doubloons_hf.webp",
+          import.meta.url,
+        ),
+        colorSpace: THREE.SRGBColorSpace,
+        apply(t) {
+          t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+          t.anisotropy = 4;
+          finish(gold, t);
+          gold.color.setHex(0xd1ac6b);
+          gold.emissiveIntensity = 0.045;
+          gold.bumpMap = t;
+          gold.bumpScale = 0.22;
+        },
+      },
+      {
+        name: "lining",
+        url: new URL(
+          "./assets/textures/mariana_strongbox_hf.webp",
+          import.meta.url,
+        ),
+        colorSpace: THREE.SRGBColorSpace,
+        apply(t) {
+          finish(inside, t);
+          inside.emissiveIntensity = 0.08;
+        },
+      },
+      {
+        name: "ensign",
+        url: new URL(
+          "./assets/textures/mariana_ensign_hf.webp",
+          import.meta.url,
+        ),
+        colorSpace: THREE.SRGBColorSpace,
+        apply(t) {
+          t.repeat.y = -1;
+          t.offset.y = 1;
+          finish(flagMaterial, t);
+          flagMaterial.emissiveIntensity = 0.32;
+        },
+      },
+    ],
+    () => {},
+  );
+  const preparations = [paint, chest.prepare];
+  root.userData.treasureMaterials = preparations;
+  let requested = false,
+    disposed = false,
+    previousPose = -1;
   keep({
     dispose() {
       disposed = true;
+      paint.dispose();
+      chest.release();
     },
   });
+  const lightSources = [
+    [-16, 26, 10, 0xffdeaa, 205],
+    [28, 34, 6, 0xffdc95, 210],
+    [4, 54, -50, 0x94cbd1, 155],
+  ].map(([x, y, z, color, intensity]) => ({
+    position: root.position.clone().add(V(x, y, z)),
+    color,
+    intensity,
+    distance: 170,
+  }));
   return {
     root,
     colliders,
     landmarks: [
       {
         id: "mariana_refuge",
-        position: origin.clone().add(new THREE.Vector3(0, 20, 25)),
+        position: root.position.clone().add(V(0, 20, 25)),
       },
     ],
-    supportRecords: [
-      {
-        id: "refuge_plaza",
-        meshRoot: root,
-        center: origin.clone().add(new THREE.Vector3(0, 6, 10)),
-        halfSize: [80, 85],
-      },
-    ],
-    lightSources: [
-      {
-        position: origin.clone().add(new THREE.Vector3(-48, 42, 5)),
-        color: 0xffda9c,
-        intensity: 230,
-        distance: 190,
-      },
-      {
-        position: origin.clone().add(new THREE.Vector3(52, 28, 65)),
-        color: 0xffe4b9,
-        intensity: 200,
-        distance: 180,
-      },
-      {
-        position: origin.clone().add(new THREE.Vector3(0, 35, 10)),
-        color: 0xc0f1d9,
-        intensity: 150,
-        distance: 180,
-      },
-    ],
+    lightSources,
     update(t, p) {
       if (disposed) return;
-      // 实体从进图起就存在；仅推迟七张色图。共用下载器负责去重、失败底色、联网恢复和销毁取消。
-      if (!materialsRequested && p.y <= MATERIAL_PRELOAD_Y) {
-        materialsRequested = true;
-        for (const a of buildings.assets.values()) void a.prepare();
-        for (const a of residents.assets.values()) void a.prepare();
+      if (!requested && p.y <= MATERIAL_PRELOAD_Y) {
+        requested = true;
+        for (const prepare of preparations) void prepare();
       }
       root.visible = p.y < -2400;
-      if (!root.visible) return;
-      residents.update(t);
+      if (root.visible) {
+        const frame = Math.floor(t * 20);
+        if (frame !== previousPose) {
+          pose(frame / 20);
+          previousPose = frame;
+        }
+      }
     },
   };
-}
-
-/** 街区建筑沿广场两侧布置，中央航道保留给成年体型与最终抵达判定。 */
-function addNeighborhood(b, colliders, origin, p) {
-  const { sand, blue, dark, warm, ridge, green } = p;
-  b.box(sand, [54, 8, -20], [29, 4, 27], true);
-  b.box(sand, [52, 8, 64], [40, 4, 34], true);
-  // 房屋前的小路、路灯和花簇都在支撑平台上；中央45米航道无竖向障碍。
-  for (const x of [-52, 54])
-    for (let z = -38; z <= 38; z += 7) b.box(ridge, [x, 6.1, z], [7, 0.2, 5]);
-  for (const [x, z] of [
-    [-73, 32],
-    [75, 20],
-    [-73, -56],
-    [75, 82],
-  ]) {
-    b.box(blue, [x, 6.5, z], [3, 1, 3]);
-    b.beam(dark, [x, 7, z], [x, 21, z], 0.25, 8);
-    b.add(new THREE.SphereGeometry(1.6, 16, 10), warm, [x, 21, z]);
-    for (let j = 0; j < 5; j++) {
-      const a = (j * Math.PI * 2) / 5;
-      b.beam(
-        green,
-        [x + (x > 0 ? -5 : 5), 6, z + 5],
-        [
-          x + (x > 0 ? -5 : 5) + Math.cos(a) * 2,
-          9 + Math.sin(j),
-          z + 5 + Math.sin(a) * 2,
-        ],
-        0.23,
-        6,
-      );
-      b.add(new THREE.SphereGeometry(0.6, 10, 8), ridge, [
-        x + (x > 0 ? -5 : 5) + Math.cos(a) * 2,
-        9 + Math.sin(j),
-        z + 5 + Math.sin(a) * 2,
-      ]);
-    }
-  }
 }

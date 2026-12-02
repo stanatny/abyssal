@@ -1,4 +1,4 @@
-/** 离线处理亚马逊三位领主 HF 网格；重新展开并烘焙颜色，保留原始文件与解剖尺度。 */
+/** 离线处理亚马逊领主 HF 网格；重新展开并烘焙颜色，保留原始文件与解剖尺度。 */
 import { createRequire } from "node:module";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import { padTextureIslands } from "./lib/pad_texture_islands.mjs";
 const [kind, input, tools, yawArg, outArg, bakeTools, axisFile] =
   process.argv.slice(2);
 if (
-  !["thunderbarbel", "yacumama", "rootjaw"].includes(kind) ||
+  !["thunderbarbel", "yacumama", "rootjaw", "mapinguari"].includes(kind) ||
   !input ||
   !tools ||
   !Number.isFinite(Number(yawArg))
@@ -31,6 +31,25 @@ const raw = doc.getRoot().listMeshes()[0].listPrimitives()[0],
 await MeshoptSimplifier.ready;
 await doc.transform(weld({}));
 const primitive = doc.getRoot().listMeshes()[0].listPrimitives()[0];
+if (!primitive.getAttribute("NORMAL")) {
+  const indexed = new THREE.BufferGeometry();
+  indexed.setAttribute(
+    "position",
+    new THREE.BufferAttribute(primitive.getAttribute("POSITION").getArray(), 3),
+  );
+  indexed.setIndex(
+    new THREE.BufferAttribute(primitive.getIndices().getArray(), 1),
+  );
+  indexed.computeVertexNormals();
+  primitive.setAttribute(
+    "NORMAL",
+    doc
+      .createAccessor()
+      .setType("VEC3")
+      .setArray(indexed.getAttribute("normal").array)
+      .setBuffer(primitive.getAttribute("POSITION").getBuffer()),
+  );
+}
 const rawP = primitive.getAttribute("POSITION").getArray(),
   rawN = primitive.getAttribute("NORMAL").getArray(),
   rawUV = primitive.getAttribute("TEXCOORD_0").getArray();
@@ -59,6 +78,7 @@ const [reduced] = MeshoptSimplifier.simplifyWithAttributes(
     thunderbarbel: 20000,
     yacumama: 18000,
     rootjaw: 24000,
+    mapinguari: 24000,
   }[kind] * 3,
   0.018,
   ["Permissive"],
@@ -88,7 +108,8 @@ geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
 geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1));
 geometry.computeBoundingBox();
 const center = geometry.boundingBox.getCenter(new THREE.Vector3());
-const axis = "z";
+// 岸边站立型领主以脚底至头顶定标。
+const axis = kind === "mapinguari" ? "y" : "z";
 const scale =
   1 / (geometry.boundingBox.max[axis] - geometry.boundingBox.min[axis]);
 for (let i = 0; i < positions.length; i += 3) {
@@ -140,7 +161,8 @@ const b64 = (a) =>
     .digest("hex");
 const asset = {
   format: 1,
-  source: "Microsoft TRELLIS.2-4B",
+  source:
+    kind === "mapinguari" ? "Tencent Hunyuan3D-2.1" : "Microsoft TRELLIS.2-4B",
   sourceSha256: hash,
   kind,
   yaw,

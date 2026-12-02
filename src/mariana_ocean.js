@@ -183,7 +183,7 @@ export function* createMarianaOceanSteps(parent) {
           ...addMarianaPassage(
             g,
             keep,
-            basalt,
+            cliffMaterial,
             [c[0], c[1] + 10, c[2]],
             `natural_passage_${i}`,
           ),

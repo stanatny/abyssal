@@ -43,13 +43,16 @@ function fixture(kind, floor = -900) {
   for (const boss of encounters.bosses) boss.enabled = boss === entry;
   entry.state = createBossState(entry.state.species);
   entry.previousPhase = "dormant";
-  entry.home.set(0, -400, 0);
-  entry.mesh.position.copy(entry.home);
-  entry.heading.set(0, 0, -1);
-  entry.mesh.quaternion.identity();
+  // 区域性水陆路线使用出生时与场景共用的海面/岸边坐标。
+  if (!entry.habitatMotion) {
+    entry.home.set(0, -400, 0);
+    entry.mesh.position.copy(entry.home);
+    entry.heading.set(0, 0, -1);
+    entry.mesh.quaternion.identity();
+  }
   entry.disorientedUntil = 0;
   const player = createPlayer();
-  const position = new THREE.Vector3(0, -400, -95);
+  const position = entry.home.clone().add(new THREE.Vector3(0, 0, -95));
   const forward = new THREE.Vector3(0, 0, -1);
   let time = 0;
   const step = (dt = 1 / 60, blockedBetween = () => false) => {
@@ -96,6 +99,42 @@ test("Dormant out-of-territory lords skip unused player sight rays while nearby 
   } finally {
     f.encounters.dispose();
   }
+});
+
+test("lord body broad phase handles point queries, equal endpoints and swept crossings", (t) => {
+  const f = fixture("mapinguari");
+  t.after(() => f.encounters.dispose());
+  const body = f.entry.mesh.position.clone();
+  const far = body.clone().add(new THREE.Vector3(900, 0, 0));
+  const initialGeneration = f.entry.bodyGeneration;
+  assert.deepEqual(f.encounters.bodyColliders(far, 25), []);
+  assert.deepEqual(f.encounters.bodyColliders(far, 25, far.clone()), []);
+  const coordinates = { x: far.x, y: far.y, z: far.z };
+  assert.deepEqual(
+    f.encounters.bodyColliders(coordinates, 25, { ...coordinates }),
+    [],
+  );
+  assert.deepEqual(
+    f.encounters.bodyColliders(
+      far,
+      25,
+      far.clone().add(new THREE.Vector3(0, 0, 0.001)),
+    ),
+    [],
+  );
+  assert.equal(
+    f.entry.bodyGeneration,
+    initialGeneration,
+    "far queries never rebuild a posed skin",
+  );
+  const near = f.encounters.bodyColliders(body, 25);
+  assert.ok(near.length > 0, "stationary contact remains solid");
+  const opposite = body.clone().add(new THREE.Vector3(-900, 0, 0));
+  assert.deepEqual(
+    f.encounters.bodyColliders(far, 25, opposite),
+    near,
+    "fast sweep with both endpoints outside still crosses the body",
+  );
 });
 
 test("Persistent pursuit retains a fresh sight ray outside the original home territory", () => {
@@ -201,6 +240,56 @@ test("海德拉吐息从当前摆动吻端发射，三次射击保留原间隔",
     );
     assert.equal(projectiles.length, index + 1);
     assert.ok(projectiles.at(-1).position.distanceTo(expected) < 1e-6);
+  }
+});
+
+test("Thunderbarbel charges six animated barbels and threatens the outer root hall with three physical bolts", (t) => {
+  for (const response of ["stand", "dodge", "cover"]) {
+    const f = fixture("thunderbarbel");
+    t.after(() => f.encounters.dispose());
+    f.entry.radius = 220;
+    f.position.copy(f.entry.home).z -= 188;
+    let firstRange,
+      locked = false,
+      launched = 0,
+      blocked = false;
+    const block = (a, b) => blocked && a.z > -100 && b.z <= -100;
+    for (let frame = 0; frame < 600; frame++) {
+      f.step(1 / 60, block);
+      const { state, fx, mesh } = f.entry;
+      if (state.phase === "windup") {
+        firstRange ??= mesh.position.distanceTo(f.position);
+        assert.equal(
+          fx.barbelCharge.links.filter((link) => link.visible).length,
+          6,
+        );
+        const actual = mesh.userData.barbelTips[0].getWorldPosition(
+          new THREE.Vector3(),
+        );
+        const rendered = fx.barbelCharge.links[0].getWorldPosition(
+          new THREE.Vector3(),
+        );
+        assert.ok(actual.distanceTo(rendered) < 0.001);
+        if (
+          state.phaseDuration - state.timer < state.species.lockWindow - 0.02 &&
+          !locked
+        ) {
+          locked = true;
+          assert.equal(fx.warnOrbs[0].material.color.getHex(), 0xffe89a);
+          if (response === "dodge") f.position.x += 29;
+          if (response === "cover") blocked = true;
+        }
+      }
+      launched = Math.max(launched, f.entry.volleyShots);
+      if (state.phase === "recover" && state.timer > 2) break;
+    }
+    assert.ok(
+      firstRange > 145,
+      `Starts firing in the outer basin: ${firstRange}`,
+    );
+    assert.ok(locked);
+    assert.equal(launched, 3);
+    assert.equal(f.events.hits > 0, response === "stand", response);
   }
 });
 
@@ -759,8 +848,15 @@ for (const species of BOSS_SPECIES) {
       assert.deepEqual(f.entry.mesh.position, before);
       assert.deepEqual(f.entry.mesh.quaternion.toArray(), beforeOrientation);
     } else assert.ok(f.entry.mesh.position.distanceTo(before) > 1);
+    // The river serpent can regain ground on a distant swimmer during recovery.
+    // In this 1.5-second window it should close the gap within one body length.
+    const riverPursuit = species.ability === "river_coil";
+    if (riverPursuit) {
+      assert.ok(f.entry.mesh.position.distanceTo(f.position) < 65);
+    }
+    const maxTravel = riverPursuit ? species.length : 9 * 1.5;
     assert.ok(
-      f.entry.mesh.position.distanceTo(before) <= 9 * 1.5 + 1e-6,
+      f.entry.mesh.position.distanceTo(before) <= maxTravel + 1e-6,
       JSON.stringify({
         before: before.toArray(),
         after: f.entry.mesh.position.toArray(),

@@ -15,6 +15,7 @@ const KINDS = new Set([
   "abyss_weaver",
   "lumen_stalker",
   "yacumama",
+  "mapinguari",
   "rootjaw",
   "azure_dragon",
   "white_tiger",

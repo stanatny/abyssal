@@ -29,7 +29,7 @@ const shape = (markup) =>
 
 test("the icon registry covers every actual landmark exactly once", () => {
   const ids = hazardEntries().map((entry) => entry.id);
-  assert.equal(ids.length, 30);
+  assert.equal(ids.length, 31);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(Object.keys(GUIDE_LANDMARK_ICONS).sort(), ids.sort());
   assert.ok(Object.isFrozen(GUIDE_LANDMARK_ICONS));

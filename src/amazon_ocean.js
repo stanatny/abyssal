@@ -1,7 +1,10 @@
 import * as THREE from "three";
+import { createAmazonSiltDrift } from "./amazon_silt_drift.js";
+import { createAmazonSeedScene } from "./amazon_seed_scene.js";
 import { createAmazonWaterlilies } from "./amazon_waterlilies.js";
 import {
   amazonSeabedHeight,
+  createAmazonHeightSampler,
   amazonSurfaceHeight,
   amazonIslandBounds,
   amazonChannels,
@@ -11,11 +14,12 @@ import {
   amazonWaterways,
   amazonCentralChannel,
 } from "./amazon_config.js";
+import { createAmazonFloodPerch } from "./amazon_flood_perch_scene.js";
 import { createAmazonForestSteps, broadLeafGeometry } from "./amazon_forest.js";
 import { createAmazonIslandSteps } from "./amazon_island.js";
 import { createAmazonRiverbedSteps } from "./amazon_riverbed.js";
 import { createAmazonSurfaceWood } from "./amazon_surface_wood.js";
-import { addAmazonEarthFinish } from "./amazon_surface_finish.js";
+import { prepareAmazonBedFinish } from "./amazon_surface_finish.js";
 import { createAmazonWaterSurface } from "./amazon_water_surface.js";
 import {
   finishScenePreparation,
@@ -44,8 +48,11 @@ export function* createAmazonOceanSteps(parent) {
   const floorMaterial = keep(
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 }),
   );
-  addAmazonEarthFinish(floorMaterial);
   try {
+    const prepareBed = prepareAmazonBedFinish(floorMaterial);
+    keep({ dispose: prepareBed.dispose });
+    root.userData.prepareMaterials = prepareBed;
+    void prepareBed();
     // 扩图后按横向小片分割河床，远处看不到的岸线不必整行提交渲染。
     for (let z = W.minZ; z < W.maxZ; z += 65) {
       const sizeZ = Math.min(65, W.maxZ - z);
@@ -129,8 +136,9 @@ export function* createAmazonOceanSteps(parent) {
       }
     }
     yield "solid-river-banks";
-    yield* createAmazonIslandSteps(root, resources, colliders);
+    yield* createAmazonIslandSteps(root, resources, colliders, floorMaterial);
     const forest = yield* createAmazonForestSteps(root, resources, colliders);
+    createAmazonFloodPerch(root, resources, colliders);
     const riverbed = yield* createAmazonRiverbedSteps(
       root,
       resources,
@@ -169,6 +177,8 @@ export function* createAmazonOceanSteps(parent) {
     grasses.computeBoundingSphere();
     root.add(grasses);
     const waterlilies = createAmazonWaterlilies(root, resources);
+    const seeds = createAmazonSeedScene(root, resources);
+    const siltDrift = createAmazonSiltDrift(root, resources);
     yield "river-plants";
     const sediment = keep(new THREE.BufferGeometry()),
       points = [];
@@ -254,12 +264,14 @@ export function* createAmazonOceanSteps(parent) {
       navigationColliders: colliders,
       barriers: floatingWood.colliders,
       obstacles: [],
-      heightAt: amazonSeabedHeight,
+      heightAt: createAmazonHeightSampler(),
       landmarks: AMAZON_BIOMES.map((b) => ({
         name: b.name,
         position: new THREE.Vector3(...b.anchor),
       })),
       radarPaths,
+      seedRun: seeds.run,
+      siltDrift,
       update(t, position, _dt, _quality, _camera, reducedMotion = false) {
         time.value = reducedMotion ? 0 : t;
         // 仅限制横向地板片的远处提交；实际接触采样和实体不随可见性变化。
@@ -271,6 +283,7 @@ export function* createAmazonOceanSteps(parent) {
         waterSurface.update(position);
         forest.update(t, position, reducedMotion);
         riverbed.update(t, position);
+        seeds.update(t, position, reducedMotion);
         floatingWood.update(t, position, reducedMotion);
         waterlilies.update(t, position, reducedMotion);
         motes.position.copy(position);

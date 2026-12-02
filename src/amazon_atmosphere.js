@@ -51,7 +51,7 @@ const tanninPools = AMAZON_LAYOUT.sidePools.map((pool) => {
 });
 
 /** 真实河湾的茶色水、淤沙与林冠遮蔽；返回对象可由主循环复用。 */
-export function sampleAmazonAtmosphere(position, out = {}) {
+export function sampleAmazonAtmosphere(position, out = {}, driftDensity = 0) {
   const depth = Math.max(0, W.surfaceY - position.y),
     depthBlend = clamp((depth - 25) / 650),
     nursery = smooth((position.z + 230) / 80),
@@ -97,7 +97,7 @@ export function sampleAmazonAtmosphere(position, out = {}) {
         (1 - smooth((Math.abs(position.y - home[1]) - 45) / 95)),
     );
   }
-  sediment *= (1 - nursery) * submerged;
+  sediment = Math.max(sediment, driftDensity) * (1 - nursery) * submerged;
   blackwater *= (1 - nursery) * submerged;
   canopy *= (1 - nursery) * submerged;
   let color = mixColor(0x536b48, 0x283f31, depthBlend * 0.85);
@@ -112,6 +112,7 @@ export function sampleAmazonAtmosphere(position, out = {}) {
     0.0082 +
       depthBlend * 0.0016 +
       sediment * 0.0048 +
+      driftDensity * 0.002 * (1 - refuge) * submerged +
       blackwater * 0.0062 +
       canopy * 0.001 -
       refuge * 0.0015,

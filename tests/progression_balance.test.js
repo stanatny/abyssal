@@ -22,7 +22,7 @@ test("八海域保持数量、各水层食物和领主阶段的大型猎物", ()
     atlantis: 567,
     bermuda: 1082,
     mariana: 464,
-    amazon: 1483,
+    amazon: 1828,
     europa: 352,
     penglai: 393,
     odyssey: 677,

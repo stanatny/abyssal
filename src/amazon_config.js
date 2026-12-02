@@ -29,6 +29,7 @@ export const AMAZON_LORD_SITES = Object.freeze({
     z: -900,
     home: [0, -205, -900],
     radius: 170,
+    encounterRadius: 220,
     maxCenterY: -90,
     floorDepth: 350,
     flatHalfWidth: 190,
@@ -250,6 +251,63 @@ function channelDepth(channel, x, z) {
   return depth;
 }
 
+// 抬起内弯淤积带、冲深对岸。纵向与横向均平滑收束，不形成封河台阶。
+const BEND_BARS = {
+  west_main: [
+    [-590, 120, -1],
+    [-1950, 170, 1],
+  ],
+  east_main: [
+    [-795, 130, 1],
+    [-1220, 145, -1],
+  ],
+  west_oxbow: [[-1040, 165, 1]],
+  east_blackwater_loop: [[-1680, 170, -1]],
+};
+
+function bendBedRelief(channel, x, z) {
+  const bends = BEND_BARS[channel.id];
+  if (!bends) return 0;
+  for (const [centerZ, span, innerSide] of bends) {
+    const v = (z - centerZ) / span;
+    if (Math.abs(v) >= 1) continue;
+    const u = ((x - channel.center) / channel.halfWidth) * innerSide;
+    if (Math.abs(u) >= 0.9) return 0;
+    const along = (1 - v * v) ** 2;
+    // 沉积弧顺弯道弯曲，内弯缓坡有三列沙脊，外弯留出一条不对称冲槽。
+    const crest = 0.48 + 0.13 * v + 0.1 * v * v;
+    const bar = Math.max(0, 1 - ((u - crest) / 0.42) ** 2) ** 2;
+    const scour = Math.max(0, 1 - ((u + 0.43 - 0.13 * v) / 0.42) ** 2) ** 2;
+    const scroll = 0.74 + 0.26 * Math.cos((u - crest) * 30 - 2.8 * v);
+    return (
+      along *
+      ((channel.tributary ? 17 : 24) * scroll * bar -
+        (channel.tributary ? 12 : 28) * scour)
+    );
+  }
+  return 0;
+}
+
+// 在东岸挖出一块露根浅滩。向内有连续水下坡道，主河深槽与育幼湾保持可通。
+function floodForestShelf(height, x, z, east) {
+  const along = envelope(z + 495, 46, 100);
+  if (!along || x < east.center) return height;
+  if (x < 507) {
+    const cross = 1 - smooth((x - 459) / 48);
+    const shelf =
+      -31 + 0.4 * Math.sin(x * 0.1 + z * 0.05) + 0.25 * Math.cos(z * 0.13);
+    const apron = Math.min(height, shelf);
+    const top = mix(apron, shelf, smooth((x - 385) / 20));
+    height = mix(height, top, along * cross);
+  }
+  // 岸顶由河床本身隆起；成年护林兽转身时掌趾仍有一整圈实体、平缓的泥台。
+  const bankX = x - 508,
+    bankZ = z + 495;
+  if (Math.abs(bankX) < 38 && Math.abs(bankZ) < 38)
+    return mix(height, 23.8, envelope(Math.hypot(bankX, bankZ), 23, 38));
+  return height;
+}
+
 /** 地表切出主河与牛轭旁支，林岛仍有独立的真实树根顶盖。 */
 export function amazonSurfaceHeight(x, z) {
   if (z >= -155) return originalSurfaceHeight(x, z);
@@ -265,19 +323,27 @@ function surfaceHeightAt(x, z, blend, channels) {
   for (const channel of waterwaysAt(z, channels)) {
     const distance = Math.abs(x - channel.center) / channel.halfWidth;
     const shore = smooth((distance - 0.73) / 0.34);
+    // Beyond this bank, its contribution equals land exactly.
+    if (shore === 1) continue;
     const depth = channelDepth(channel, x, z);
     const relief =
       Math.sin(z * 0.043 + x * 0.02) * 2.5 + Math.sin(x * 0.07) * 1.2;
-    height = Math.min(height, (-depth + relief) * (1 - shore) + land * shore);
+    height = Math.min(
+      height,
+      (-depth + relief + bendBedRelief(channel, x, z)) * (1 - shore) +
+        land * shore,
+    );
   }
   // 尽头的回水湖连接两条主河；它是有边界的回转水域，不通向图外。
-  const lagoonDistance = Math.hypot(x / 545, (z + 2265) / 180);
-  const lagoonShore = Math.max(
-    smooth((lagoonDistance - 0.72) / 0.38),
-    1 - smooth((-z - 2220) / 50),
-  );
-  height = Math.min(height, -255 * (1 - lagoonShore) + land * lagoonShore);
-  return height;
+  if (z < -2220) {
+    const lagoonDistance = Math.hypot(x / 545, (z + 2265) / 180);
+    const lagoonShore = Math.max(
+      smooth((lagoonDistance - 0.72) / 0.38),
+      1 - smooth((-z - 2220) / 50),
+    );
+    height = Math.min(height, -255 * (1 - lagoonShore) + land * lagoonShore);
+  }
+  return floodForestShelf(height, x, z, channels[1]);
 }
 
 /** 林岛盖层随主河内岸变化；表面不会铺出第二层共面地板。 */
@@ -338,6 +404,25 @@ export function amazonSeabedHeight(x, z) {
   return blend === 1
     ? floor
     : Math.min(floor, mix(originalSeabedHeight(x, z), floor, blend));
+}
+
+/** Fish steering and contact both sample a swimmer's previous and next positions. */
+export function createAmazonHeightSampler() {
+  const xs = new Float64Array(4).fill(NaN);
+  const zs = new Float64Array(4);
+  const heights = new Float64Array(4);
+  let next = 0;
+  return (x, z) => {
+    for (let i = 0; i < xs.length; i++) {
+      if (xs[i] === x && zs[i] === z) return heights[i];
+    }
+    const height = amazonSeabedHeight(x, z);
+    xs[next] = x;
+    zs[next] = z;
+    heights[next] = height;
+    next = (next + 1) % xs.length;
+    return height;
+  };
 }
 
 /** 河道锚点带明确水层，配置必须可被成年角色及实际碰撞共同访问。 */

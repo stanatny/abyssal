@@ -1,3 +1,6 @@
+import { acquireBermudaGeologyAsset } from "./bermuda_geology_asset.js";
+import { createAmazonBasinAprons } from "./amazon_basin_aprons.js";
+import { createAmazonBankRelief } from "./amazon_bank_relief.js";
 import { acquireAmazonRoot } from "./amazon_root_asset.js";
 import { fitAmazonDriftwood } from "./amazon_driftwood_placement.js";
 import { acquireAmazonDriftwood } from "./amazon_driftwood_asset.js";
@@ -39,8 +42,19 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
   keep({ dispose: driftwood.release });
   const hanging = acquireAmazonRoot("hanging");
   keep({ dispose: hanging.release });
+  const cobble = acquireBermudaGeologyAsset("rock");
+  keep({ dispose: cobble.release });
+  const buttress = acquireAmazonRoot("buttress");
+  keep({ dispose: buttress.release });
   root.userData.prepareMaterials = async (options) =>
-    Promise.all([driftwood.prepare(options), hanging.prepare(options)]);
+    Promise.all([
+      driftwood.prepare(options),
+      hanging.prepare(options),
+      buttress.prepare(options),
+      cobble.prepare(options),
+    ]);
+  void cobble.prepare();
+  void buttress.prepare();
   void hanging.prepare();
   void driftwood.prepare();
   const clock = { value: 0 };
@@ -95,7 +109,7 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let z = W.minZ + 130; z < -170; z += 70) {
     const items = { rocks: [], logs: [], leaves: [], shells: [] };
-    for (let j = 0; j < 64; j++) {
+    for (let j = 0; j < 72; j++) {
       const pz = z + rand() * 70,
         channels = amazonWaterways(pz),
         ch = channels[j % channels.length],
@@ -163,7 +177,7 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
           stoneYaw,
         ),
       });
-      if (j % 7 === 0) {
+      if (j % 4 === 0) {
         const route = AMAZON_LAYOUT.crossings.some(
             (g) => Math.abs(pz - g) < 54,
           ),
@@ -372,7 +386,8 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
     dummy.updateMatrix();
     woodMatrix.copy(dummy.matrix);
     let clear = true,
-      lowest = Infinity;
+      lowest = Infinity,
+      headroom = Infinity;
     for (let vertex = 0; vertex < woodPositions.count; vertex++) {
       woodPoint
         .fromBufferAttribute(woodPositions, vertex)
@@ -380,11 +395,12 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
       const bed = amazonSeabedHeight(woodPoint.x, woodPoint.z),
         bounds = amazonIslandBounds(woodPoint.z);
       lowest = Math.min(lowest, woodPoint.y - bed);
+      const ceiling =
+        bounds && woodPoint.x > bounds.left && woodPoint.x < bounds.right
+          ? amazonIslandCeiling(woodPoint.x, woodPoint.z) - 1
+          : W.surfaceY - 2;
+      headroom = Math.min(headroom, ceiling - woodPoint.y);
       if (
-        (bounds &&
-          woodPoint.x > bounds.left &&
-          woodPoint.x < bounds.right &&
-          woodPoint.y > amazonIslandCeiling(woodPoint.x, woodPoint.z) - 1) ||
         AMAZON_LAYOUT.basins.some(
           (basin) =>
             Math.hypot(woodPoint.x - basin.home[0], woodPoint.z - basin.z) <
@@ -395,7 +411,10 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
         break;
       }
     }
-    if (!clear || lowest < -radialScale * 3 || lowest > 0) continue;
+    // 以整张网格最低的实测离床量校正根脚，斜坡上的树也能扎进泥层，树冠同时避开顶盖和水面。
+    const lift = -lowest - radialScale * 0.55;
+    if (!clear || Math.abs(lift) > 7 || lift > headroom) continue;
+    woodMatrix.elements[13] += lift;
     const collider = {
       type: "capsule",
       kind: oxbow ? "drowned_grove_timber" : "flooded_channel_timber",
@@ -469,13 +488,23 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
       for (const item of group.items)
         if (item.collider.kind === kind) colliders.push(item.collider);
   }
+  yield* createAmazonBankRelief(root, resources, chunks, {
+    wood: driftwood,
+    hanging,
+    buttress,
+  });
+  yield* createAmazonBasinAprons(root, chunks, cobble);
   return {
     root,
     update(t, position) {
       clock.value = t;
-      for (const c of chunks)
-        c.group.visible =
-          Math.hypot(position.x - c.x, position.z - c.z) < c.range;
+      for (const c of chunks) {
+        const dx = position.x - c.x,
+          dz = position.z - c.z;
+        const dy =
+          c.y === undefined || position.y === undefined ? 0 : position.y - c.y;
+        c.group.visible = dx * dx + dy * dy + dz * dz < c.range * c.range;
+      }
     },
   };
 }

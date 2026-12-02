@@ -1,6 +1,6 @@
 import * as T from "three";
 import { lordMoveClear, lordHeadingQuaternion } from "./lord_navigation.js";
-import { moveScyllaWithClearance } from "./scylla_navigation.js";
+import { moveLordOnSwimArc } from "./scylla_navigation.js";
 import {
   steerPenglaiFlight,
   updatePenglaiFlightAttitude,
@@ -32,8 +32,11 @@ export function recoverSwimmingLordMotion(
     turnRate === 0
   )
     return false;
-  if (entry.state.species.kind === "scylla")
-    return moveScyllaWithClearance(
+  if (
+    entry.state.species.kind === "scylla" ||
+    entry.mesh.userData.swimArcProfile
+  )
+    return moveLordOnSwimArc(
       entry,
       direction,
       speed,

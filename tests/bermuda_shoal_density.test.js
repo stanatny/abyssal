@@ -295,7 +295,7 @@ test("Unmodified regional registries retain their independent complete pre-densi
       );
       assert.equal(
         actual.reduce((n, s) => n + s.population, 0),
-        1483,
+        1828,
       );
       t.diagnostic(
         "Amazon intentional redesign: independent nursery/ecology/terrain contracts are checked by amazon_expansion_ecology.test.js.",

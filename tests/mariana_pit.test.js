@@ -220,3 +220,55 @@ test("Nursery-to-pit route and reverse remain open for a 32m body with actual fl
     ocean.dispose();
   }
 });
+
+test("四层沉积台地厚度随方位变化，三道非对称岩桥共用可见截面生成实体", () => {
+  const world = createMarianaOcean(new THREE.Scene());
+  try {
+    const rockArches = [],
+      terraces = [];
+    world.root.traverse((mesh) => {
+      if (/^natural_passage_\d+$/.test(mesh.name)) rockArches.push(mesh);
+      if (mesh.name.startsWith("trench_layer_")) terraces.push(mesh);
+    });
+    assert.equal(terraces.length, 4);
+    for (const mesh of terraces) {
+      const p = mesh.geometry.attributes.position,
+        underside = p.count / 2;
+      const thickness = Array.from(
+        { length: 96 },
+        (_, i) => p.getY(i) - p.getY(i + underside),
+      );
+      assert.ok(Math.max(...thickness) - Math.min(...thickness) > 20);
+    }
+    assert.equal(rockArches.length, 3);
+    const crownOffsets = [];
+    for (const mesh of rockArches) {
+      const spans = world.colliders.filter((c) =>
+        c.id.startsWith(mesh.name + "_"),
+      );
+      const widths = spans.map((c) => c.radius);
+      assert.ok(Math.max(...widths) > 1.8 * Math.min(...widths));
+      const p = mesh.geometry.attributes.position,
+        v = new THREE.Vector3();
+      spans.forEach((span, i) => {
+        for (let j = 0; j < 13; j++) {
+          assert.ok(
+            v.fromBufferAttribute(p, i * 13 + j).distanceTo(span.a) <=
+              span.radius + 0.001,
+          );
+          assert.ok(
+            v.fromBufferAttribute(p, (i + 1) * 13 + j).distanceTo(span.b) <=
+              span.radius + 0.001,
+          );
+        }
+      });
+      const highest = spans.reduce((a, b) => (a.a.y > b.a.y ? a : b)).a;
+      crownOffsets.push(
+        Math.round(highest.x - (spans[0].a.x + spans.at(-1).b.x) * 0.5),
+      );
+    }
+    assert.equal(new Set(crownOffsets).size, 3);
+  } finally {
+    world.dispose();
+  }
+});

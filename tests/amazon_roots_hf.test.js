@@ -159,7 +159,7 @@ test("normal river construction loads both root colors and releases both owned s
       o.colliders.filter((c) => c.kind === "flooded_root").length,
       976,
     );
-    assert.equal(o.colliders.length, 3496);
+    assert.equal(o.colliders.length, 3380);
     for (
       let i = 0;
       i < 100 &&

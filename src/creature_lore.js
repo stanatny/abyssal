@@ -203,6 +203,11 @@ export const CREATURE_LORE = [
     "River mother moves through root vaults and deep pools, resembling flood-carried timber from afar. Only when its long body undulates do branch shadows, ripples and scales separate. Rainforest travelers place it in the oldest backwater: an apparently empty place occupied by a serpent hiding within the landscape.",
   ],
   [
+    "mapinguari",
+    "水声忽然静下来，落在河里的枯叶却开始逆流。东汊浅滩上，两道抓痕陷在淤泥里，湿毛的肩峰缓缓探出浑水；等探险者听清那声低吼，腹口前的落叶已经散开。",
+    "A hush falls across the eastern shallows, yet dead leaves drift upstream. Two claw marks sink into the mud and a pair of shaggy shoulders rises from the murk. By the time an explorer hears the low growl, the leaves gathered in front of the belly mouth have scattered.",
+  ],
+  [
     "rootjaw",
     "根颚君王背上的骨棘像河床里露出的残根，宽阔前躯则把旧木阴影连成一片。传说中，它并不追逐每一条过路鱼，而等待闯入者误把它当作可以穿过的河底。裂颚张开的一刻，沉木般的轮廓才显露为活物。",
     "Rootjaw's dorsal spines resemble roots protruding from the riverbed, while its broad forebody merges with old timber shadows. In legend, it waits for a visitor to mistake its outline for a passable piece of river bottom. Only when the split jaws open does the timber-like shape reveal a living creature.",
