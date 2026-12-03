@@ -6,10 +6,6 @@ import {
   amazonSeabedHeight,
   AMAZON_WORLD,
 } from "./amazon_config.js";
-import {
-  seedRegionRiverDistance,
-  seedRiverBearing,
-} from "./amazon_seed_navigation.js";
 import { message } from "./i18n.js";
 
 export const SEED_RUN_RULES = Object.freeze({
@@ -46,7 +42,7 @@ export const SEED_RUN_GUIDE = Object.freeze({
   effect: "收集落果 · 在两处泥床播种",
   text: "洪水漫进亚马逊森林时，吃果实的鱼会把种子带往别处，种子可在退水后发芽。在游戏中，嫩苗出现表示播种成功。每次远征，东岸或西岸的一处果树会结果。跟随雷达果实标记，在水面下接住漂来的红果；错过一批可以等下一批。",
   counter:
-    "一簇红果有两份种子。带着种子沿航向游到对岸支流，进入播种河段后雷达会锁定积叶的位置。运送或播种时受击，剩余种子会掉在水中。跟随雷达游回去拾起，就能继续。在第一处对准落叶塞冲刺，冲开进水口，再到泥床上方按住缓游播种。第二处有回流：按住缓游稳住种子，看到水纹合拢就松手。失手仍可就地重试。用空格冲刺、K缓游，或用屏幕上的同名按钮。成长至30米、播种两处并击败四位领主可完成亚马逊远征。",
+    "一簇红果有两粒种子，携带数量会持续显示。小地图上的固定标记表示当前目的地，并显示水平距离和目标深度；它不是穿过林岛的直线路线。沿河道绕过林岛，前往远处对岸的播种区，再下潜到目标深度。第一处对准积叶进水口按冲刺，冲开后到泥床按住缓游播种。随后继续沿河道，把最后一粒带到第二处回流泥床。到达后按住缓游稳住种子，绿色水纹亮起时松开缓游，嫩苗长出才算完成。太早松手仍保留种子，可以重试。运送或播种时受击，未播种的种子会掉落；先按小地图的掉落标记游回拾取，再继续运送。用空格冲刺、K缓游，或用屏幕上的同名按钮。成长至30米、播种两处并击败四位领主可完成亚马逊远征。",
 });
 
 // 四条路线的落果水面、漂流带和播种水层按成年体长、八个朝向与实际河岸碰撞挑选。
@@ -142,9 +138,7 @@ export function createAmazonSeedRun(random = Math.random) {
     previousFruit = new THREE.Vector3(),
     relativeStart = new THREE.Vector3(),
     relativeEnd = new THREE.Vector3();
-  let nearBed = false,
-    regionDistance = 0;
-  const bearingVector = new THREE.Vector3();
+  let nearBed = false;
   const trail = Array.from({ length: 9 }, () => new THREE.Vector3());
   const looseSeed = new THREE.Vector3();
   const previousSwimmer = new THREE.Vector3();
@@ -200,10 +194,6 @@ export function createAmazonSeedRun(random = Math.random) {
       batch: 0,
       driftZ: 0,
     };
-    regionDistance = seedRegionRiverDistance(
-      state.destinationSide,
-      state.plug.z,
-    );
     fruit.copy(state.source);
     previousFruit.copy(fruit);
     nearBed = false;
@@ -439,29 +429,38 @@ export function createAmazonSeedRun(random = Math.random) {
       return close ? "missed" : undefined;
     }
   }
-  function hint() {
+  function hint(position) {
     if (!state || state.phase === "complete") return "";
     if (state.phase === "dropped") return "种子掉落 · 跟随雷达，游近种子拾回";
     if (state.phase === "travel")
-      return state.destinationSide > 0
-        ? "运送种子 · 沿航向前往东支流"
-        : "运送种子 · 沿航向前往西支流";
+      return "携带种子 · 沿河道绕过林岛，前往固定播种标记";
     if (state.phase === "plant") {
-      if (!state.plugCleared) return "落叶堵住进水口 · 对准叶塞冲刺";
+      if (!state.plugCleared) {
+        if (
+          position &&
+          position.distanceToSquared(state.plug) > rules.plugRadius ** 2
+        )
+          return "前往积叶进水口 · 沿河道游近，再下潜到目标深度";
+        return "落叶堵住进水口 · 对准叶塞按冲刺（空格）";
+      }
       if (state.planted === 0) {
         if (state.hold > 0)
           return message`种子沉入泥床 ${Math.min(99, Math.floor((100 * state.hold) / rules.slowSeconds))}% · 保持缓游`;
-        return "叶塞已开 · 到泥床上方按住缓游";
+        return nearBed
+          ? "位于第一处泥床 · 按住缓游（K）播种"
+          : "前往第一处泥床 · 沿河道游近，再下潜到目标深度";
       }
-      if (!nearBed) return "已播种 1/2 · 游向回流泥床";
+      if (!nearBed) return "携带最后一粒 · 沿河道前往终点，再下潜到目标深度";
       if (state.hold > 0) {
-        if (state.hold < rules.steadySeconds) return "稳住种子 · 继续按住缓游";
+        if (state.hold < rules.steadySeconds)
+          return "稳住最后一粒 · 继续按住缓游（K）";
         return calm()
-          ? "水纹合拢 · 现在松开缓游播种"
-          : "水流正急 · 保持缓游，等水纹合拢";
+          ? "绿色水纹亮起 · 现在松开缓游（K）播种"
+          : "按住缓游（K）· 等待绿色水纹亮起再松手";
       }
-      if (state.retryFlash > 0) return "种子仍在 · 按稳缓游，等水纹合拢再松手";
-      return "按住缓游稳住种子 · 水纹合拢时松手";
+      if (state.retryFlash > 0)
+        return "种子仍在 · 再按住缓游（K），绿环亮起时松手";
+      return "到达终点 · 按住缓游（K），绿环亮起时松手";
     }
     if (state.phase === "warning") return "果枝摇动 · 在水面下等候落果";
     if (state.phase === "drift") return "红果正在漂流 · 游近并触碰果簇";
@@ -484,14 +483,12 @@ export function createAmazonSeedRun(random = Math.random) {
     get calm() {
       return calm();
     },
-    bearing(position) {
-      return state?.phase === "travel"
-        ? seedRiverBearing(position, regionDistance, bearingVector)
-        : null;
+    get nearBed() {
+      return nearBed;
     },
     get target() {
-      if (!state || state.phase === "complete" || state.phase === "travel")
-        return null;
+      if (!state || state.phase === "complete") return null;
+      if (state.phase === "travel") return state.plug;
       if (state.phase === "dropped") return looseSeed;
       if (state.phase === "plant")
         return state.plugCleared ? state.beds[state.planted] : state.plug;

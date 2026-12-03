@@ -83,7 +83,6 @@ export function createMinimap(container) {
     <g class="minimap-waypoints"></g><g class="minimap-contacts"></g><g class="minimap-lords"></g>
     <path class="minimap-key-marker" visibility="hidden" d="M -2 -3 a 2 2 0 1 0 0 4 a 2 2 0 1 0 0 -4 M -.6 .5 L 3.4 4.5 M 2 3.1 L 3.5 1.6 M 3.3 4.4 L 4.8 2.9"/>
     <path class="minimap-home" d="M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z"/>
-    <path class="minimap-seed-bearing" visibility="hidden" d="M -3 -6.8 L 0 -10.8 L 3 -6.8 L 0 -8.1 Z"/>
     <g class="minimap-player"><circle r="4.8"/><path d="M 0 -4.5 L 3 3.5 L 0 2 L -3 3.5 Z"/></g>
     <g class="minimap-attitude">
       <path class="minimap-pitch-scale" d="M 86 33 V 65 M 83 33 H 89 M 84 41 H 88 M 82 49 H 90 M 84 57 H 88 M 83 65 H 89"/>
@@ -112,7 +111,6 @@ export function createMinimap(container) {
   const route = container.querySelector(".minimap-home-route");
   const playerMarker = container.querySelector(".minimap-player");
   const homeMarker = container.querySelector(".minimap-home");
-  const seedArrow = container.querySelector(".minimap-seed-bearing");
   const contactLayer = container.querySelector(".minimap-contacts");
   const lordLayer = container.querySelector(".minimap-lords");
   const homeLabel = container.querySelector(".minimap-home-label");
@@ -160,7 +158,6 @@ export function createMinimap(container) {
     playerMarker.setAttribute("visibility", "hidden");
     homeMarker.setAttribute("visibility", "hidden");
     homeMarker.classList.remove("is-dropped-seed");
-    seedArrow.setAttribute("visibility", "hidden");
     route.setAttribute("d", "");
     container.setAttribute(
       "aria-label",
@@ -439,7 +436,6 @@ export function createMinimap(container) {
         position,
         forward,
         spawn: rescueGuide ? rescueGuide.target : seedRun?.target || spawn,
-        travelBearing: travelling ? seedRun.bearing(position) : undefined,
         fallbackHeading: snapshot?.heading,
         world,
       });
@@ -452,10 +448,14 @@ export function createMinimap(container) {
           ? "掉落种子"
           : seekingLeafPlug
             ? "积叶"
-            : seedRun.state.phase === "plant"
-              ? "播种泥床"
-              : "落果岸";
-        snapshot.homeLabel = tr`${destination} ${snapshot.compassArrow} ${snapshot.horizontalDistance}m`;
+            : travelling
+              ? "播种河湾"
+              : seedRun.state.phase === "plant"
+                ? seedRun.state.planted === 1
+                  ? "终点泥床"
+                  : "播种泥床"
+                : "落果岸";
+        snapshot.homeLabel = tr`${destination} · ${snapshot.horizontalDistance}m`;
       }
       if (rescueGuide) {
         snapshot.homeLabel = rescueGuide.horizontalLabel;
@@ -507,16 +507,7 @@ export function createMinimap(container) {
         "transform",
         tr`translate(${player.x} ${player.y}) rotate(${degrees(heading)})`,
       );
-      seedArrow.setAttribute(
-        "visibility",
-        travelling && bearing !== null ? "visible" : "hidden",
-      );
-      if (travelling && bearing !== null)
-        seedArrow.setAttribute(
-          "transform",
-          `translate(${player.x} ${player.y}) rotate(${degrees(bearing)})`,
-        );
-      homeMarker.setAttribute("visibility", travelling ? "hidden" : "visible");
+      homeMarker.setAttribute("visibility", "visible");
       homeMarker.classList.toggle("is-dropped-seed", recoveringSeed);
       homeMarker.setAttribute(
         "d",
@@ -539,7 +530,7 @@ export function createMinimap(container) {
         );
       route.setAttribute(
         "d",
-        travelling || snapshot.nearby
+        seedRun?.target || snapshot.nearby
           ? ""
           : tr`M ${player.x} ${player.y} L ${home.x} ${home.y}`,
       );

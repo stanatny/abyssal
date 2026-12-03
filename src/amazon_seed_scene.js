@@ -358,10 +358,18 @@ export function createAmazonSeedScene(parent, resources) {
       const active =
         state.phase === "plant" &&
         state.planted === i &&
-        (i === 0 ? state.plugCleared : calm);
+        (i === 0 ? state.plugCleared : true);
       rim.visible = near && (active || rootAge < 2.4);
       if (rim.visible) {
-        rim.material.color.setHex(rooted ? 0xc1f395 : i ? 0x8ff0df : 0xe3d590);
+        // 回流泥床始终可见；只有当前真实可松手播种时才转绿，与HUD共用判定。
+        const ready =
+          i === 1 &&
+          run.nearBed &&
+          calm &&
+          state.hold >= SEED_RUN_RULES.steadySeconds;
+        rim.material.color.setHex(
+          rooted ? 0xc1f395 : i ? (ready ? 0x96edab : 0xe9c07a) : 0xe3d590,
+        );
         rim.material.opacity = rooted ? 0.9 * (1 - rootAge / 2.4) : 0.87;
         rim.position.y = rooted && !reducedMotion ? rootAge * 1.3 : 0;
       }

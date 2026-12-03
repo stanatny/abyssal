@@ -128,40 +128,34 @@ test("habitat radii use the exact coordinate scale for wide and tall worlds", ()
   }
 });
 
-test("a travel bearing reports the course around the river, without exposing a destination point or a distance", () => {
-  const position = { x: -312, y: -54, z: -447 };
-  const stateFor = (travelBearing, spawn = SPAWN, forward = NORTH) =>
-    getMinimapState({ position, spawn, forward, travelBearing });
-  for (const [x, z, name] of [
-    [0, -1, "北"],
-    [1, -1, "东北"],
-    [1, 0, "东"],
-    [1, 1, "东南"],
-    [0, 1, "南"],
-    [-1, 1, "西南"],
-    [-1, 0, "西"],
-    [-1, -1, "西北"],
-  ]) {
-    const state = stateFor({ x, z });
-    assert.equal(state.homeLabel, `航向 ${name}`);
-    assert.equal(state.depthLabel, "入区后定位");
-    assert.equal(state.home, null);
-    assert.equal(state.horizontalDistance, null);
-    assert.equal(state.ascent, null);
-    assert.equal(state.descent, null);
-    assert.equal(state.elevation, null);
-    assert.deepEqual(
-      state,
-      stateFor({ x: x * 125, z: z * 125 }, [220, -191, -700]),
-    );
-    assert.equal(
-      state.bearing,
-      stateFor({ x, z }, SPAWN, { x: 1, z: 0 }).bearing,
-    );
+test("a distant fixed destination preserves its chart position while showing real range and depth", () => {
+  const target = { x: 412, y: -160, z: -620 };
+  const positions = [
+    { x: -420, y: -6, z: -300 },
+    { x: 0, y: -28, z: 25 },
+    { x: 420, y: -80, z: -180 },
+  ];
+  const projected = projectMinimapPosition(target);
+  for (const position of positions) {
+    for (const forward of [
+      NORTH,
+      { x: 1, y: 0, z: 0 },
+      { x: 0, y: -1, z: 0 },
+    ]) {
+      const state = getMinimapState({ position, forward, spawn: target });
+      assert.deepEqual(state.home, projected);
+      assert.equal(
+        state.horizontalDistance,
+        Math.round(
+          Math.hypot(target.x - position.x, target.z - position.z) *
+            WORLD.displayDepthScale,
+        ),
+      );
+      assert.equal(
+        state.descent,
+        Math.round((position.y - target.y) * WORLD.displayDepthScale),
+      );
+      assert.notEqual(state.depthLabel, "入区后定位");
+    }
   }
-  const unknown = stateFor(null);
-  assert.equal(unknown.bearing, null);
-  assert.equal(unknown.home, null);
-  assert.equal(unknown.homeLabel, "寻找播种区");
-  assert.notEqual(stateFor(undefined).home, null);
 });

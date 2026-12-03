@@ -9,7 +9,10 @@ import {
 } from "../src/boss_rules.js";
 import { createPlayer } from "../src/simulation.js";
 import { WORLD } from "../src/world_config.js";
-import { setLanguage } from "../src/i18n.js";
+import { setLanguage, getLanguage } from "../src/i18n.js";
+import { createAmazonSeedRun } from "../src/amazon_seed_run.js";
+import { AMAZON_WORLD } from "../src/amazon_config.js";
+import { projectMinimapPosition } from "../src/minimap_rules.js";
 
 // 运行真实雷达，只替代 Node 不提供的 DOM 属性存储与 CSS 加载。
 class Element {
@@ -237,5 +240,62 @@ test("English radar names both geometric states and summary without untranslated
   assert.match(
     root.getAttribute("aria-label"),
     /Lord territories: 1 discovered, 1 defeated/,
+  );
+});
+
+test("the real seed radar keeps a fixed distant destination, depth and range instead of a bearing or overland line", (t) => {
+  const prior = getLanguage();
+  setLanguage("zh-CN");
+  t.after(() => setLanguage(prior));
+  const { root, map } = radar(t);
+  const run = createAmazonSeedRun(() => 0.1);
+  run.reset();
+  const position = run.state.source.clone();
+  const step = (dt, rest = {}) =>
+    run.step(dt, { player: {}, position, blocked: () => false, ...rest });
+  step(0.01);
+  step(2.4);
+  position.copy(run.fruit);
+  assert.equal(step(0.01, { mouthEnd: run.fruit.clone() }), "gathered");
+  const target = projectMinimapPosition(run.state.plug, AMAZON_WORLD);
+  const update = (forward) =>
+    map.update({
+      ...common,
+      position,
+      forward,
+      world: AMAZON_WORLD,
+      seedRun: run,
+    });
+  let view = update({ x: 0, y: 0, z: -1 });
+  assert.deepEqual(view.home, target);
+  assert.ok(view.horizontalDistance > 3000);
+  assert.match(view.homeLabel, /播种河湾/);
+  assert.doesNotMatch(view.homeLabel, /[↑↗→↘↓↙←↖]/);
+  assert.match(view.depthLabel, /下潜/);
+  assert.equal(
+    root.querySelector(".minimap-home").getAttribute("visibility"),
+    "visible",
+  );
+  assert.equal(root.querySelector(".minimap-home-route").getAttribute("d"), "");
+  const transform = root
+    .querySelector(".minimap-home")
+    .getAttribute("transform");
+  position.z += 30;
+  view = update({ x: 1, y: 0, z: 0 });
+  assert.deepEqual(view.home, target);
+  assert.equal(
+    root.querySelector(".minimap-home").getAttribute("transform"),
+    transform,
+  );
+  assert.equal(root.querySelector(".minimap-home-route").getAttribute("d"), "");
+  assert.equal(run.dropOnHit(position), "dropped");
+  view = update({ x: 0, y: 0, z: 1 });
+  assert.match(view.homeLabel, /掉落种子/);
+  assert.deepEqual(view.home, projectMinimapPosition(run.target, AMAZON_WORLD));
+  assert.equal(root.querySelector(".minimap-home-route").getAttribute("d"), "");
+  map.reset();
+  assert.equal(
+    root.querySelector(".minimap-home").getAttribute("visibility"),
+    "hidden",
   );
 });

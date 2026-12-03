@@ -1,3 +1,4 @@
+import { createAmazonSeedHud } from "./amazon_seed_hud.js";
 import {
   movementHudState,
   renderMovementHud,
@@ -123,6 +124,7 @@ import {
 } from "./lord_character_lock.js";
 import "./hud_adaptive.css";
 import "./europa_rescue_hud.css";
+import "./amazon_seed_hud.css";
 import { createCreature } from "./creatures.js";
 import { createVisualPipeline } from "./visual_pipeline.js";
 import { createLaunchTransition } from "./launch_transition.js";
@@ -1940,7 +1942,7 @@ function activeObjectiveHint() {
       : message`巢穴封印 ${quest.state.completed}/3 · ${phase} ${Math.ceil(quest.state.remaining)}秒`;
   }
   return (
-    ocean.seedRun?.hint() ||
+    ocean.seedRun?.hint(position) ||
     ocean.rescue?.hint(player) ||
     ocean.windTrial?.hint() ||
     expeditionObjectiveHint(objectiveState, player)
@@ -1952,6 +1954,7 @@ let keyNavigationNoticeUntil = 0;
 const waterwheelUI = createWaterwheelUI();
 const tideUI = createTideUI();
 const rescueNavigationUI = createEuropaRescueNavigation($("hud"));
+const amazonSeedHud = createAmazonSeedHud($("hud"));
 let currentNotification = "";
 let notificationStartedAt = -Infinity;
 let bossHudEntry = null;
@@ -2005,6 +2008,7 @@ function handleEuropaRescueEvents(events) {
   notify(notice.source, notice.duration);
 }
 function resetExpedition(preserveWorld = false) {
+  amazonSeedHud.reset();
   rescueNavigationUI.hide();
   titanCollapseRemaining = 0;
   titanRockWarningKey = null;
@@ -4683,7 +4687,8 @@ function updateHud() {
     ocean.seedRun.state.phase !== "complete" &&
     (!nursery || ocean.seedRun.state.phase !== "seek")
   )
-    $("objective").textContent = t(ocean.seedRun.hint());
+    $("objective").textContent = t(ocean.seedRun.hint(position));
+  amazonSeedHud.update(ocean.seedRun, position, activeWorld());
   const rescue = ocean.rescue;
   const rescueNavigation = rescue?.navigation(position);
   rescueNavigationUI.update(rescueNavigation, {
@@ -5314,7 +5319,7 @@ function frame(now) {
         notify("果岸传来沙沙声 · 靠近水面的涟漪", 3);
       }
       if (event === "gathered") {
-        notify("接到两份种子 · 跟随雷达航向，运往对岸支流", 5);
+        notify("接到两粒种子 · 按固定播种标记运往远处对岸", 5);
         audio.quest("key");
       }
       if (event === "dropped")
@@ -5322,7 +5327,7 @@ function frame(now) {
       if (event === "recovered") {
         notify(
           ocean.seedRun.state.phase === "travel"
-            ? "捡回种子 · 继续沿航向前往对岸"
+            ? "捡回种子 · 继续前往小地图的固定播种标记"
             : "捡回种子 · 继续前往播种点",
           4,
         );
@@ -5330,7 +5335,7 @@ function frame(now) {
       }
       if (event === "missed") notify("这批果实漂走了 · 留在果岸等下一批", 3);
       if (event === "located") {
-        notify("进入播种河湾 · 雷达已锁定积叶进水口", 5);
+        notify("进入播种河湾 · 按目标深度下潜，寻找积叶进水口", 5);
         audio.quest("key");
       }
       if (event === "opened") {
@@ -5338,9 +5343,9 @@ function frame(now) {
         audio.quest("mechanism");
       }
       if (event === "washed")
-        notify("种子仍在 · 按住缓游稳住，等水纹平静再松开", 2);
+        notify("种子仍在 · 按住缓游（K），绿环亮起时松手", 2);
       if (event === "planted") {
-        notify("第一株嫩苗扎根 · 去第二处泥床，留意水纹", 4);
+        notify("已播种 1/2 · 最后一粒已标记终点，沿河道继续运送", 4);
         audio.quest("mechanism");
       }
       if (event === "restored") {
@@ -5526,6 +5531,8 @@ function frame(now) {
       updateHud();
       uiClock = 0;
     }
+    // 携种与绿环动作提示逐帧同步；通用HUD仍保留原有节流，避免受击后慢一拍。
+    amazonSeedHud.update(ocean.seedRun, position, activeWorld());
     updateTorpedoAim();
     if (player.dead && mode !== "titan_collapse") showOverlay("dead");
     else if (player.won) showOverlay("won");

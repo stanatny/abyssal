@@ -1,0 +1,200 @@
+/* 只在携种任务激活时替换普通目标；成长、时间与所有操控按钮保持原位置。 */
+#amazon-seed-hud[hidden],
+#amazon-seed-hud [hidden] {
+  display: none !important;
+}
+#amazon-seed-hud {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #e6eee2;
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+#hud #amazon-seed-hud .seed-hud-summary {
+  color: #e6c990;
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+#hud #amazon-seed-hud .seed-hud-target {
+  display: block;
+  min-height: 0;
+  color: #eff5dd;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+#amazon-seed-hud .seed-hud-distance {
+  color: #b6d1ca;
+  font-size: 10px;
+}
+#amazon-seed-hud .seed-hud-action {
+  color: #e7eee5;
+}
+#amazon-seed-hud .seed-hud-timing {
+  display: grid;
+  gap: 5px;
+  margin-top: 2px;
+  padding: 6px 7px;
+  border: 1px solid #d8ab5d7d;
+  border-left: 3px solid #dfb36a;
+  border-radius: 4px;
+  background: #34291bc9;
+  color: #f3d295;
+  font-size: 10px;
+  line-height: 1.3;
+}
+#amazon-seed-hud[data-ready="true"] .seed-hud-timing {
+  border-color: #91dca5;
+  background: #103c2af2;
+  color: #d4ffda;
+  font-weight: 600;
+}
+#amazon-seed-hud .seed-hud-meter {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #040d0b80;
+}
+#amazon-seed-hud .seed-hud-fill {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+/* 近床时计时框已给出完整动作，避免重复两遍等绿环/松手指令撑高卡片。 */
+#amazon-seed-hud[data-step="final-eddy"]:has(.seed-hud-timing:not([hidden]))
+  .seed-hud-action {
+  display: none;
+}
+#hud
+  .mission:has(#amazon-seed-hud:not([hidden]))
+  > :is(#objective, .mission-label) {
+  display: none;
+}
+#hud .mission:has(#amazon-seed-hud:not([hidden])) {
+  /* 手机概况原为relative网格项；明确脱离该网格，以视口作为任务定位基准。 */
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  transform: none;
+  left: auto;
+  right: 40px;
+  top: 92px;
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  height: auto;
+  padding: 10px 12px;
+}
+#hud:has(#amazon-seed-hud:not([hidden])) #minimap {
+  position: fixed;
+  bottom: auto;
+  top: 342px;
+}
+/* 任务读数已占用右列；隐藏辅助声纳文字面板，不改变声纳按钮或技能。 */
+#hud:has(#amazon-seed-hud:not([hidden])) #sonar-panel {
+  display: none;
+}
+@media (max-width: 700px) and (min-height: 501px) {
+  #hud .mission:has(#amazon-seed-hud:not([hidden])) {
+    top: calc(190px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    width: auto;
+    padding: 8px 10px;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #minimap {
+    top: calc(404px + env(safe-area-inset-top));
+    right: 12px;
+    left: auto;
+    width: 100px;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #combat-status {
+    position: fixed;
+    inset: auto;
+    top: calc(404px + env(safe-area-inset-top));
+    left: 12px;
+    right: 132px;
+    width: auto;
+    transform: none;
+  }
+}
+/* 短竖屏压缩次要排版，仍把指令、雷达和警报放在操控区上方。 */
+@media (max-width: 700px) and (min-height: 501px) and (max-height: 700px) {
+  #hud .mission:has(#amazon-seed-hud:not([hidden])) {
+    top: calc(176px + env(safe-area-inset-top));
+    padding: 6px 9px;
+  }
+  #amazon-seed-hud {
+    gap: 3px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  #hud #amazon-seed-hud .seed-hud-target {
+    font-size: 12px;
+  }
+  #amazon-seed-hud .seed-hud-timing {
+    padding: 4px 6px;
+    font-size: 9px;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #minimap,
+  #hud:has(#amazon-seed-hud:not([hidden])) #combat-status {
+    top: calc(348px + env(safe-area-inset-top));
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #minimap {
+    width: 88px;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #minimap .minimap-caption {
+    display: none;
+  }
+}
+/* 矮横屏把小海图放在任务卡下方的中列，避开两侧摇杆与底部生存/技能控件。 */
+@media (min-width: 501px) and (max-height: 500px) {
+  #hud .mission:has(#amazon-seed-hud:not([hidden])) {
+    top: 58px;
+    left: clamp(116px, 22vw, 180px);
+    right: auto;
+    width: min(280px, calc(100vw - 260px));
+    padding: 6px 8px;
+  }
+  #amazon-seed-hud {
+    gap: 2px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  #hud #amazon-seed-hud .seed-hud-target {
+    font-size: 11px;
+  }
+  #hud #amazon-seed-hud :is(.seed-hud-summary, .seed-hud-distance) {
+    font-size: 9px;
+  }
+  #amazon-seed-hud .seed-hud-timing {
+    padding: 3px 5px;
+    margin-top: 0;
+    font-size: 9px;
+  }
+  #amazon-seed-hud .seed-hud-meter {
+    display: none;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #combat-status {
+    position: fixed;
+    top: 58px;
+    left: calc(clamp(116px, 22vw, 180px) + min(280px, 100vw - 260px) + 12px);
+    right: 12px;
+    width: auto;
+    transform: none;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #minimap {
+    top: 218px;
+    left: calc(clamp(116px, 22vw, 180px) + min(280px, 100vw - 260px) - 82px);
+    right: auto;
+    width: 82px;
+  }
+  #hud:has(#amazon-seed-hud:not([hidden])) #minimap .minimap-caption {
+    display: none;
+  }
+}

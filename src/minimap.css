@@ -174,14 +174,6 @@
   paint-order: stroke;
 }
 
-.minimap-seed-bearing {
-  fill: #ffe09c;
-  stroke: #233b33;
-  stroke-width: 1.15;
-  stroke-linejoin: round;
-  paint-order: stroke;
-}
-
 .minimap-player circle {
   fill: #b8fff215;
 }

@@ -15,6 +15,10 @@ import {
   amazonSurfaceHeight,
 } from "../src/amazon_config.js";
 import { t } from "../src/i18n.js";
+import {
+  seedRiverBearing,
+  seedRegionRiverDistance,
+} from "../src/amazon_seed_navigation.js";
 
 function setup(values = [0.2, 0.2, 0.1, 0.9]) {
   let n = 0;
@@ -80,7 +84,7 @@ test("both moving mouth contact and rear squid arms can catch fruit, but not thr
   position.y = y;
   assert.equal(step(0.01, { armStart: a, armEnd: b }), "gathered");
   assert.equal(run.state.phase, "travel");
-  assert.equal(run.target, null);
+  assert.equal(run.target, run.state.plug);
   assert.equal(run.state.planted, 0);
 });
 
@@ -92,7 +96,7 @@ test("the destination river locks once in water from any approach, without a way
     const x = amazonChannels(plug.z).find(
       (c) => c.side === destinationSide,
     ).center;
-    assert.equal(run.target, null);
+    assert.equal(run.target, run.state.plug);
     position.set(-x, depth, plug.z);
     assert.equal(step(0.1), undefined);
     position.set(x, depth, plug.z - 3 * rules.regionReach);
@@ -107,7 +111,6 @@ test("the destination river locks once in water from any approach, without a way
     assert.equal(step(0), undefined);
     assert.equal(step(0.1), "located");
     assert.equal(run.target, plug);
-    assert.equal(run.bearing(position), null);
     position.copy(run.state.source);
     assert.equal(step(0.1), undefined);
     assert.equal(run.target, plug);
@@ -116,21 +119,21 @@ test("the destination river locks once in water from any approach, without a way
   }
 });
 
-test("bearings recover after choosing another lagoon, taking an underwater crossing or swimming beyond the region", () => {
+test("the delivery destination stays fixed across route choices, headings and depth changes", () => {
   for (const bank of [0.1, 0.9]) {
     const { run, position, acquire } = setup([bank, 0.1, 0.1]);
     acquire();
-    const { destinationSide, plug } = run.state;
-    position.set(0, -28, AMAZON_LAYOUT.minRouteZ);
-    assert.ok(run.bearing(position).x * destinationSide > 0.95);
-    // 玩家自行穿过林岛的深水横河，抵达对侧后应沿该支流向目的河段折返。
-    for (const z of [-970, -170]) {
-      const c = amazonChannels(z).find((c) => c.side === destinationSide);
-      position.set(c.center, -62, z);
-      const bearing = run.bearing(position);
-      assert.ok(bearing.z * Math.sign(plug.z - z) > 0.4);
-      assert.equal(run.target, null);
+    const target = run.state.plug.clone();
+    for (const p of [
+      [0, -28, AMAZON_LAYOUT.minRouteZ],
+      [-420, -80, -970],
+      [420, -28, -170],
+    ]) {
+      position.set(...p);
+      assert.ok(run.target.equals(target));
+      assert.equal(run.state.phase, "travel");
     }
+    assert.equal(typeof run.bearing, "undefined");
   }
 });
 
@@ -292,10 +295,14 @@ test("all four forest courses stay in water, use distinct nearby beds and transl
   checkHint();
 });
 
-test("each coarse bearing guides an adult around the island to a reachable plug and two silt beds", async () => {
+test("each fixed destination retains an adult-clear river route to the plug and both silt beds", async () => {
   const { createAmazonOcean } = await import("../src/amazon_ocean.js");
-  const { isPositionBlocked, bodyRadius } = await import("../src/collision.js");
+  const { isPositionBlocked, bodyRadius, castBodySegment, resolveMotion } =
+    await import("../src/collision.js");
   const { bodyTerrainFloor } = await import("../src/terrain_contact.js");
+  const { queryStaticColliders } = await import(
+    "../src/static_collider_grid.js"
+  );
   const ocean = createAmazonOcean(new THREE.Group());
   try {
     const colliders = [...ocean.navigationColliders, ...ocean.barriers];
@@ -337,8 +344,15 @@ test("each coarse bearing guides an adult around the island to a reachable plug 
         let travel = 0,
           southernZ = position.z;
         while (run.state.phase === "travel" && travel < 2300) {
-          assert.equal(run.target, null);
-          const direction = run.bearing(position);
+          assert.equal(run.target, run.state.plug);
+          const direction = seedRiverBearing(
+            position,
+            seedRegionRiverDistance(
+              run.state.destinationSide,
+              run.state.plug.z,
+            ),
+            new THREE.Vector3(),
+          );
           assert.equal(direction.y, 0);
           assert.ok(Math.abs(1 - direction.length()) < 1e-6);
           passable(position, direction);
@@ -354,6 +368,96 @@ test("each coarse bearing guides an adult around the island to a reachable plug 
         const samples = Math.ceil(plug.distanceTo(beds[0]) * 4);
         for (let i = 0; i <= samples; i++)
           passable(plug.clone().lerp(beds[0], i / samples), downstream);
+
+        // 两床的直线会穿过弯道泥脊；保留原坐标，实际先入中槽、升到开放上层再缓降。
+        const centre = (z) =>
+          amazonChannels(z).find((channel) => channel.side === -side).center;
+        const [firstBed, finalBed] = beds;
+        const finalLeg = [
+          firstBed.clone(),
+          new THREE.Vector3(centre(firstBed.z), firstBed.y + 12, firstBed.z),
+          new THREE.Vector3(centre(firstBed.z), -28, firstBed.z),
+        ];
+        const bends = Math.ceil(Math.abs(finalBed.z - firstBed.z) / 8);
+        for (let i = 1; i <= bends; i++) {
+          const z = THREE.MathUtils.lerp(firstBed.z, finalBed.z, i / bends);
+          finalLeg.push(new THREE.Vector3(centre(z), -28, z));
+        }
+        finalLeg.push(
+          new THREE.Vector3(centre(finalBed.z), finalBed.y + 12, finalBed.z),
+          finalBed.clone(),
+        );
+        let previousForward = downstream;
+        let sweptDistance = 0;
+        for (let segment = 1; segment < finalLeg.length; segment++) {
+          const from = finalLeg[segment - 1];
+          const to = finalLeg[segment];
+          const forward = to.clone().sub(from).normalize();
+          const fromRotation = new THREE.Quaternion().setFromUnitVectors(
+            new THREE.Vector3(0, 0, -1),
+            previousForward,
+          );
+          const toRotation = new THREE.Quaternion().setFromUnitVectors(
+            new THREE.Vector3(0, 0, -1),
+            forward,
+          );
+          const turnSteps = Math.max(
+            1,
+            Math.ceil(fromRotation.angleTo(toRotation) / (Math.PI / 36)),
+          );
+          // 转向也检查完整身体，不能以窄鼻端射线或到点后瞬间改朝向代替通行。
+          for (let i = 0; i <= turnSteps; i++)
+            passable(
+              from,
+              new THREE.Vector3(0, 0, -1).applyQuaternion(
+                fromRotation.clone().slerp(toRotation, i / turnSteps),
+              ),
+            );
+          const dimensions = {
+            length: (30 * 0.52) / 0.42,
+            radius: bodyRadius(30),
+            forward,
+          };
+          const options = {
+            ...dimensions,
+            colliders: (a, b, queryDimensions) =>
+              queryStaticColliders(colliders, a, b, queryDimensions),
+            floorHeight: (x, z) =>
+              bodyTerrainFloor(x, z, {
+                ...dimensions,
+                heightAt: ocean.heightAt,
+                margin: 0.64,
+              }),
+            bounds: { ...AMAZON_WORLD, maxY: AMAZON_WORLD.surfaceY - 0.5 },
+          };
+          const steps = Math.ceil(from.distanceTo(to) / 0.75);
+          let previous = from;
+          for (let i = 1; i <= steps; i++) {
+            const point = from.clone().lerp(to, i / steps);
+            const context = JSON.stringify({ side, variant, segment, i });
+            passable(point, forward);
+            assert.equal(
+              castBodySegment(previous, point, options),
+              null,
+              context,
+            );
+            const resolved = resolveMotion(previous, point, options);
+            assert.equal(resolved.stuck, false, context);
+            assert.ok(
+              new THREE.Vector3(
+                resolved.position.x,
+                resolved.position.y,
+                resolved.position.z,
+              ).distanceTo(point) < 1e-5,
+              `${context}: route must not rely on terrain projection or collision recovery`,
+            );
+            sweptDistance += previous.distanceTo(point);
+            previous = point;
+          }
+          previousForward = forward;
+        }
+        assert.ok(sweptDistance > 350 && sweptDistance < 450);
+        assert.ok(finalLeg.at(-1).equals(finalBed));
       }
   } finally {
     ocean.dispose();
@@ -378,7 +482,6 @@ test("a hit drops cargo only while carrying, emits one event, and permits return
   assert.equal(marker.x, origin.x);
   assert.equal(marker.y, origin.y);
   assert.equal(run.state.phase, "dropped");
-  assert.equal(run.bearing(position), null);
   assert.match(run.hint(), /掉落/);
   assert.equal(run.dropOnHit(origin), undefined);
   assert.ok(run.target.equals(marker));
@@ -393,8 +496,7 @@ test("a hit drops cargo only while carrying, emits one event, and permits return
   position.copy(marker);
   assert.equal(step(0.01, { blocked: () => true }), undefined);
   assert.equal(step(0.01), "recovered");
-  assert.equal(run.target, null);
-  assert.ok(run.bearing(position));
+  assert.equal(run.target, run.state.plug);
   assert.equal(step(0.01), undefined);
   assert.equal(run.state.planted, 0);
 });
