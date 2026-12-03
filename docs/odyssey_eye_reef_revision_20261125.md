@@ -1,5 +1,7 @@
 # Odyssey eye counter and reef-pressure revision — 2026-11-25
 
+Territory follow-up (2026-12-02): the former spherical activation volume is superseded by the [lord distribution review](lord_distribution_20261202.md). The western-cliff ellipsoid preserves long-range boulders while separating transit and the crab arena. The earlier evidence below remains historical.
+
 ## Local checkpoint — 2026-11-26
 
 The player explicitly authorizes a local checkpoint of this delivered candidate and the accumulated Four Winds implementation on `feat/odyssey-map-expansion`. That instruction supersedes the historical no-commit labels below for this accepted scope. The1,626 production/script inputs match candidate `6b1bc9cb3895fbed`; this checkpoint changes only the authorization/status documentation in addition to recording the previously delivered work. Its identity is available in Git history and the ignored checkpoint receipt. The candidate preview, formal main, version, Amazon checkout, services and archives remain as delivered. Push, main merge and formal publication remain outside this authorization. Verification below records the actual earlier runs; a local commit does not claim those were newly rerun.

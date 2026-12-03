@@ -33,29 +33,30 @@ import {
 const roster = getRegionSpecies("bermuda"),
   expected = {
     sperm_whale: [
-      [-380, -83, -480],
-      [-190, -93, -520],
+      [-295, -83, -500],
+      [-105, -93, -540],
       [-365, -400, -680],
-      [190, -480, -1150],
+      [250, -480, -1070],
+      [150, -500, -1600],
     ],
     pliosaur: [
       [-305, -415, -850],
-      [200, -435, -1160],
+      [260, -435, -1080],
     ],
-    megalodon: [[180, -525, -1080]],
+    megalodon: [[240, -525, -1000]],
     livyatan: [
       [-190, -98, -420],
       [-385, -390, -800],
-      [180, -470, -1200],
+      [240, -470, -1120],
     ],
     ichthyotitan: [
       [-235, -33, -495],
       [-300, -380, -775],
-      [215, -470, -1125],
+      [275, -470, -1045],
     ],
   };
 
-test("After excluding approved shoal density, the lord followup moves exactly thirteen slots and retains every other catalogue byte", () => {
+test("After excluding approved shoal density, the lord followup moves exactly fourteen slots and retains every other catalogue byte", () => {
   const prior = restoreBermudaLordHomeBaseline(roster);
   assert.equal(
     createHash("sha256").update(JSON.stringify(prior)).digest("hex"),
@@ -68,7 +69,7 @@ test("After excluding approved shoal density, the lord followup moves exactly th
   let changed = 0;
   for (const [kind, homes] of Object.entries(expected)) {
     const species = roster.find((s) => s.kind === kind);
-    assert.equal(species.bermudaLordSiteRevision, "east_mayan_20261122");
+    assert.equal(species.bermudaLordSiteRevision, "transit_clearance_20261202");
     assert.deepEqual(species.spawnAnchors.slice(0, homes.length), homes);
     changed += homes.length;
     for (const home of homes) {
@@ -76,9 +77,8 @@ test("After excluding approved shoal density, the lord followup moves exactly th
       assert.ok(-home[1] >= species.depthMin && -home[1] <= species.depthMax);
     }
   }
-  assert.equal(changed, 13);
+  assert.equal(changed, 14);
   for (const [kind, index, home] of [
-    ["sperm_whale", 4, [120, -500, -1600]],
     ["megalodon", 1, [340, -615, -1540]],
     ["livyatan", 3, [220, -520, -1680]],
     ["ichthyotitan", 3, [175, -595, -1615]],

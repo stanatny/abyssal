@@ -20,6 +20,10 @@ import {
 import { createPenglaiGuardianLandmarks } from "./penglai_guardian_landmarks.js";
 import { guardianLandmarkReserved } from "./penglai_landmark_sites.js";
 import { createPenglaiBixi } from "./penglai_bixi.js";
+import {
+  createPenglaiPondweedSteps,
+  penglaiLotusPondweedSeeds,
+} from "./penglai_pondweed.js";
 import { terrainMeshHeight } from "./terrain_mesh_height.js";
 import {
   PENGLAI_SUMMIT_ROUTES,
@@ -81,6 +85,7 @@ export function* createPenglaiOceanSteps(parent) {
     skyIslands,
     skyHazards,
     bixi,
+    pondweed,
     templePlaque;
   const material = (key, color, extra = {}) =>
     mats[key] ??
@@ -790,6 +795,9 @@ export function* createPenglaiOceanSteps(parent) {
         side: THREE.DoubleSide,
       }),
       lotusBloom = createPenglaiGardenAsset("lotus_bloom", keep);
+    const lotusWaterAnchors = [],
+      pondweedSites = [],
+      pondweedStones = [];
     let leaves = 0,
       blooms = 0;
     for (let j = 0; j < 150; j++) {
@@ -797,6 +805,7 @@ export function* createPenglaiOceanSteps(parent) {
         z = 115 - ((j * 17) % 320),
         bottom = penglaiHeightAt(x, z);
       if (bottom > -8) continue;
+      lotusWaterAnchors.push({ j, x, z });
       const top = 4.35 + (j % 4) * 0.18;
       emit(lotusLeaf, lotusLeafMaterial, x, top, z, 2, 1.8, 2, 0, j);
       emit(column, leaf, x, (bottom + top) / 2, z, 0.1, top - bottom, 0.1);
@@ -850,22 +859,24 @@ export function* createPenglaiOceanSteps(parent) {
         0,
         j,
       );
-      if (j % 3 === 0)
-        for (let k = 0; k < 5; k++)
-          emit(
-            column,
-            leaf,
-            x + k * 0.5,
-            y + 3 + k * 0.3,
-            z,
-            0.12,
-            5 + k,
-            0.12,
-            0,
-            0,
-            0.14 * Math.sin(j + k),
-          );
+      const stoneSite = { j, x, z, sx: 3 + (j % 4), sz: 3 + ((j * 3) % 5) };
+      pondweedStones.push(stoneSite);
+      if (j % 3 === 0) pondweedSites.push(stoneSite);
     }
+    pondweed = yield* createPenglaiPondweedSteps(root, keep, {
+      sites: [
+        ...penglaiLotusPondweedSeeds(lotusWaterAnchors),
+        ...pondweedSites,
+      ],
+      stones: pondweedStones,
+      groundAt: renderedGround,
+    });
+    root.userData.pondweed = pondweed.stats;
+    const prepareGround = root.userData.prepareMaterials;
+    root.userData.prepareMaterials = async (options) =>
+      (
+        await Promise.all([prepareGround(options), pondweed.prepare(options)])
+      ).every(Boolean);
     for (const peak of PENGLAI_PEAKS)
       for (let j = 0; j < 18; j++) {
         const a = j * 2.399,
@@ -1158,6 +1169,7 @@ export function* createPenglaiOceanSteps(parent) {
         // 天幕随相机平移，最高空域与边角朝向也保持在球内。
         sky.position.copy(cameraPosition);
         time.value = t;
+        pondweed.update(t, cameraPosition, highQuality, reducedMotion);
         ward.update(t, position);
         bixi.update();
         templePlaque.update();

@@ -1,4 +1,8 @@
 export const UI_EN = Object.freeze({
+  已发现领主据点: "Discovered lord territory",
+  已击败领主据点: "Defeated lord territory",
+  "领主据点：已发现 {0}，已击败 {1}":
+    "Lord territories: {0} discovered, {1} defeated",
   冲刺中: "Sprinting",
   恢复中: "Recovering",
   正在冲刺: "Sprinting",
@@ -49,8 +53,8 @@ export const UI_EN = Object.freeze({
   "通关角色 · {0}": "Completed with · {0}",
   游览底部彩蛋: "Explore the Bottom Refuge",
   返回结算: "Back to Results",
-  "通关后游览 · 菠萝屋与招手海绵 · 用暂停键返回结算":
-    "Refuge exploration · Pineapple house and waving sponge · Pause to return to results",
+  "通关后游览 · 深海海盗宝藏 · 用暂停键返回结算":
+    "Refuge exploration · Deep-sea pirate hoard · Pause to return to results",
   "深潜 ×{0}": "Deep ×{0}",
 
   "幼年先在安全浅滩吃鱼群；幼年深潜会急剧消耗饱食。长大后更能适应深海，但小鱼补给会衰减，要寻找大型猎物，吃饱再挑战领主。":
@@ -378,7 +382,7 @@ export const UI_EN = Object.freeze({
     "Reach 30m and earn an abyssal mark to win.",
   "耳机体验更佳 · 推荐电脑全屏游玩":
     "Best with headphones · Desktop fullscreen recommended",
-  "海洋远征 / v0.11.35": "Ocean Expeditions / v0.11.35",
+  "海洋远征 / v0.11.36": "Ocean Expeditions / v0.11.36",
   生存状态: "Survival status",
   深度: "Depth",
   "m / 深度": "m / depth",

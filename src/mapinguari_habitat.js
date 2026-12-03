@@ -15,15 +15,89 @@ const localAim = new THREE.Vector3();
 const inverse = new THREE.Quaternion();
 const bankSample = new THREE.Vector3();
 const previousSample = new THREE.Vector3();
+const clearanceSample = new THREE.Vector3();
+const clearanceRotation = new THREE.Quaternion();
 
-function bankPose(motion, heightAt, fraction, out) {
+// 头胸、分开的双腿和尾部均按真实蒙皮取分格下包络，不能只检查根节点脚底。
+function prepareBankClearance(entry) {
+  const skin = entry.mesh.userData.hfRig?.mesh;
+  if (!skin) return [];
+  entry.mesh.updateMatrixWorld(true);
+  skin.skeleton.update();
+  const transform = new THREE.Matrix4()
+    .copy(entry.mesh.matrixWorld)
+    .invert()
+    .multiply(skin.matrixWorld);
+  const cells = new Map();
+  for (const index of new Set(skin.userData.lordCoreParts.flat())) {
+    skin.getVertexPosition(index, clearanceSample).applyMatrix4(transform);
+    clearanceSample.multiplyScalar(entry.state.species.length);
+    const key = `${Math.floor(clearanceSample.x / 4)}/${Math.floor(clearanceSample.z / 4)}`;
+    if (!cells.has(key)) cells.set(key, new THREE.Box3());
+    cells.get(key).expandByPoint(clearanceSample);
+  }
+  const supports = [];
+  // 胸肩的划水/伸爪动画在离水时继续变化，保留六个百分点体长的空间摆动余量。
+  const padding = entry.state.species.length * 0.06;
+  for (const box of cells.values())
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        supports.push({
+          x: sx < 0 ? box.min.x : box.max.x,
+          y: box.min.y,
+          z: sz < 0 ? box.min.z : box.max.z,
+          padding,
+          sx,
+          sz,
+        });
+  return supports;
+}
+
+function bankPose(motion, heightAt, fraction, out, currentRotation) {
   out.lerpVectors(motion.from, motion.points[1], fraction);
   const floor = heightAt(out.x, out.z);
   const depth = AMAZON_FLOOD_PERCH.swim[1] - floor;
   const pitch = SWIM_PITCH * THREE.MathUtils.smoothstep(depth, 6, 28);
   const sole =
     motion.foot * (Math.cos(pitch) + 0.24 * Math.abs(Math.sin(pitch)));
-  out.y = Math.max(motion.from.y, floor + sole);
+  const groundedY = Math.max(motion.from.y, floor + sole);
+  out.y = groundedY;
+  clearanceRotation
+    .copy(motion.climbHeading)
+    .multiply(pitchRotation.setFromAxisAngle(RIGHT, pitch));
+  // 全身上到平坦泥台后平滑收掉动态余量，落脚仍回到原来的真实岸顶锚点。
+  const margin = 1 - THREE.MathUtils.smoothstep(fraction, 0.68, 1);
+  for (const support of motion.bankClearance) {
+    const x = support.x + support.sx * support.padding * margin,
+      y = support.y - support.padding * margin,
+      z = support.z + support.sz * support.padding * margin;
+    clearanceSample.set(x, y, z).applyQuaternion(clearanceRotation);
+    const surface = heightAt(
+      out.x + clearanceSample.x,
+      out.z + clearanceSample.z,
+    );
+    out.y = Math.max(out.y, surface - clearanceSample.y);
+    if (currentRotation) {
+      clearanceSample.set(x, y, z).applyQuaternion(currentRotation);
+      const turningSurface = heightAt(
+        out.x + clearanceSample.x,
+        out.z + clearanceSample.z,
+      );
+      out.y = Math.max(out.y, turningSurface - clearanceSample.y);
+    }
+  }
+  // 最后两成已完全进入平坦泥台，收回起爬时的腿部摆动包络，避免脚掌停在空中。
+  out.y = THREE.MathUtils.lerp(
+    out.y,
+    groundedY,
+    THREE.MathUtils.smoothstep(fraction, 0.8, 1),
+  );
+  // 起爬最初仍在平缓水下搁板内，连续接入全身余量，不能在转场首帧原地上弹。
+  out.y = THREE.MathUtils.lerp(
+    motion.from.y,
+    out.y,
+    THREE.MathUtils.smoothstep(fraction, 0, 0.12),
+  );
   return pitch;
 }
 
@@ -65,9 +139,12 @@ export function resetMapinguariHabitat(entry, heightAt) {
     elapsed: 0,
     transit: false,
     landed: false,
+    plantFeet: false,
     splash: 0,
     foot,
-    climbDistances: new Float32Array(65),
+    climbDistances: new Float32Array(129),
+    bankClearance: [],
+    climbHeading: new THREE.Quaternion(),
     heading: new THREE.Vector3(-1, 0, 0),
   };
   entry.mesh.position.copy(water);
@@ -104,22 +181,34 @@ export function stepMapinguariHabitat(
     motion.transit = true;
     motion.elapsed = 0;
     motion.from.copy(mesh.position);
-    if (stage === 0) measureBankClimb(motion, heightAt);
-    else event = stage === 1 ? "shoreLeap" : "branchDive";
+    if (stage === 0) {
+      motion.bankClearance = prepareBankClearance(entry);
+      heading.subVectors(motion.points[1], motion.from);
+      motion.climbHeading.setFromAxisAngle(
+        UP,
+        Math.atan2(-heading.x, -heading.z),
+      );
+      measureBankClimb(motion, heightAt);
+    } else event = stage === 1 ? "shoreLeap" : "branchDive";
     state.habitat = "crossing";
   }
-  let pitch = stage === 0 ? SWIM_PITCH : 0;
+  let pitch = stage === 0 ? SWIM_PITCH : 0,
+    plantFeet = false;
   if (motion.transit) {
     const next = (stage + 1) % path.length;
     const t = Math.min(1, motion.elapsed / durations[stage]);
     const eased = t * t * (3 - 2 * t);
     mesh.position.lerpVectors(motion.from, motion.points[next], eased);
     if (stage === 0) {
+      const fraction = climbFraction(motion, eased);
+      // 末段脚掌已到泥台，统一步态调用改用原模型的站稳姿态。
+      plantFeet = fraction >= 0.8;
       pitch = bankPose(
         motion,
         heightAt,
-        climbFraction(motion, eased),
+        fraction,
         mesh.position,
+        mesh.quaternion,
       );
     } else if (stage === 1) {
       mesh.position.y += Math.sin(Math.PI * t) * 22;
@@ -166,6 +255,7 @@ export function stepMapinguariHabitat(
     )
       target.copy(entry.lockTarget);
   }
+  motion.plantFeet = plantFeet || (!motion.transit && stage > 0);
   const branchLanding =
     motion.transit && stage === 1 && motion.elapsed / durations[1] > 0.48;
   if ((!motion.transit && stage === 2) || branchLanding)

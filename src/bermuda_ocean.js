@@ -174,6 +174,7 @@ export function createBermudaOcean(parent, options = {}) {
       range: 150,
     },
     heightAt: contactSurface,
+    immutableFloor: true,
     hazardSites: createBermudaTitanHazardSites({
       cave: caves.records[0],
       heightAt: contactSurface,
@@ -280,14 +281,15 @@ export function createBermudaOcean(parent, options = {}) {
       );
       lights.forEach((l, i) => {
         const source = selectedLights[i];
-        l.visible =
+        const active =
           !!source &&
           source.position.distanceTo(position) <
             lairLighting.visibilityDistance(source, position);
+        // 保持三灯着色器布局，只切强度；进入洞穴不再同步编译新的灯数变体。
+        l.intensity = active ? source.intensity : 0;
         if (source) {
           l.position.copy(source.position);
           l.color.set(source.color);
-          l.intensity = source.intensity;
           l.distance = source.distance;
         }
       });

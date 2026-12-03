@@ -106,10 +106,12 @@ test("the full current tube plus a 30m body clears final terrain and actual scen
 test("guardian homes and depths stay fitted; the stationary sentinel alone admits broad edge-overlapping fire", () => {
   for (const boss of ODYSSEY_BOSS_INSTANCES) {
     const species = ODYSSEY_LORDS.find((s) => s.kind === boss.kind);
-    const [x, z] =
+    const [x, siteZ] =
       boss.kind === "polyphemus"
         ? [POLYPHEMUS_SITE.x, POLYPHEMUS_SITE.z]
         : ODYSSEY_SITES[boss.kind];
+    // 吞潮者在风门后20米的深潭待命，保留原地标和周围有限补给。
+    const z = siteZ - (boss.kind === "charybdis" ? 20 : 0);
     assert.equal(boss.home[0], x);
     assert.equal(boss.home[2], z);
     assert.equal(

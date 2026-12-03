@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import {
+  createPenglaiGroundMaterials,
+  applyPenglaiGroundSurface,
+} from "./penglai_ground_materials.js";
 export const PENGLAI_SKY_ISLANDS = Object.freeze(
   [
     [-465, 325, -450, 46, 34, 65],
@@ -17,9 +21,24 @@ export function createPenglaiSkyIslands(parent, colliders) {
   const resources = new Set(),
     keep = (r) => (resources.add(r), r),
     treeAnchors = [];
+  // 浮岛独立拥有两张 HF 表面贴图，主山体的旧纹理与资源归属保持不变。
+  const surfaces = createPenglaiGroundMaterials(keep, {
+    wrapping: THREE.MirroredRepeatWrapping,
+    rock: new URL(
+      "./assets/textures/penglai_sky_rock_hf.webp",
+      import.meta.url,
+    ),
+    grass: new URL(
+      "./assets/textures/penglai_sky_meadow_hf.webp",
+      import.meta.url,
+    ),
+  });
+  root.userData.prepareMaterials = surfaces.prepare;
   const material = keep(
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.92 }),
   );
+  material.name = "penglai_sky_island_surface";
+  applyPenglaiGroundSurface(material, surfaces);
   const mist = keep(
     new THREE.MeshBasicMaterial({
       color: "#cfdfd4",
@@ -116,11 +135,13 @@ export function createPenglaiSkyIslands(parent, colliders) {
   return {
     root,
     treeAnchors,
+    prepareMaterials: surfaces.prepare,
     dispose() {
       if (disposed) return;
       disposed = true;
       root.removeFromParent();
       resources.forEach((r) => r.dispose());
+      resources.clear();
       root.clear();
     },
   };

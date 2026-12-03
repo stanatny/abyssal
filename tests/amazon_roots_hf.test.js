@@ -159,7 +159,11 @@ test("normal river construction loads both root colors and releases both owned s
       o.colliders.filter((c) => c.kind === "flooded_root").length,
       976,
     );
-    assert.equal(o.colliders.length, 3380);
+    const landformContacts = o.colliders.filter(
+      (c) => c.kind === "amazon_root_landform",
+    );
+    assert.equal(landformContacts.length, 234);
+    assert.equal(o.colliders.length - landformContacts.length, 3380);
     for (
       let i = 0;
       i < 100 &&

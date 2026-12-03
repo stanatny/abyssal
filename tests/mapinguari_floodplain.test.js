@@ -100,6 +100,16 @@ test("the real eastern channel guardian swims, climbs, attacks from both perches
   const bankFoot = new THREE.Vector3(...AMAZON_FLOOD_PERCH.bank),
     treeFoot = new THREE.Vector3(...AMAZON_FLOOD_PERCH.branch);
   let boss = reset();
+  for (const rim of boss.fx.rims) {
+    assert.equal(rim.geometry.type, "RingGeometry");
+    assert.equal(rim.material.map, null);
+    assert.equal(rim.material.blending, THREE.NormalBlending);
+    const vertices = rim.geometry.attributes.position;
+    for (let i = 0; i < vertices.count; i++)
+      assert.ok(Math.hypot(vertices.getX(i), vertices.getY(i)) > 0.96);
+    assert.ok(rim.geometry.attributes.color.array.some((v) => v === 0));
+  }
+  assert.equal(boss.fx.warning.material.blending, THREE.NormalBlending);
   ocean.root.updateMatrixWorld(true);
   const boughs = [];
   ocean.root.traverse((o) => {

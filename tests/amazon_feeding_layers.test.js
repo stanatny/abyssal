@@ -143,7 +143,7 @@ test("Layer data is frozen and cannot be appended twice", () => {
   assert.deepEqual(again, species);
   assert.equal(
     again.reduce((sum, entry) => sum + entry.population, 0),
-    1828,
+    2052,
   );
   for (const entry of again) {
     assert.ok(Object.isFrozen(entry));

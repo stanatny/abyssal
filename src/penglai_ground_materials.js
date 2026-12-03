@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createMaterialPreparation } from "./material_loading.js";
 
 /** 两张地图内共享贴图；失败时用有色底材，退出地图由同一所有者释放。 */
-export function createPenglaiGroundMaterials(keep) {
+export function createPenglaiGroundMaterials(keep, urls = {}) {
   const fallback = (rgb) => {
     const t = keep(new THREE.DataTexture(new Uint8Array([...rgb, 255]), 1, 1));
     t.needsUpdate = true;
@@ -15,19 +15,21 @@ export function createPenglaiGroundMaterials(keep) {
       [
         "rock",
         rock,
-        new URL("./assets/textures/penglai_rock.webp", import.meta.url),
+        urls.rock ??
+          new URL("./assets/textures/penglai_rock.webp", import.meta.url),
       ],
       [
         "grass",
         grass,
-        new URL("./assets/textures/penglai_grass.webp", import.meta.url),
+        urls.grass ??
+          new URL("./assets/textures/penglai_grass.webp", import.meta.url),
       ],
     ].map(([name, slot, url]) => ({
       name,
       url,
       colorSpace: THREE.SRGBColorSpace,
       apply(texture) {
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.wrapS = texture.wrapT = urls.wrapping ?? THREE.RepeatWrapping;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
         texture.generateMipmaps = true;

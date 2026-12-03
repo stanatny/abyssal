@@ -232,6 +232,33 @@ export function ordinaryBodyEnabled(entity, playerLength) {
   );
 }
 
+/** 仅判断是否需要实体求解；实际截面仍由随后精确查询按当前姿态更新。 */
+export function hasNearbyOrdinaryBodies(
+  entities,
+  position,
+  length,
+  previous = position,
+) {
+  query.set(previous, position);
+  const pointQuery = query.start.distanceToSquared(query.end) < 1e-12;
+  for (const e of entities) {
+    if (
+      !ordinaryBodyEnabled(e, length) ||
+      !e.mesh.userData.ordinaryBody.colliders.length
+    )
+      continue;
+    if (pointQuery) nearest.copy(position);
+    else query.closestPointToPoint(e.mesh.position, true, nearest);
+    if (
+      nearest.distanceToSquared(e.mesh.position) >
+      (e.species.length * 0.85 + length + 2) ** 2
+    )
+      continue;
+    return true;
+  }
+  return false;
+}
+
 export function nearbyOrdinaryBodies(
   entities,
   position,

@@ -92,3 +92,25 @@ test("separate river scenes own their water clocks and resources", () => {
     b.dispose();
   }
 });
+
+test("river absorption bounds interpolated depth before its exponential in the HDR shader", () => {
+  const s = create();
+  try {
+    const shader = {
+      uniforms: {},
+      vertexShader: T.ShaderLib.standard.vertexShader,
+      fragmentShader: T.ShaderLib.standard.fragmentShader,
+    };
+    s.water.material.onBeforeCompile(shader);
+    assert.match(
+      shader.fragmentShader,
+      /float deepWater = 1\.0 - exp\(-max\(vRiverDepth, 0\.0\) \* 0\.045\)/,
+    );
+    assert.equal(
+      s.water.material.customProgramCacheKey(),
+      "amazon_river_water_v3",
+    );
+  } finally {
+    s.dispose();
+  }
+});

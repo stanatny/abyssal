@@ -156,7 +156,11 @@ test("Amazon canopy retains bounded independent fauna and one visible level per 
       chunks = forest.children.filter((n) => n.name === "rainforest_chunk"),
       monkeys = forest.getObjectByName("amazon_spider_monkeys");
     assert.equal(chunks.length, 278);
-    assert.equal(ocean.colliders.length, 3380);
+    // 独立巨根地貌只追加实体；原有树冠、河岸等碰撞数量仍须精确保留。
+    assert.equal(
+      ocean.colliders.filter((c) => c.kind !== "amazon_root_landform").length,
+      3380,
+    );
     assert.equal(ocean.barriers.length, 28);
     assert.equal(monkeys.children.length, 11);
     assert.equal(monkeys.userData.supports.length, monkeys.children.length);

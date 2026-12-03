@@ -4,6 +4,10 @@ import pediment from "./assets/models/civic_pediment_hf_mesh.json" with { type: 
 import archstone from "./assets/models/civic_archstone_hf_mesh.json" with { type: "json" };
 import { decodeOrganicMesh } from "./hf_organic_asset.js";
 import { createMaterialPreparation } from "./material_loading.js";
+import {
+  applyAtlantisWeathering,
+  prepareAtlantisWeathering,
+} from "./atlantis_weathering.js";
 import { createCityArchitectureVisual } from "./atlantis_architecture.js";
 
 const definitions = {
@@ -68,6 +72,7 @@ function createComponents() {
       metalness: 0.03,
     });
     material.name = `atlantis_civic_${kind}_hf_stone`;
+    applyAtlantisWeathering(material);
     const prepare = createMaterialPreparation(
       [
         {
@@ -125,7 +130,10 @@ function createComponents() {
       return { geometry, key: `civic_${kind}`, transform: { position, euler } };
     },
     prepare(options) {
-      return Promise.all(preparations.map((p) => p(options)));
+      return Promise.all([
+        ...preparations.map((p) => p(options)),
+        prepareAtlantisWeathering(options),
+      ]);
     },
     dispose() {
       preparations.forEach((p) => p.dispose());

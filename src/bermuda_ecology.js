@@ -332,27 +332,29 @@ const LORD_SUPPLIES = {
     [220, -520, -1680],
   ],
 };
-// 旧全图选点基线保持不变；最后只迁移这十名既有外围补给和三名原守卫。
+// 旧全图选点基线保持不变；只迁移有限外围补给与绑定守卫，不增加库存。
 const LORD_RESERVE_MOVES = {
   sperm_whale: [
     { index: 0, lord: "hydra" },
     { index: 1, lord: "hydra" },
     { index: 2, lord: "kraken", home: [-365, -400, -680] },
-    { index: 3, lord: "mayan", home: [190, -480, -1150] },
+    { index: 3, lord: "mayan", home: [250, -480, -1070] },
+    { index: 4, lord: "leviathan", home: [150, -500, -1600] },
   ],
   pliosaur: [
     { index: 0, lord: "kraken", home: [-305, -415, -850] },
-    { index: 1, lord: "mayan", home: [200, -435, -1160] },
+    { index: 1, lord: "mayan", home: [260, -435, -1080] },
   ],
-  megalodon: [{ index: 0, lord: "mayan", home: [180, -525, -1080] }],
+  megalodon: [{ index: 0, lord: "mayan", home: [240, -525, -1000] }],
   livyatan: [
     { index: 0, lord: "hydra", home: [-190, -98, -420] },
     { index: 1, lord: "kraken", home: [-385, -390, -800] },
-    { index: 2, lord: "mayan", home: [180, -470, -1200] },
+    { index: 2, lord: "mayan", home: [240, -470, -1120] },
   ],
 };
 function fitLordSiteReserves(source) {
-  if (source.bermudaLordSiteRevision === "east_mayan_20261122") return source;
+  if (source.bermudaLordSiteRevision === "transit_clearance_20261202")
+    return source;
   const guards = source.kind === "ichthyotitan",
     records = LORD_RESERVE_MOVES[source.kind];
   if (!guards && !records) return source;
@@ -393,7 +395,7 @@ function fitLordSiteReserves(source) {
   return freeze({
     ...source,
     spawnAnchors: homes,
-    bermudaLordSiteRevision: "east_mayan_20261122",
+    bermudaLordSiteRevision: "transit_clearance_20261202",
   });
 }
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

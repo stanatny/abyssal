@@ -69,10 +69,10 @@ test("Bermuda traffic, guards and unique search sites span all offshore thirds",
     assert.deepEqual(
       bosses.map((s) => s.home),
       [
-        [-290, -18, -450],
+        [-205, -18, -470],
         [-245, -390, -730],
-        [300, -505, -1080],
-        [230, -610, -1570],
+        [360, -505, -1000],
+        [230, -660, -1570],
       ],
     );
     assert.equal(getRegionalRare("bermuda").worldBounds, W);

@@ -177,3 +177,25 @@ function normalizeAngle(angle) {
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
+
+const LORD_MARKERS = Object.freeze({
+  discovered: Object.freeze({
+    status: "discovered",
+    path: "M-3.3-1.7L-1.5-.5L0-3.3L1.5-.5L3.3-1.7L2.7 2.5H-2.7Z",
+    fill: "#f18aca",
+    stroke: "#241b34",
+    strokeWidth: ".75",
+  }),
+  defeated: Object.freeze({
+    status: "defeated",
+    path: "M3.4 0A3.4 3.4 0 1 1-3.4 0A3.4 3.4 0 1 1 3.4 0ZM-1.8 0L-.5 1.4L2-1.5",
+    fill: "#0b2734",
+    stroke: "#9aebd3",
+    strokeWidth: ".95",
+  }),
+});
+
+/** 存活据点用冠形，击败据点改为圈勾；状态不只依赖颜色。 */
+export function lordMinimapMarker(defeated) {
+  return LORD_MARKERS[defeated ? "defeated" : "discovered"];
+}

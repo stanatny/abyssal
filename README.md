@@ -6,11 +6,11 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.35**: Carry seeds across the Amazon flood forest, face four distinct river lords and descend through Mariana’s faulted rock shelves to a pirate hoard. [Release notes](docs/release_v0_11_35.md).
+**v0.11.36**: Remember discovered and defeated lords on radar, explore a fuller Amazon flood forest, and find weathered Atlantis ruins, waterplants and rocky meadows in Penglai, and new Europa colony pockets. [Release notes](docs/release_v0_11_36.md).
 
-Mapinguari hunts from water, shore and trees. Collect fallen fruit on one bank, follow the river bearing to the opposite tributary and plant both seeds. A damaging creature attack can knock them loose; recover them from the radar marker and continue. More small shoals occupy the banks and deeper channels. [Gameplay and review notes](docs/amazon_flood_forest.md).
+This update fixes visual artifacts, large-creature wall contacts and lord-territory conflicts across the eight maps. Amazon gains more feeding opportunities, six Hugging Face plant communities, thirteen solid giant-root formations and gentle plant motion. [Gameplay details](docs/amazon_flood_forest.md).
 
-[![Live Amazon River gameplay from ABYSSAL v0.11.34, English interface](docs/images/abyssal_amazon_v0_11_34.png)](https://stanatny.github.io/abyssal/)
+[![Live Amazon flood-forest gameplay from ABYSSAL v0.11.36, English interface](docs/images/abyssal_amazon_v0_11_36.png)](https://stanatny.github.io/abyssal/)
 
 ## Start playing
 
@@ -81,6 +81,9 @@ npm run build
 
 ## Project notes
 
+- [Eight-map runtime performance — review and limits](docs/runtime_performance_20261202.md)
+- [Lord distribution and transit separation — findings](docs/lord_distribution_20261202.md)
+
 - [Amazon feeding layers — implementation and validation](docs/amazon_feeding_layers_20261130.md)
 - [Amazon ecology density — local audit and findings](docs/amazon_density_audit_20261130.md)
 - [Layered landmark medallions and theme colors — local review](docs/guide_landmark_depth_20261130.md)
@@ -90,7 +93,7 @@ npm run build
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.35](docs/release_v0_11_35.md)
+- [Current release — v0.11.36](docs/release_v0_11_36.md) · [Previous release — v0.11.35](docs/release_v0_11_35.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)

@@ -1160,8 +1160,9 @@ test("Polyphemus lock prediction stays frontal during a fast real approach and p
   t.after(() => f.encounters.dispose());
   f.player.invulnerable = 999;
   let clamped = 0;
-  for (let i = 0; i < 20; i++) {
-    f.position.set(0, -447, -150 + i * 7);
+  // 在真实窄域内更快接近，先于末段锁定触发前方预测越过躯干的分支。
+  for (let i = 0; i < 14; i++) {
+    f.position.set(0, -447, -150 + i * 10);
     f.step(0.1);
     if (f.entry.state.phase !== "windup") continue;
     const flight =

@@ -96,7 +96,16 @@ test("normal Amazon construction initiates driftwood color and retains 125 fitte
       125,
     );
     assert.equal(new Set(logs.map((o) => o.geometry)).size, 1);
-    assert.equal(ocean.colliders.length, 3380);
+    const rootContacts = ocean.colliders.filter(
+      (c) => c.kind === "amazon_root_landform",
+    );
+    // 新增根体地貌独立计数；保留原接触体和125根沉木的完整契约。
+    assert.equal(ocean.colliders.length - rootContacts.length, 3380);
+    assert.equal(rootContacts.length, 234);
+    assert.equal(
+      ocean.colliders.filter((c) => c.kind === "submerged_driftwood").length,
+      125,
+    );
     let textures = 0;
     logs[0].material.map.addEventListener("dispose", () => textures++);
     ocean.dispose();

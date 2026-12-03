@@ -11,6 +11,7 @@ export const POLYPHEMUS_COMBAT = Object.freeze({
   engageRange: 600,
   wakeRange: 600,
   territoryRadius: 620,
+  territoryAxes: Object.freeze([110, 500, 620]),
   waveRadius: 38,
   waveDuration: 1.4,
   waveWidth: 4,

@@ -50,7 +50,7 @@ export const REGIONS = Object.freeze(
       bossHomes: { kraken: [0, -420, -815] },
       bossInstances: Object.freeze(
         [
-          { id: "atlantis_court", home: [0, -420, -815], radius: 125 },
+          { id: "atlantis_court", home: [0, -420, -815], radius: 95 },
           { id: "atlantis_west", home: [-162, -360, -670], radius: 78 },
           { id: "atlantis_rear", home: [155, -555, -930], radius: 86 },
         ].map((instance) =>
@@ -70,7 +70,7 @@ export const REGIONS = Object.freeze(
       available: true,
       seabedHeat: false,
       description:
-        "千米宽的风暴海域：穿过西侧双礁门，寻找东侧失踪机群，沿沉船外缘下潜到南部打捞场。四位领主分守不同航路。出生点前方偏右有固定狂食，随机狂食留在安全浅滩外。",
+        "千米宽的风暴海域：穿过西侧双礁门，寻找东侧失踪机群，沿沉船外缘下潜到南部打捞场。四位领主分守不同地标，交通洋流与领地保持缓冲。出生点前方偏右有固定狂食，随机狂食留在安全浅滩外。",
       extraStarterRewards: Object.freeze([
         Object.freeze({
           id: "bermuda_spawn_frenzy",

@@ -7,6 +7,7 @@ import {
 import { buildEuropaRescueBay } from "./europa_rescue_bay.js";
 import { createEuropaRescueFeedback } from "./europa_rescue_feedback.js";
 import { buildEuropaRescueReception } from "./europa_rescue_reception.js";
+import { EUROPA_SPECIES } from "./europa_species.js";
 import {
   EUROPA_CAPSULE_SCALE,
   EUROPA_ESCORT_BODY,
@@ -56,7 +57,7 @@ export function createEuropaRescueScene(ocean, { parent = ocean.root } = {}) {
     capsuleDock: route[0].clone(),
     rally: side.clone(),
     refuge: terrainSite(50, -50),
-    rendezvous: new THREE.Vector3(100, ocean.heightAt(100, -1190) + 18, -1190),
+    rendezvous: new THREE.Vector3(220, ocean.heightAt(220, -1190) + 18, -1190),
     releaseConsole: point([-10, 8, 9.466666666666667]),
   };
   const evacuationRoute = [
@@ -67,7 +68,8 @@ export function createEuropaRescueScene(ocean, { parent = ocean.root } = {}) {
     sites.refuge.clone(),
     new THREE.Vector3(140, -1040, -1065),
     new THREE.Vector3(165, -1135, -1145),
-    new THREE.Vector3(180, sites.rendezvous.y, -1190),
+    new THREE.Vector3(sites.rendezvous.x + 75, sites.rendezvous.y + 60, -1145),
+    new THREE.Vector3(sites.rendezvous.x + 75, sites.rendezvous.y, -1190),
     sites.rendezvous.clone(),
   ];
   // 船内十个点原样保留；完整旧 API 的外部后缀也采用同一条新固定航路，避免直线撞进接应站。
@@ -500,6 +502,14 @@ export function createEuropaRescueScene(ocean, { parent = ocean.root } = {}) {
     heightAt: ocean.heightAt,
     site: sites.rendezvous,
     route: evacuationRoute,
+    reservedRoutes: encounterSites.map((encounter) => {
+      const species = EUROPA_SPECIES.find((s) => s.kind === encounter.kind);
+      return {
+        points: encounter.approachRoute,
+        length: species.length,
+        radius: species.length * (species.swimClearance ?? 0.18),
+      };
+    }),
     colliders: [...ocean.colliders, ...colliders],
   });
   colliders.push(...reception.colliders);

@@ -62,7 +62,8 @@ export function createAmazonWaterSurface(parent, resources, time) {
         float fromAbove = smoothstep(3.7, 4.3, cameraPosition.y);
         vec3 riverView = normalize(cameraPosition - vRiverWorld);
         float grazing = pow(1.0 - abs(riverView.y), 3.0);
-        float deepWater = 1.0 - exp(-vRiverDepth * 0.045);
+        // 近裁剪与地平线插值可能产生负水深，吸收项必须保持有限，避免污染 HDR 辉光。
+        float deepWater = 1.0 - exp(-max(vRiverDepth, 0.0) * 0.045);
         float opticalPath = (1.0 - exp(-length(vViewPosition) * 0.055)) * deepWater;
         float aboveAlpha = clamp(0.60 + 0.30 * opticalPath + 0.08 * grazing, 0.60, 0.95);
         diffuseColor.a *= mix(0.15 + 0.13 * grazing, aboveAlpha, fromAbove);
@@ -80,7 +81,7 @@ export function createAmazonWaterSurface(parent, resources, time) {
         normal = normalize(mat3(viewMatrix) * riverNormal) * faceDirection;`,
       );
   };
-  material.customProgramCacheKey = () => "amazon_river_water_v2";
+  material.customProgramCacheKey = () => "amazon_river_water_v3";
   const water = new THREE.Mesh(geometry, material);
   water.name = "amazon_river_water";
   water.renderOrder = 1;

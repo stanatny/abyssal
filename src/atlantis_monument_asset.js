@@ -3,6 +3,10 @@ import poseidon from "./assets/models/poseidon_hf_mesh.json" with { type: "json"
 import obelisk from "./assets/models/obelisk_hf_mesh.json" with { type: "json" };
 import { decodeOrganicMesh } from "./hf_organic_asset.js";
 import { createMaterialPreparation } from "./material_loading.js";
+import {
+  applyAtlantisWeathering,
+  prepareAtlantisWeathering,
+} from "./atlantis_weathering.js";
 const definitions = {
   poseidon: [
     poseidon,
@@ -31,6 +35,7 @@ export function acquireAtlantisMonumentAsset(kind) {
       side: THREE.DoubleSide,
     });
     material.name = `atlantis_${kind}_hf_stone`;
+    if (kind === "obelisk") applyAtlantisWeathering(material);
     const asset = { geometry, material, references: 0 };
     asset.prepare = createMaterialPreparation(
       [
@@ -49,6 +54,15 @@ export function acquireAtlantisMonumentAsset(kind) {
         material.userData.texturesReady = ready;
       },
     );
+    if (kind === "obelisk") {
+      const prepareColor = asset.prepare;
+      asset.prepare = (options) =>
+        Promise.all([
+          prepareColor(options),
+          prepareAtlantisWeathering(options),
+        ]).then((results) => results.every(Boolean));
+      asset.prepare.dispose = () => prepareColor.dispose();
+    }
     cache.set(kind, asset);
   }
   const asset = cache.get(kind);

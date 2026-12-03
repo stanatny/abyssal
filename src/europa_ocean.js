@@ -20,6 +20,11 @@ import {
   EUROPA_WRECK_SITE,
 } from "./europa_research_wreck.js";
 import { createEuropaGeochemistrySteps } from "./europa_geochemistry.js";
+import {
+  createEuropaTransitionFloor,
+  createEuropaLifeTransitionsSteps,
+} from "./europa_life_transitions.js";
+import { getExpedition } from "./expedition_config.js";
 import { addSurfaceDetail } from "./ocean_visuals.js";
 import { terrainMeshHeight } from "./terrain_mesh_height.js";
 import { groundedEllipticalArchGeometry } from "./arch_foot_geometry.js";
@@ -61,6 +66,7 @@ export function* createEuropaOceanSteps(parent) {
   const colliders = [],
     archFeet = [],
     floorStrips = [],
+    transitionFloorGeometry = [],
     chunks = [],
     lamps = [],
     lightSources = [];
@@ -104,6 +110,7 @@ export function* createEuropaOceanSteps(parent) {
         p.setY(i, europaSeabedHeight(p.getX(i), p.getZ(i)));
       g.computeVertexNormals();
       floorStrips.push(terrainMeshHeight(g));
+      transitionFloorGeometry.push(g);
       const m = new THREE.Mesh(g, rock);
       m.userData.terrainContact = true;
       m.name = "europa_lowest_ground";
@@ -694,6 +701,24 @@ export function* createEuropaOceanSteps(parent) {
         result.rescue.prepareMaterials?.(options),
       ]);
     lightSources.push(...(result.rescue.art.lightSources || []));
+    // 新群落已经使用世界坐标，不能再进入上方旧实例的 1/S 补偿循环。
+    result.lifeTransitions = scope.own(
+      yield* createEuropaLifeTransitionsSteps(worldRoot, {
+        assets: { siphon: siphonAsset, fan: fanAsset },
+        materials: { siphon: flesh, fan: fanSkin },
+        resources,
+        chunks,
+        colonyBatches,
+        floor: createEuropaTransitionFloor(transitionFloorGeometry),
+        colliders,
+        rescue: result.rescue,
+        wreckRoot: wreck.root,
+        bosses: getExpedition("europa").region.bossInstances,
+      }),
+    );
+    transitionFloorGeometry.length = 0;
+    worldRoot.userData.lifeTransitions = result.lifeTransitions.stats;
+    worldRoot.updateMatrixWorld(true);
     return scope.finish(result);
   } finally {
     scope.close();

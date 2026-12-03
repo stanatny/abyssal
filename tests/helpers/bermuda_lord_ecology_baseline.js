@@ -1,12 +1,13 @@
 import { restoreBermudaShoalDensityBaseline } from "./bermuda_shoal_density_baseline.js";
 
-// 先排除独立外海增密，再精确还原这十三个旧槽位；不刷新历史整图哈希。
+// 先排除独立外海增密，再精确还原这些既有旧槽位；不刷新历史整图哈希。
 export const BERMUDA_LORD_HOME_BASELINE = Object.freeze({
   sperm_whale: Object.freeze({
     0: [-400, -85, -610],
     1: [-210, -95, -650],
     2: [410, -300, -850],
     3: [-400, -490, -1330],
+    4: [120, -500, -1600],
   }),
   pliosaur: Object.freeze({
     0: [180, -315, -970],

@@ -27,6 +27,7 @@ import {
   thunderMaterial,
 } from "./thunderbarbel_discharge.js";
 import { AMAZON_FLOOD_PERCH } from "./amazon_flood_perch.js";
+import { lordTerritoryContains } from "./lord_territory.js";
 import {
   createMapinguariWaterFx,
   MAPINGUARI_EFFECT_RANGE,
@@ -638,12 +639,34 @@ function createAbilityFx(scene, ability, color, textures, species = {}) {
       fx.debris.push(sprite);
     }
   } else if (ability === "roar") {
+    const floodGuardian = species.kind === "mapinguari";
     fx.rims = [];
     for (let i = 0; i < 3; i++) {
+      const geometry = floodGuardian
+        ? new THREE.RingGeometry(0.97, 1.03, 72, 2)
+        : new THREE.CircleGeometry(1.03, 72);
+      if (floodGuardian) {
+        // 真正留空的音浪中心不再由整张发光圆片承载，边缘透明度随环宽渐隐。
+        const colors = new Float32Array(geometry.attributes.position.count * 4);
+        const columns = geometry.parameters.thetaSegments + 1;
+        for (let v = 0; v < geometry.attributes.position.count; v++) {
+          colors.set([1, 1, 1, Math.floor(v / columns) === 1 ? 1 : 0], v * 4);
+        }
+        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 4));
+      }
       const rim = new THREE.Mesh(
-        new THREE.CircleGeometry(1.03, 72),
-        additive({ map: textures.boundary, opacity: 0 }),
+        geometry,
+        additive(
+          floodGuardian
+            ? {
+                vertexColors: true,
+                blending: THREE.NormalBlending,
+                opacity: 0,
+              }
+            : { map: textures.boundary, opacity: 0 },
+        ),
       );
+      if (floodGuardian) rim.material.forceSinglePass = true;
       group.add(rim);
       fx.rims.push(rim);
     }
@@ -665,7 +688,11 @@ function createAbilityFx(scene, ability, color, textures, species = {}) {
     cone.translate(0, 0, rule.range / 2);
     fx.warning = new THREE.Mesh(
       cone,
-      additive({ map: textures.swirl, opacity: 0.08 }),
+      additive({
+        map: textures.swirl,
+        opacity: 0.08,
+        ...(floodGuardian ? { blending: THREE.NormalBlending } : {}),
+      }),
     );
     group.add(fx.warning);
   } else if (ability === "pulse") {
@@ -1273,7 +1300,7 @@ export function createEncounters(
   }
   function place(entry, index) {
     const species = entry.state.species;
-    const x = (index === 0 ? -1 : 1) * (145 + Math.random() * 20);
+    const x = (index === 0 ? -1 : 1) * (155 + Math.random() * 10);
     const targetDepth = species.depthMin + 25 + Math.random() * 35;
     let z = THREE.MathUtils.clamp(
       -200 - (targetDepth + 75 - 140) / 0.72,
@@ -2335,7 +2362,7 @@ export function createEncounters(
         if (entry.navigation.request) entry.navigation.request.active = false;
       }
       const homeDistance = entry.home.distanceTo(position),
-        atHome = homeDistance < entry.radius;
+        atHome = lordTerritoryContains(entry, position);
       const inTerritory = bossEngagement(state, atHome);
       let habitatEvent;
       if (entry.habitatMotion) {
@@ -2791,10 +2818,12 @@ export function createEncounters(
       }
       // 用实际通过地形和碰撞检查后的位移驱动步态；被阻挡时不能原地迈腿。
       entry.mesh.userData.setGroundTravel?.(
-        Math.hypot(
-          entry.mesh.position.x - entry.motion.groundStart.x,
-          entry.mesh.position.z - entry.motion.groundStart.z,
-        ),
+        entry.habitatMotion?.plantFeet
+          ? 0
+          : Math.hypot(
+              entry.mesh.position.x - entry.motion.groundStart.x,
+              entry.mesh.position.z - entry.motion.groundStart.z,
+            ),
         dt,
       );
       entry.mesh.userData.setSwimTravel?.(

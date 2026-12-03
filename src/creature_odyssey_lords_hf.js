@@ -108,6 +108,8 @@ export function buildOdysseyLordHF(kind, root, motions) {
   }
   mesh.userData.lordCoreParts = parts.filter((a) => a.length > 24);
   prepareLordSkinChunks(mesh);
+  // 受击截面保留口内空洞；避障另用完整护甲截面，并预留张口和摆尾净空。
+  mesh.userData.navigationSurface = { axis: "z", slices: 12, padding: 0.06 };
   const anchor = new T.Object3D();
   anchor.name = "charybdis_mouth_anchor";
   anchor.position.set(0, 0, -0.06);

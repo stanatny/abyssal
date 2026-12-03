@@ -17,7 +17,11 @@ import {
 } from "./creature_attitude.js";
 import { fitHawaiiEncounterHabitats } from "./regional_lord_habitats.js";
 import { loadRegionEnvironment } from "./region_environment.js";
-import { nearbyOrdinaryBodies, stopOrdinaryAtPlayer } from "./ordinary_body.js";
+import {
+  hasNearbyOrdinaryBodies,
+  nearbyOrdinaryBodies,
+  stopOrdinaryAtPlayer,
+} from "./ordinary_body.js";
 import {
   beginTailFollow,
   steerTailFollow,
@@ -45,6 +49,7 @@ import {
 } from "./mythic_transformations.js";
 import { steerElusiveRare } from "./regional_rare_pursuit.js";
 import { createSwimmingSpacing, turnSwimmingBody } from "./swimming_spacing.js";
+import { swimmerRecoveryDirection } from "./swimmer_recovery.js";
 import {
   getRegionalRare,
   chooseRareHabitat,
@@ -1223,6 +1228,9 @@ function updateSonar() {
     startedAt: sonar.state.activatedAt,
   });
   minimap.update({
+    lordEncounters: encounters.bosses,
+    lordRegionId: expedition.region.id,
+    discoverLords: mode === "playing",
     position,
     forward,
     spawn: expedition.region.spawn,
@@ -2058,7 +2066,6 @@ function resetExpedition(preserveWorld = false) {
   sonarWave.reset();
   minimap.reset();
   occlusionsAt = -Infinity;
-  updateSonar();
   $("ink-overlay").style.opacity = "0";
   $("lure-flash").style.opacity = "0";
   for (const b of bursts) scene.remove(b.mesh);
@@ -2083,6 +2090,7 @@ function resetExpedition(preserveWorld = false) {
     seedPickups();
     avatar.userData.resetMotion?.();
   }
+  updateSonar();
 }
 function startGame({ transition = false } = {}) {
   if (regionLoading || graphicsRecovery?.pending) return;
@@ -2186,6 +2194,9 @@ function showOverlay(kind) {
   sonarMarkers.reset();
   sonarWave.reset();
   minimap.update({
+    lordEncounters: encounters.bosses,
+    lordRegionId: expedition.region.id,
+    discoverLords: mode === "playing",
     position,
     forward,
     spawn: expedition.region.spawn,
@@ -3643,13 +3654,24 @@ function updateEntities(dt) {
     if (species.swimClearance > 0) {
       entityUnitVelocity.subVectors(mesh.position, previousHabitatPosition);
       if (entityUnitVelocity.lengthSq() > 1e-8) {
+        const floorProjectionBoost =
+          !species.flying &&
+          !species.groundbound &&
+          !species.benthic &&
+          entityUnitVelocity.lengthSq() > (moveSpeed * dt) ** 2 + 1e-6;
         predatorFacing.set(0, 0, -1).applyQuaternion(mesh.quaternion);
         // Rock resolution may slide backwards/sideways. Wait and turn toward
         // the safe tangent instead of rendering a fish travelling tail-first.
-        if (entityUnitVelocity.normalize().dot(predatorFacing) < 0.94) {
+        if (
+          floorProjectionBoost ||
+          entityUnitVelocity.normalize().dot(predatorFacing) < 0.94
+        ) {
+          entityUnitVelocity.normalize();
           if (!(entity.swimAvoidUntil > elapsed)) {
             entity.swimAvoidHeading ??= new THREE.Vector3();
-            entity.swimAvoidHeading.copy(entityUnitVelocity);
+            entity.swimAvoidHeading.copy(
+              swimmerRecoveryDirection(entity, entityUnitVelocity, steered),
+            );
             entity.swimAvoidUntil = elapsed + 0.8;
           }
           mesh.position.copy(previousHabitatPosition);
@@ -5064,7 +5086,7 @@ function frame(now) {
     if (
       !position.equals(beforeEntities) ||
       player.length !== beforeFeedingLength ||
-      nearbyOrdinaryBodies(entities, position, player.length).length
+      hasNearbyOrdinaryBodies(entities, position, player.length)
     )
       resolvePlayerMotion(beforeEntities, true);
     updatePickups(dt);
@@ -5557,6 +5579,9 @@ function frame(now) {
       reducedMotionQuery.matches,
     );
     minimap.update({
+      lordEncounters: encounters.bosses,
+      lordRegionId: expedition.region.id,
+      discoverLords: mode === "playing",
       riverPaths:
         ocean.windTrial?.mapPaths(ocean.radarPaths) || ocean.radarPaths,
       currentRoutes: ocean.currents?.routes,
@@ -5571,7 +5596,7 @@ function frame(now) {
     });
     updateHud();
     $("objective").textContent = t(
-      "通关后游览 · 菠萝屋与招手海绵 · 用暂停键返回结算",
+      "通关后游览 · 深海海盗宝藏 · 用暂停键返回结算",
     );
     $("pause").textContent = t("返回结算");
   }

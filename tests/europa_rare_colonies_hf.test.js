@@ -108,7 +108,11 @@ test("Europa colonies: retained rooted/hanging population, upright fans and boun
   const ocean = createEuropaOcean(new T.Group());
   assert.equal(
     ocean.colonyBatches
-      .filter((b) => !b.mesh.name.includes("fans"))
+      .filter(
+        (b) =>
+          b.mesh.name === "europa_suspended_siphons" ||
+          b.mesh.name === "europa_rooted_siphons_hf",
+      )
       .reduce((n, b) => n + b.count, 0),
     329,
   );

@@ -9,6 +9,7 @@ export function buildEuropaRescueReception({
   heightAt,
   site,
   route,
+  reservedRoutes = [],
   colliders: existing = [],
 }) {
   const { materials: m, add, box, rod, ring } = hardware,
@@ -341,6 +342,20 @@ export function buildEuropaRescueReception({
             forward: to.clone().sub(route[i]).normalize(),
             colliders: [pin],
           }),
+        )
+      )
+        continue;
+      // 实体系缆也要避开已注册的猎手完整进场体，不能只保证救生舱自己能走。
+      if (
+        reservedRoutes.some(({ points, length, radius }) =>
+          points.slice(1).some((to, i) =>
+            castBodySegment(points[i], to, {
+              length,
+              radius,
+              forward: to.clone().sub(points[i]).normalize(),
+              colliders: [pin],
+            }),
+          ),
         )
       )
         continue;

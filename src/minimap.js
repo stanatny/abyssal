@@ -9,7 +9,9 @@ import {
   getMinimapState,
   projectMinimapPosition,
   projectMinimapRadius,
+  lordMinimapMarker,
 } from "./minimap_rules.js";
+import { createLordMinimapMemory } from "./lord_minimap_memory.js";
 import { getRareClueDirection } from "./regional_rare_discovery.js";
 import { getSwimmingAttitude } from "./steering_rules.js";
 import { rareMarkerPalette } from "./regional_rare_palette.js";
@@ -38,6 +40,8 @@ export function createMinimap(container) {
   let snapshot = null;
   let disposed = false;
   const dots = new Map();
+  const lordMemory = createLordMinimapMemory();
+  const lordMarkers = new Map();
   let previousRareArea = null;
   let previousRareWorld = null;
   let previousRiverPaths = null;
@@ -76,7 +80,7 @@ export function createMinimap(container) {
     <path class="minimap-rescue-route"/><path class="minimap-home-route"/><path class="minimap-boundary"/>
     <g class="minimap-rivers"></g><g class="minimap-currents"></g>
     <circle class="minimap-rare-area" visibility="hidden"/>
-    <g class="minimap-waypoints"></g><g class="minimap-contacts"></g>
+    <g class="minimap-waypoints"></g><g class="minimap-contacts"></g><g class="minimap-lords"></g>
     <path class="minimap-key-marker" visibility="hidden" d="M -2 -3 a 2 2 0 1 0 0 4 a 2 2 0 1 0 0 -4 M -.6 .5 L 3.4 4.5 M 2 3.1 L 3.5 1.6 M 3.3 4.4 L 4.8 2.9"/>
     <path class="minimap-home" d="M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z"/>
     <path class="minimap-seed-bearing" visibility="hidden" d="M -3 -6.8 L 0 -10.8 L 3 -6.8 L 0 -8.1 Z"/>
@@ -110,12 +114,18 @@ export function createMinimap(container) {
   const homeMarker = container.querySelector(".minimap-home");
   const seedArrow = container.querySelector(".minimap-seed-bearing");
   const contactLayer = container.querySelector(".minimap-contacts");
+  const lordLayer = container.querySelector(".minimap-lords");
   const homeLabel = container.querySelector(".minimap-home-label");
   const depthLabel = container.querySelector(".minimap-depth-label");
   const pitchMarker = container.querySelector(".minimap-pitch-marker");
   const pitchLabel = container.querySelector(".minimap-pitch-label");
 
   function reset() {
+    lordMemory.reset();
+    lordMarkers.clear();
+    lordLayer.replaceChildren();
+    container.dataset.discoveredLords = "0";
+    container.dataset.defeatedLords = "0";
     keyHint.hidden = true;
     rescueLegend.hidden = true;
     delete container.dataset.rescueNavigation;
@@ -178,8 +188,19 @@ export function createMinimap(container) {
       rareArea = null,
       rescueNavigation = null,
       seedRun = null,
+      lordEncounters,
+      lordRegionId,
+      discoverLords = false,
     }) {
       if (disposed) return null;
+      const knownLords =
+        lordEncounters === undefined
+          ? lordMemory.markers
+          : lordMemory.update({
+              bosses: lordEncounters,
+              regionId: lordRegionId,
+              active: discoverLords,
+            });
       const rescueGuide = europaRescueNavigationPresentation(rescueNavigation, {
         position,
         forward,
@@ -589,6 +610,59 @@ export function createMinimap(container) {
         container.setAttribute(
           "aria-label",
           `${container.getAttribute("aria-label")}，${rareHint.textContent}`,
+        );
+      const lordIds = new Set();
+      snapshot.lords = knownLords.map((entry) => {
+        lordIds.add(entry.id);
+        let marker = lordMarkers.get(entry.id);
+        if (!marker) {
+          const group = document.createElementNS(SVG_NAMESPACE, "g");
+          const title = document.createElementNS(SVG_NAMESPACE, "title");
+          const path = document.createElementNS(SVG_NAMESPACE, "path");
+          group.setAttribute("class", "minimap-lord-marker");
+          group.dataset.lordId = String(entry.id);
+          path.setAttribute("stroke-linecap", "round");
+          path.setAttribute("stroke-linejoin", "round");
+          group.append(title, path);
+          lordLayer.append(group);
+          marker = { group, title, path };
+          lordMarkers.set(entry.id, marker);
+        }
+        const point = projectMinimapPosition(entry.position, world);
+        const symbol = lordMinimapMarker(entry.defeated);
+        const label = `${t(entry.label)} · ${t(entry.defeated ? "已击败领主据点" : "已发现领主据点")}`;
+        const transform = `translate(${point.x} ${point.y})`;
+        if (marker.transform !== transform) {
+          marker.transform = transform;
+          marker.group.setAttribute("transform", transform);
+        }
+        if (marker.label !== label) {
+          marker.label = label;
+          marker.group.setAttribute("aria-label", label);
+          marker.title.textContent = label;
+        }
+        if (marker.status !== symbol.status) {
+          marker.status = symbol.status;
+          marker.group.dataset.status = symbol.status;
+          marker.path.setAttribute("d", symbol.path);
+          marker.path.setAttribute("fill", symbol.fill);
+          marker.path.setAttribute("stroke", symbol.stroke);
+          marker.path.setAttribute("stroke-width", symbol.strokeWidth);
+        }
+        return { ...entry, point };
+      });
+      for (const [id, marker] of lordMarkers) {
+        if (lordIds.has(id)) continue;
+        marker.group.remove();
+        lordMarkers.delete(id);
+      }
+      const defeatedLords = knownLords.filter((entry) => entry.defeated).length;
+      container.dataset.discoveredLords = String(knownLords.length);
+      container.dataset.defeatedLords = String(defeatedLords);
+      if (knownLords.length)
+        container.setAttribute(
+          "aria-label",
+          `${container.getAttribute("aria-label")}，${t(tr`领主据点：已发现 ${knownLords.length}，已击败 ${defeatedLords}`)}`,
         );
       const activeIds = new Set();
       if (sonarActive) {

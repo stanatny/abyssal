@@ -1,5 +1,7 @@
 # Polyphemus: long-range sentinel and grounded turning
 
+Territory follow-up (2026-12-02): the former spherical activation volume is superseded by the [lord distribution review](lord_distribution_20261202.md). The western-cliff ellipsoid preserves long-range boulders while separating transit and the crab arena. The earlier evidence below remains historical.
+
 Date: 2026-11-25. Local review on `feat/odyssey-map-expansion`, based on expansion checkpoint `a141558`. This implements the player’s request for at least three times the stationary giant’s firing reach and turning toward a discovered player. No commit, push, version change or formal publication is authorized.
 
 ## Encounter behavior

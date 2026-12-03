@@ -6,11 +6,11 @@
 
 一款单人 3D 生存探索游戏。在八个世界中捕食、成长、躲避猎手并挑战巨兽，从阳光下的珊瑚礁，一路探索外星海洋与神话云海。
 
-**v0.11.35**：携带种子穿越亚马逊洪泛林，迎战四位各具特点的河道领主；沿马里亚纳的断层岩台深潜，找到海沟底部的海盗宝藏。[更新说明](docs/release_v0_11_35.md)。
+**v0.11.36**：雷达会记住已发现、已击败的领主；亚马逊洪泛林更加丰茂，亚特兰蒂斯古城增添风化痕迹，蓬莱加入水草与浮岛岩草，木卫二补充低矮群落。[更新说明](docs/release_v0_11_36.md)。
 
-马平瓜里会在水中、河岸与树叉间追猎。接住一侧河岸的落果，循河道航向抵达对岸支流，完成两处播种。生物攻击造成伤害时可能打落种子；按雷达标记找回后即可继续。河岸和深水河道也有更多小型鱼群。[玩法与验证记录](docs/amazon_flood_forest.md)。
+本次更新修复八张地图中的视觉异常、大型生物卡墙和领主领地冲突。亚马逊增加觅食机会，加入六类 Hugging Face 植物群落、十三组实体巨根与缓慢摇曳的植被。[玩法详情](docs/amazon_flood_forest.md)。
 
-[![ABYSSAL v0.11.34 亚马逊河实机画面，英文界面](docs/images/abyssal_amazon_v0_11_34.png)](https://stanatny.github.io/abyssal/)
+[![ABYSSAL v0.11.36 亚马逊洪泛林实机画面，英文界面](docs/images/abyssal_amazon_v0_11_36.png)](https://stanatny.github.io/abyssal/)
 
 ## 开始游玩
 
@@ -81,6 +81,9 @@ npm run build
 
 ## 项目资料
 
+- [八图运行性能：验证与限制](docs/runtime_performance_20261202.md)
+- [领主分布与交通缓冲：问题与修正](docs/lord_distribution_20261202.md)
+
 - [亚马逊分层生物密度 — 实现与验证](docs/amazon_feeding_layers_20261130.md)
 - [亚马逊生态密度——本地检查与发现](docs/amazon_density_audit_20261130.md)
 - [奇观徽章层次与主题色——本地验收](docs/guide_landmark_depth_20261130.md)
@@ -90,7 +93,7 @@ npm run build
 - [三地图运行与性能检查——本地试玩候选](docs/three_map_runtime_review_20261127.md)
 - [斯库拉建筑避障与转向：本地验收记录](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [当前版本 — v0.11.35](docs/release_v0_11_35.md)
+- [当前版本 — v0.11.36](docs/release_v0_11_36.md) · [上一版本 — v0.11.35](docs/release_v0_11_35.md)
 - [奥德赛海域扩充：设计与验证](docs/odyssey_map_expansion_20261124.md)
 - [四风试炼：已确认设计（英文）](docs/odyssey_four_winds_trial_plan_20261124.md) · [实现与验证记录（英文）](docs/odyssey_four_winds_implementation_20261124.md)
 - [亚马逊河扩图：本地验收记录](docs/amazon_river_redesign.md)

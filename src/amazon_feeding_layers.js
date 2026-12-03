@@ -287,6 +287,77 @@ const FLOOD_FOREST_RESIDENTS = {
   titanoboa: [[246, -32, -467]],
 };
 
+// 独立横向水域采样后的空档；浅层保留可食中型群，深潭以大型温顺猎物补齐水柱。
+// 新学校追加在全部历史群体之后，不把既有食物或猎手搬到新的位置。
+const LIVING_BASIN_SCHOOLS = [
+  ["silver_arowana", [-576, -25, -1290]],
+  ["amazon_pacu", [-576, -25, -1434]],
+  ["arapaima", [240, -25, -1674]],
+  ["silver_arowana", [192, -25, -1866]],
+  ["amazon_pacu", [-240, -25, -2202]],
+  ["arapaima", [192, -25, -2202]],
+  ["silver_arowana", [384, -25, -954]],
+  ["amazon_pacu", [432, -25, -1242]],
+  ["arapaima", [-96, -25, -2250]],
+  ["silver_arowana", [-288, -25, -2106]],
+  ["amazon_pacu", [-384, -75, -378]],
+  ["redtail_catfish", [96, -75, -618]],
+  ["arapaima", [-192, -75, -714]],
+  ["amazon_pacu", [144, -75, -762]],
+  ["redtail_catfish", [192, -75, -1002]],
+  ["arapaima", [-96, -75, -1146]],
+  ["amazon_pacu", [-576, -75, -1290]],
+  ["redtail_catfish", [-576, -75, -1434]],
+  ["arapaima", [288, -75, -1530]],
+  ["amazon_pacu", [96, -75, -1578]],
+  ["arapaima", [96, -125, -666]],
+  ["flood_arapaima", [-144, -125, -762]],
+  ["arapaima", [144, -125, -810]],
+  ["flood_arapaima", [-528, -125, -1482]],
+  ["arapaima", [-96, -125, -1002]],
+  ["flood_arapaima", [144, -125, -1002]],
+  ["arapaima", [-432, -125, -1242]],
+  ["flood_arapaima", [96, -125, -1578]],
+  ["arapaima", [144, -200, -906]],
+  ["flood_arapaima", [-432, -200, -1242]],
+  ["flood_arapaima", [-576, -200, -1434]],
+  ["flood_arapaima", [240, -200, -1770]],
+  ["arapaima", [528, -200, -1866]],
+  ["flood_arapaima", [96, -200, -1914]],
+  ["flood_arapaima", [528, -200, -2202]],
+  ["flood_arapaima", [-144, -200, -618]],
+  ["flood_arapaima", [-528, -300, -1482]],
+  ["flood_arapaima", [-144, -300, -714]],
+  ["flood_arapaima", [0, -300, -714]],
+  ["flood_arapaima", [144, -300, -714]],
+  ["flood_arapaima", [96, -300, -1002]],
+  ["flood_arapaima", [-144, -300, -1050]],
+  ["flood_arapaima", [240, -300, -1770]],
+  ["flood_arapaima", [528, -300, -1818]],
+  ["flood_arapaima", [192, -300, -2202]],
+  ["flood_arapaima", [-576, -450, -1434]],
+  ["flood_arapaima", [192, -450, -1818]],
+  ["flood_arapaima", [192, -450, -2202]],
+  ["flood_arapaima", [-336, -450, -1242]],
+  ["flood_arapaima", [336, -450, -1770]],
+  ["flood_arapaima", [-384, -450, -1530]],
+  ["flood_arapaima", [480, -450, -1818]],
+  ["flood_arapaima", [336, -450, -2202]],
+  ["flood_arapaima", [-288, -600, -1290]],
+  ["flood_arapaima", [528, -600, -1866]],
+  ["flood_arapaima", [384, -600, -2250]],
+  ["flood_arapaima", [-288, -600, -1626]],
+  ["flood_arapaima", [192, -600, -1770]],
+  ["flood_arapaima", [-528, -600, -1386]],
+  ["flood_arapaima", [384, -600, -2010]],
+  ["flood_arapaima", [192, -750, -1866]],
+  ["flood_arapaima", [240, -750, -2202]],
+  ["flood_arapaima", [480, -750, -1866]],
+  ["flood_arapaima", [480, -750, -2250]],
+  ["flood_arapaima", [192, -750, -2010]],
+  ["flood_arapaima", [288, -750, -1962]],
+];
+
 export function addAmazonFloodplainEcology(source) {
   const additions = new Map();
   function addSchool(kind, anchor, count, range) {
@@ -365,6 +436,8 @@ export function addAmazonFloodplainEcology(source) {
             : "silver_arowana";
     addSchool(kind, [x, y, z], 4, 8);
   }
+  for (const [kind, anchor] of LIVING_BASIN_SCHOOLS)
+    addSchool(kind, [...anchor], kind === "flood_arapaima" ? 3 : 4, 9);
   return Object.freeze(
     source.map((entry) => {
       if (entry.amazonFloodplainHabitat) return entry;

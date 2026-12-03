@@ -1,4 +1,7 @@
 import { acquireBermudaGeologyAsset } from "./bermuda_geology_asset.js";
+import { createAmazonFoliageHabitat } from "./amazon_foliage_habitat.js";
+import { createAmazonRootLandforms } from "./amazon_root_landforms.js";
+import { createAmazonPlantSurfaceSteps } from "./amazon_plant_surface.js";
 import { createAmazonBasinAprons } from "./amazon_basin_aprons.js";
 import { createAmazonBankRelief } from "./amazon_bank_relief.js";
 import { acquireAmazonRoot } from "./amazon_root_asset.js";
@@ -494,6 +497,23 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
     buttress,
   });
   yield* createAmazonBasinAprons(root, chunks, cobble);
+  const surface = yield* createAmazonPlantSurfaceSteps(resources);
+  root.userData.rootLandforms = yield* createAmazonRootLandforms(
+    root,
+    resources,
+    chunks,
+    colliders,
+    { assets: { buttress, hanging }, surface },
+  );
+  const foliage = yield* createAmazonFoliageHabitat(root, resources, chunks, {
+    surface,
+    clock,
+  });
+  const prepareExisting = root.userData.prepareMaterials;
+  root.userData.prepareMaterials = async (options) =>
+    Promise.all([prepareExisting(options), foliage.prepare(options)]);
+  void foliage.prepare();
+  root.userData.foliage = foliage.stats;
   return {
     root,
     update(t, position) {
@@ -505,6 +525,7 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
           c.y === undefined || position.y === undefined ? 0 : position.y - c.y;
         c.group.visible = dx * dx + dy * dy + dz * dz < c.range * c.range;
       }
+      foliage.update(position);
     },
   };
 }

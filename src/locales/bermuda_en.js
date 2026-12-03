@@ -151,8 +151,8 @@ export const BERMUDA_EN = Object.freeze({
     "Missing aircraft rest on the eastern slope. Follow the schools farther south.",
   "货船残骸与缆机标记南部回环，补给后再挑战深渊领主。":
     "Cargo remains and cable machinery mark the southern loop. Resupply before challenging its lords.",
-  "千米宽的风暴海域：穿过西侧双礁门，寻找东侧失踪机群，沿沉船外缘下潜到南部打捞场。四位领主分守不同航路。出生点前方偏右有固定狂食，随机狂食留在安全浅滩外。":
-    "Explore a kilometre-wide storm sea: pass the western reef gates, find the eastern lost-flight field and descend past the liner to southern salvage grounds. Four lords guard separate routes. A fixed Frenzy pickup waits ahead and slightly right of spawn; random Frenzy pickups remain outside the nursery.",
+  "千米宽的风暴海域：穿过西侧双礁门，寻找东侧失踪机群，沿沉船外缘下潜到南部打捞场。四位领主分守不同地标，交通洋流与领地保持缓冲。出生点前方偏右有固定狂食，随机狂食留在安全浅滩外。":
+    "Explore a kilometre-wide storm sea: pass the western reef gates, find the eastern lost-flight field and descend past the liner to southern salvage grounds. Four lords guard distinct landmarks, with a buffer separating their territories from transit currents. A fixed Frenzy pickup waits ahead and slightly right of spawn; random Frenzy pickups remain outside the nursery.",
   迷雾礁拱: "Misty reef arch",
   深沟石门: "Trench stone gate",
   失踪机群残骸: "Lost aircraft wreck",

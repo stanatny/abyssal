@@ -478,7 +478,7 @@ test("the actual encounter stops early-windup relocking after the actor swims fr
       "The upper body must not acquire the new out-of-range position",
     );
   }
-  f.position.set(30, -400, -Math.sqrt(599 ** 2 - 30 ** 2));
+  f.position.set(24, -400, -Math.sqrt(599 ** 2 - 24 ** 2));
   f.step();
   assert.ok(
     f.entry.lockTarget.distanceTo(lock) > 20,
@@ -492,12 +492,12 @@ test("the actual encounter stops early-windup relocking after the actor swims fr
 test("actual upper-body targeting drops covered actors and then follows the fixed final-windup and release lock", (t) => {
   const f = encounterFixture(t, 500);
   f.until(() => f.entry.state.phase === "windup");
-  f.position.set(70, -400, -480);
+  f.position.set(40, -400, -480);
   f.step();
   assert.ok(f.targetInputs.at(-1).equals(f.position));
   const visibleLock = f.entry.lockTarget.clone();
   f.covered = true;
-  f.position.set(90, -400, -470);
+  f.position.set(50, -400, -470);
   for (let i = 0; i < 4; i++) {
     f.step();
     assert.equal(f.targetInputs.at(-1), null);
@@ -511,14 +511,14 @@ test("actual upper-body targeting drops covered actors and then follows the fixe
   );
   const committed = f.entry.lockTarget.clone(),
     orientation = f.entry.mesh.quaternion.clone();
-  f.position.set(-100, -400, -470);
+  f.position.set(-50, -400, -470);
   f.step();
   assert.ok(f.targetInputs.at(-1).equals(committed));
   assert.ok(f.entry.lockTarget.equals(committed));
   assert.ok(f.entry.mesh.quaternion.angleTo(orientation) < 1e-8);
   f.until(() => f.entry.state.phase === "attack");
   f.covered = true;
-  f.position.set(150, -400, -430);
+  f.position.set(60, -400, -430);
   f.step();
   assert.ok(f.targetInputs.at(-1).equals(committed));
   assert.ok(f.entry.lockTarget.equals(committed));
@@ -541,7 +541,7 @@ test("actual upper-body targeting drops covered actors and then follows the fixe
 
 test("the actual encounter freezes a turning sentinel during pause and ink and resets its pooled rig after a terminal player", (t) => {
   const f = encounterFixture(t, 500);
-  f.position.set(500, -400, 0);
+  f.position.set(90, -400, 200);
   f.step(0.15);
   assert.equal(f.entry.state.phase, "hunt");
   assert.equal(f.entry.polyphemusTurn.status.stepping, true);

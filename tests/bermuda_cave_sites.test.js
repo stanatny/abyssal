@@ -167,12 +167,12 @@ test("Cave footprints stay outside each lord's conservative patrol/hunt/body res
   assert.deepEqual(
     getExpedition("bermuda").region.bossInstances.map((b) => [b.id, b.home]),
     [
-      ["bermuda_hydra", [-290, -18, -450]],
+      ["bermuda_hydra", [-205, -18, -470]],
       ["bermuda_kraken", [-245, -390, -730]],
-      ["bermuda_maja", [300, -505, -1080]],
-      ["bermuda_leviathan", [230, -610, -1570]],
+      ["bermuda_maja", [360, -505, -1000]],
+      ["bermuda_leviathan", [230, -660, -1570]],
     ],
-    "all four current landmark-linked lord homes remain fixed",
+    "the four accepted transit-separated landmark-linked lord homes remain fixed",
   );
   for (const site of BERMUDA_CAVE_SITES) {
     const box = siteBox(site, 0, 1);

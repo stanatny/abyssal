@@ -282,7 +282,7 @@ export function* createAmazonOceanSteps(parent) {
             floorRange + chunk.radius;
         waterSurface.update(position);
         forest.update(t, position, reducedMotion);
-        riverbed.update(t, position);
+        riverbed.update(reducedMotion ? 0 : t, position);
         seeds.update(t, position, reducedMotion);
         floatingWood.update(t, position, reducedMotion);
         waterlilies.update(t, position, reducedMotion);

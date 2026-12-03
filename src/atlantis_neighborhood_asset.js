@@ -5,6 +5,7 @@ import frieze from "./assets/models/neighborhood_frieze_hf_mesh.json" with { typ
 import crown from "./assets/models/neighborhood_crown_hf_mesh.json" with { type: "json" };
 import { decodeOrganicMesh } from "./hf_organic_asset.js";
 import { createMaterialPreparation } from "./material_loading.js";
+import { applyAtlantisWeathering } from "./atlantis_weathering.js";
 import { createNeighborhoodArchitectureVisual } from "./atlantis_architecture.js";
 import { acquireAtlantisCivicComponents } from "./atlantis_civic_asset.js";
 
@@ -61,6 +62,7 @@ function createComponents() {
       metalness: 0.03,
     });
     material.name = `atlantis_neighborhood_${kind}_hf_stone`;
+    applyAtlantisWeathering(material);
     preparations.push(
       createMaterialPreparation(
         [

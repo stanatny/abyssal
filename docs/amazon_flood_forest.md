@@ -2,6 +2,14 @@
 
 Version 0.11.35 adds a fourth territorial encounter along the eastern floodplain, a fruit-and-seed expedition objective, and six reworked river bends.
 
+## Dense flood-forest follow-up
+
+The local art revision now adds a continuous terrain-fitted low leaf mat and connected 8–26-unit tall ribbon/broadleaf stands, with selected 34–44-unit deep crowns. Actual leaves partly conceal moving fish; soft plants retain passage while existing roots and floor provide collision. Fish population and gameplay rules remain. See [the density, native observation and measured-cost review](amazon_dense_forest_20261202.md).
+
+## Living basin follow-up
+
+The current local revision repairs ordinary Rootback Colossus slope recovery, adds remembered discovered/defeated lord territories to the radar across eight maps, and appends224 nonpredatory fish (2,052 ordinary residents). Independent freshwater understory and additional fitted HF root fans cover the river arms, gallery, side pools and deep-basin margins. Earlier counts and captures below describe their respective historical candidates. See [implementation, fresh evidence and limits](amazon_living_basin_20261202.md).
+
 ## River combat and feeding grounds
 
 Thunderbarbel approaches from the side and charges its six whiskers. When the tips turn amber it fires three forked bolts. Keep moving sideways between shots or break line of sight behind submerged roots. Yacumama sweeps past the swimmer’s flank as a broken green coil contracts at the locked depth. Dive, rise, or leave through the two amber tips. Rootjaw approaches low and sideways before lunging through its paired tooth marks. Cross the marked lane as it turns orange, then approach its flank while it brakes.
@@ -25,6 +33,31 @@ A broken V-shaped wake marks the swimmer at the surface. A wet footfall and scat
 The four new mono effects were generated with [MOSS-SoundEffect-v2.0 on Hugging Face](https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) and trimmed to 1.18 seconds for the muddy takeoff, 1.40 for the branch, 2.35 for the splash and 1.52 for the inhale. They load on the Amazon map and play through the distance-attenuated combat effects bus. If the first download fails, a nearby audible action can retry the missing sample once after five seconds. That action uses the available fallback, and the next action can use the newly decoded sound. The release of the actual bellow still has its own sound.
 
 ### Close-range visibility
+
+The December 2 surface-view follow-up reproduces a separate High-quality
+rendering defect. A same-frame shader comparison isolates the depth-dependent
+exponential in river absorption: bounding its depth input clears the black
+rectangles, while removing the normal perturbation or creature overlay does not.
+The absorption term now bounds interpolated depth at zero before the exponential,
+preventing negative sampled values from producing invalid HDR color that spreads
+through bloom. The shader cache key changes so a refresh compiles the correction.
+
+Mapinguari's three roar fronts now use open-center rings with a soft vertex-alpha
+edge and ordinary transparency. The warning cone uses the same blending. This
+reduces the additive white core at the waterline while retaining the existing
+front positions, radii, attack clocks and collision rules.
+
+The focused water, Mapinguari and graphics checks passed all 21 cases, and the
+shared encounter and boss checks passed all 113 cases. Fresh source-only desktop
+checks sampled 845 active frames across High and Smooth at 5 m and 25 m, including
+a 390-pixel-wide High view. No sampled frame showed the large black obstruction.
+An additional fresh English High run explicitly confirmed the final hollow-ring
+geometry, normal blending and water shader v3, then observed 171 active frames
+through windup, attack and recovery without a blackout.
+Separate observer views cover the surface, underwater, bank and branch. These
+checks use staged starting positions and normal simulation. Physical phones and
+whole-expedition play were not tested in this follow-up. Captures and shader A/B
+receipts remain in the ignored `mapinguari_surface_20261202` QA folder.
 
 The follow camera clears Mapinguari’s animated exterior when the guardian passes between the swimmer and the lens. The same closed shell used for creature interior rendering supplies the skin position. The camera can rise over its shoulder while scenery still limits the view. Victoria waterlily leaves also receive sky light on the underside so their texture remains visible from underwater.
 

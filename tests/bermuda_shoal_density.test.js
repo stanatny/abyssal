@@ -1,3 +1,4 @@
+import { restoreBermudaLordDistributionBaseline } from "./helpers/bermuda_lord_distribution_baseline.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -43,7 +44,7 @@ const roster = getRegionSpecies("bermuda"),
 test("Bermuda adds exactly 266 animals in four route species and ten appended schools", () => {
   // 摘要来自增密前独立捕获的完整注册表；测试不依赖被忽略的工作文件。
   assert.equal(
-    digest(baseline),
+    digest(restoreBermudaLordDistributionBaseline(baseline)),
     "7573c1f40e12d7c3161ec9497f84517d8c85c982a75d7a0877d9d6a01a851ef9",
   );
   assert.equal(
@@ -123,16 +124,17 @@ test("Bermuda adds exactly 266 animals in four route species and ten appended sc
     });
 });
 
-test("Exact nursery, liner, cave meals and all residents including lord reserves are unchanged", () => {
-  const protectedRecords = roster.map((species) =>
-    species.schoolProfiles
-      ? {
-          kind: species.kind,
-          profiles: species.schoolProfiles.filter(
-            (profile) => !profile.bermudaRouteSchool || profile.bermudaCaveId,
-          ),
-        }
-      : species,
+test("Exact nursery, liner, cave meals and residents retain their historical bytes after removing the approved transit migration", () => {
+  const protectedRecords = restoreBermudaLordDistributionBaseline(roster).map(
+    (species) =>
+      species.schoolProfiles
+        ? {
+            kind: species.kind,
+            profiles: species.schoolProfiles.filter(
+              (profile) => !profile.bermudaRouteSchool || profile.bermudaCaveId,
+            ),
+          }
+        : species,
   );
   assert.equal(
     digest(protectedRecords),
@@ -295,7 +297,7 @@ test("Unmodified regional registries retain their independent complete pre-densi
       );
       assert.equal(
         actual.reduce((n, s) => n + s.population, 0),
-        1828,
+        2052,
       );
       t.diagnostic(
         "Amazon intentional redesign: independent nursery/ecology/terrain contracts are checked by amazon_expansion_ecology.test.js.",

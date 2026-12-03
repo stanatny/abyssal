@@ -1,5 +1,9 @@
 import * as THREE from "three";
 import { createMaterialPreparation } from "./material_loading.js";
+import {
+  applyAtlantisWeathering,
+  prepareAtlantisWeathering,
+} from "./atlantis_weathering.js";
 
 // 王城材质是有界的跨地图缓存，与既有建筑套件同寿命；只保存两张纹理。
 const entries = new Map();
@@ -115,9 +119,14 @@ export function applyAtlantisSurface(material, kind = "stone", role = kind) {
   };
   material.customProgramCacheKey = () =>
     `${key.call(material)}_atl_surface_v1_${kind}_${role}`;
+  if (role === "stone" || role === "marble" || role === "dark")
+    applyAtlantisWeathering(material);
   return material;
 }
 
 export function prepareAtlantisSurfaces(options) {
-  return Promise.all([...entries.values()].map((e) => e.prepare(options)));
+  return Promise.all([
+    ...[...entries.values()].map((e) => e.prepare(options)),
+    prepareAtlantisWeathering(options),
+  ]);
 }

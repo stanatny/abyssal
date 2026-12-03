@@ -4,6 +4,7 @@ import {
   AMAZON_LAYOUT,
   AMAZON_WORLD,
   amazonCentralChannel,
+  amazonIslandBounds,
   amazonSeabedHeight,
   amazonWaterways,
 } from "./amazon_config.js";
@@ -135,10 +136,62 @@ export function amazonBankStations() {
       site("lord_bank", form, x, basin.z + along * basin.flatHalfLength, bank);
     }
   }
+  // 扩图后的两侧河臂和深潭坡脚增加交错根团，不让中段长距离只有裸泥。
+  for (
+    let z = -285, index = 0;
+    z > AMAZON_WORLD.minZ + 100;
+    z -= 126, index++
+  ) {
+    for (const channel of amazonWaterways(z)) {
+      if (channel.tributary) continue;
+      const bank = index % 2 ? -1 : 1;
+      site(
+        "main_bend",
+        index % 3 ? "fan" : "wrack",
+        channel.center + bank * channel.halfWidth * 0.84,
+        z,
+        bank,
+      );
+    }
+  }
+  for (const basin of AMAZON_LAYOUT.basins)
+    for (const side of [-1, 1])
+      for (const along of [-0.72, -0.15, 0.56])
+        for (const band of [0.43, 0.83])
+          site(
+            "lord_bank",
+            "fan",
+            basin.home[0] + side * basin.flatHalfWidth * band,
+            basin.z + along * basin.flatHalfLength,
+            side,
+          );
+  // 林岛下方的高泥壁也有露根，不把生态细节只铺在远处平底或外岸。
+  const bed = createAmazonBedTriangleSampler();
+  for (let z = -250; z > AMAZON_LAYOUT.islandMinZ; z -= 98) {
+    const bounds = amazonIslandBounds(z);
+    if (!bounds) continue;
+    for (let x = bounds.left - 10; x < bounds.right + 10; x += 48) {
+      const at = bed(x, z, {}),
+        slope = Math.hypot(at.dx, at.dz);
+      if (at.y < -18 && slope > 0.9 && slope < 18)
+        site(
+          "root_gallery",
+          "curtain",
+          x,
+          z,
+          x < amazonCentralChannel(z).center ? -1 : 1,
+        );
+    }
+  }
   return sites;
 }
 
 const groupForms = {
+  curtain: [
+    ["hanging", -13, 0, 1.3, 52, 1.2],
+    ["hanging", 0, 2, 1.65, 41, 0.9],
+    ["hanging", 12, -2, 1.1, 30, 0.65],
+  ],
   // 模型、顺岸及下坡偏移（米）、转角、长度及半宽。
   fan: [
     ["buttress", 0, 0, 0.43, 36, 3.0],

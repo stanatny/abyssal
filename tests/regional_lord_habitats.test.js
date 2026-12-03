@@ -169,7 +169,7 @@ test("Hawaii: all ordered lord pairs and placement extremes reuse two guards and
         if (a === b) continue;
         for (const t of [0, 0.5, 1]) {
           const bosses = [a, b].map((s, i) => {
-            const x = (i === 0 ? -1 : 1) * (145 + t * 20),
+            const x = (i === 0 ? -1 : 1) * (155 + t * 10),
               target = s.depthMin + 25 + t * 35;
             let z = T.MathUtils.clamp(
               -200 - (target + 75 - 140) / 0.72,

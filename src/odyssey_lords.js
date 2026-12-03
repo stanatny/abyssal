@@ -9,8 +9,10 @@ import { POLYPHEMUS_COMBAT as COMBAT } from "./polyphemus_combat.js";
 import { POLYPHEMUS_SITE } from "./odyssey_polyphemus_site.js";
 
 /** 地标、巡守中心与图鉴水深取自同一最终海床，避免扩图后坐标只更新一半。 */
-function habitat(kind, clearance, radius, rise) {
-  const [x, z] = ODYSSEY_SITES[kind];
+function habitat(kind, clearance, radius, rise, offset = [0, 0]) {
+  const site = ODYSSEY_SITES[kind];
+  const x = site[0] + offset[0],
+    z = site[1] + offset[1];
   const y = odysseySeabedHeight(x, z) + clearance;
   return Object.freeze({
     home: Object.freeze([x, y, z]),
@@ -30,7 +32,8 @@ const HABITATS = Object.freeze({
   }),
   karkinos: habitat("karkinos", 16, CRAB.territoryRadius, 100),
   scylla: habitat("scylla", 24, 170, 120),
-  charybdis: habitat("charybdis", 70, 180, 180),
+  // 完整甲环在风门后方的深潭待命，出生时就与门柱保留净空。
+  charybdis: habitat("charybdis", 70, 180, 180, [0, -20]),
 });
 
 /** 西方神话四守卫；25米与三次独立命中沿用共享规则。 */
@@ -43,6 +46,7 @@ export const ODYSSEY_LORDS = Object.freeze(
       mythic: true,
       upright: true,
       stationary: true,
+      territoryAxes: COMBAT.territoryAxes,
       damageTarget: "eye",
       counterPhases: Object.freeze(["recover"]),
       length: 90,
@@ -126,6 +130,8 @@ export const ODYSSEY_LORDS = Object.freeze(
     },
     {
       kind: "charybdis",
+      worldNavigation: true,
+      navigationRecovery: "swim",
       label: t(
         "吞潮主宰 · 卡律布狄斯",
         "Tide-swallowing Sovereign · Charybdis",

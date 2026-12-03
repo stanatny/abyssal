@@ -28,6 +28,7 @@ export function createBermudaTitanQuest(
   {
     layout,
     heightAt,
+    immutableFloor = false,
     colliders = [],
     onDamage = () => {},
     onNotice = () => {},
@@ -391,6 +392,22 @@ export function createBermudaTitanQuest(
   }
   let cellMemoEpoch = null;
   const cellMemo = new Map();
+  // 仅不可变海床复用完整单元的精确采样结果；静态岩体和护臂仍按当前姿态检查。
+  const floorMemoLimit = 2048,
+    floorMemo = immutableFloor ? new Map() : null;
+  function clearFloorMemo() {
+    floorMemo?.clear();
+    cellMemo.clear();
+    cellMemoEpoch = null;
+  }
+  function rememberFloor(key, clear) {
+    if (floorMemo) {
+      if (floorMemo.size >= floorMemoLimit)
+        floorMemo.delete(floorMemo.keys().next().value);
+      floorMemo.set(key, clear);
+    }
+    return clear;
+  }
   function cellClear(cell, options = {}) {
     if (cellMemoEpoch !== fieldKey) {
       cellMemoEpoch = fieldKey;
@@ -401,12 +418,12 @@ export function createBermudaTitanQuest(
       (cell.allowLanding ? "land/" : "flight/") +
       cell.vertices.map((p) => `${p.x},${p.y},${p.z}`).join("/");
     if (cellMemo.has(key)) return cellMemo.get(key);
-    const result = clearCellVolume(cell, options);
+    const result = clearCellVolume(cell, options, key);
     if (cellMemo.size >= 8192) cellMemo.delete(cellMemo.keys().next().value);
     cellMemo.set(key, result);
     return result;
   }
-  function clearCellVolume(cell, { originGrace = false } = {}) {
+  function clearCellVolume(cell, { originGrace = false } = {}, key) {
     // 整个立体片单元都必须在水体内，不能以中央导引线代替宽熔流的实体检查。
     const box = new THREE.Box3().setFromPoints(cell.vertices.map(vec)),
       solids = queryStaticColliders(
@@ -424,6 +441,7 @@ export function createBermudaTitanQuest(
           })
         : [];
     if (isTitanLavaCellBlocked(cell, moving, { padding: 0.25 })) return false;
+    if (floorMemo?.has(key)) return floorMemo.get(key);
     // 下表面以实际地形三角面采样，落地围裙可以贴地，但不能钻到坡面以下。
     for (const ids of [
       [0, 1, 3],
@@ -446,10 +464,10 @@ export function createBermudaTitanQuest(
             .addScaledVector(ab, i / steps)
             .addScaledVector(ac, j / steps);
           if (p.y < heightAt(p.x, p.z) - (cell.allowLanding ? 0.2 : 0.025))
-            return false;
+            return rememberFloor(key, false);
         }
     }
-    return true;
+    return rememberFloor(key, true);
   }
   const hazards = createBermudaTitanHazards({
     sites: hazardSites,
@@ -792,6 +810,7 @@ export function createBermudaTitanQuest(
       lightSources[1].intensity = state.relicHeld ? 0 : 12;
     },
     reset({ seed = makeSeed() } = {}) {
+      clearFloorMemo();
       resetBermudaTitanState(state, { seed });
       hazards.reset(seed);
       hazardVisuals.reset();
@@ -807,6 +826,7 @@ export function createBermudaTitanQuest(
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearFloorMemo();
       root.removeFromParent();
       root.clear();
       for (const resource of owned) resource.dispose();

@@ -4,7 +4,7 @@ export const BERMUDA_LORD_SITES = Object.freeze(
     {
       id: "bermuda_hydra",
       kind: "hydra",
-      home: [-290, -18, -450],
+      home: [-205, -18, -470],
       maxCenterY: -17,
       radius: 86,
       landmarkId: "outer_reef_gates",
@@ -23,16 +23,16 @@ export const BERMUDA_LORD_SITES = Object.freeze(
     {
       id: "bermuda_maja",
       kind: "mayan",
-      home: [300, -505, -1080],
+      home: [360, -505, -1000],
       radius: 98,
       landmarkId: "outer_lost_flight",
       habitat: "失踪航线残骸带西侧深水",
-      guardHome: [215, -470, -1125],
+      guardHome: [275, -470, -1045],
     },
     {
       id: "bermuda_leviathan",
       kind: "leviathan",
-      home: [230, -610, -1570],
+      home: [230, -660, -1570],
       radius: 86,
       landmarkId: "outer_cable_field",
       habitat: "断缆打捞场南侧深盆地",
