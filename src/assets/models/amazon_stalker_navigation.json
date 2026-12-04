@@ -25246,7 +25246,8 @@
           "headSha": "9fa1cac275515566b79792a1825ec250bbb7b1f4",
           "sourceCommit": "1ea6d0592223cf9acba8ae6fb8c64c1eee889355",
           "url": "https://github.com/stanatny/abyssal/actions/runs/47370428963"
-        }
+        },
+        "physicalSnapshotSHA256": "eb958fba444cc3f52ff4acc2374c571e8dd19b732526c1c26500f3d77d233d38"
       }
     },
     {
@@ -37880,7 +37881,8 @@
           "headSha": "1ea6d0592223cf9acba8ae6fb8c64c1eee889355",
           "generatorSHA256": "19208b21f021786eea00344601624a639822da11067ae7fb7e0e8e563b3a01a3",
           "captureHelperSHA256": "3df4040ff1efa7f54272b96b5df371ac7d4b9e43bcead15584c22558774a334d"
-        }
+        },
+        "physicalSnapshotSHA256": "8900ce33b6db74e275f7695ba0010a09bd478b8be8a8582091426e0149e05945"
       }
     }
   ],
