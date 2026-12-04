@@ -92,7 +92,7 @@ export function buildSonarMarkerLayout({
     .filter(Boolean);
   const groups = new Map();
   for (const contact of projected) {
-    const id = tr`${contact.kind}:${contact.boss ? "boss" : "fish"}:${contact.eligible}`;
+    const id = tr`${contact.kind}:${contact.unkillable ? "unkillable" : contact.boss ? "boss" : "fish"}:${contact.eligible}`;
     if (!groups.has(id)) groups.set(id, { id, contacts: [] });
     contact.labelId = id;
     groups.get(id).contacts.push(contact);
@@ -112,13 +112,15 @@ export function buildSonarMarkerLayout({
         min === max
           ? formatLength(min)
           : tr`${formatLength(min)}–${formatLength(max)}`;
-      const qualifier = first.boss
-        ? first.eligible
-          ? "可战"
-          : "避开"
-        : first.eligible
-          ? "可食"
-          : "不可食";
+      const qualifier = first.unkillable
+        ? "无敌"
+        : first.boss
+          ? first.eligible
+            ? "可战"
+            : "避开"
+          : first.eligible
+            ? "可食"
+            : "不可食";
       const text = tr`${first.label.split(" · ").at(-1)} ${lengthText}m ${qualifier}${group.contacts.length > 1 ? tr` ×${group.contacts.length}` : ""}`;
       const textUnits = [...text].reduce(
         (total, character) =>
@@ -134,12 +136,19 @@ export function buildSonarMarkerLayout({
         ),
         height: compact ? 20 : 22,
         boss: first.boss,
+        unkillable: first.unkillable === true,
         rare: first.rare,
         dangerous: first.dangerous,
         eligible: first.eligible,
         onscreen: true,
         behind: false,
-        priority: first.boss ? 3 : first.dangerous ? 2 : 1,
+        priority: first.unkillable
+          ? 4
+          : first.boss
+            ? 3
+            : first.dangerous
+              ? 2
+              : 1,
         centerDistance: angularDistance(first),
         distance: first.distance || 0,
       };

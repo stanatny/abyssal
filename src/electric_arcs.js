@@ -81,7 +81,7 @@ export function createElectricArcs(parent, capacity, name) {
       scale.set(width, length, width);
       matrix.compose(mid, rotation, scale);
       core.setMatrixAt(count, matrix);
-      scale.set(width * 3.2, length, width * 3.2);
+      scale.set(width * 3.4, length, width * 3.4);
       matrix.compose(mid, rotation, scale);
       halo.setMatrixAt(count++, matrix);
     },

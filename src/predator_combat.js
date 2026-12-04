@@ -1,4 +1,5 @@
 import { sweptCaptureFraction } from "./prey_capture.js";
+import { getHunterAbility } from "./hunter_rules.js";
 
 /** 判断普通猎手是否仍可威胁玩家；至少大出5米才属于绝对体型优势。 */
 export function canPredatorRetaliate(
@@ -12,6 +13,25 @@ export function canPredatorRetaliate(
     preyLength > 0 &&
     playerLength < threatCeilingLength &&
     playerLength - preyLength < 5
+  );
+}
+
+/** 危险展示独立于普通咬击体型门槛；电场防御仍可伤及较大角色。 */
+export function canSpeciesHarmPlayer(playerLength, species) {
+  if (
+    !species?.predator ||
+    !Number.isFinite(playerLength) ||
+    playerLength <= 0 ||
+    !Number.isFinite(species.length) ||
+    species.length <= 0
+  )
+    return false;
+  return (
+    canPredatorRetaliate(
+      playerLength,
+      species.length,
+      species.threatCeilingLength,
+    ) || getHunterAbility(species)?.damagesLarger === true
   );
 }
 

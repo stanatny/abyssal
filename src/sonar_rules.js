@@ -1,4 +1,4 @@
-import { canPredatorRetaliate } from "./predator_combat.js";
+import { canSpeciesHarmPlayer } from "./predator_combat.js";
 /** 虎鲸主动声呐规则：以实际游玩秒数计时，不依赖相机、可见性或渲染器。 */
 import { canEat } from "./simulation.js";
 import { getCharacter } from "./character_rules.js";
@@ -53,13 +53,14 @@ export function detectSonarContacts({
   player,
   entities = [],
   bosses = [],
+  roamingThreats = [],
 }) {
   if (!isPoint(position) || !isPoint(forward) || !player) return [];
   const horizontal = Math.hypot(forward.x, forward.z);
   const facingX = horizontal > 1e-6 ? forward.x / horizontal : 0;
   const facingZ = horizontal > 1e-6 ? forward.z / horizontal : -1;
   const contacts = [];
-  function add(source, species, id, boss = false) {
+  function add(source, species, id, boss = false, unkillable = false) {
     const point = source.mesh?.position || source.position;
     if (
       !species ||
@@ -89,17 +90,13 @@ export function detectSonarContacts({
     ][sector];
     const elevation = dy > 12 ? "上方" : dy < -12 ? "下方" : "同层";
     const playerAvailable = !player.dead && !player.won && !player.timedOut;
-    const eligible = boss
-      ? playerAvailable && player.length >= species.minAttackLength
-      : canEat(player, species.length);
+    const eligible = unkillable
+      ? false
+      : boss
+        ? playerAvailable && player.length >= species.minAttackLength
+        : canEat(player, species.length);
     const dangerous =
-      boss ||
-      (species.predator &&
-        canPredatorRetaliate(
-          player.length,
-          species.length,
-          species.threatCeilingLength,
-        ));
+      unkillable || boss || canSpeciesHarmPlayer(player.length, species);
     contacts.push({
       id,
       kind: species.kind,
@@ -114,19 +111,31 @@ export function detectSonarContacts({
       radarX: right / SONAR_ABILITY.range,
       radarY: -ahead / SONAR_ABILITY.range,
       boss,
+      unkillable,
+      ...(unkillable ? { ownerId: source.id } : {}),
       rare: !boss && isRegionalRare(species),
       eligible,
       dangerous,
-      status: boss
-        ? eligible
-          ? "可交战 · 需多次接触"
-          : "体型不足 · 避开领主"
-        : eligible
-          ? dangerous
-            ? "可捕食 · 会反击"
-            : "可捕食"
-          : "不可捕食",
-      priority: boss ? 3 : dangerous ? 2 : species.predator ? 1 : 0,
+      status: unkillable
+        ? "不死威胁 · 只能暂时击退"
+        : boss
+          ? eligible
+            ? "可交战 · 需多次接触"
+            : "体型不足 · 避开领主"
+          : eligible
+            ? dangerous
+              ? "可捕食 · 会反击"
+              : "可捕食"
+            : "不可捕食",
+      priority: unkillable
+        ? 4
+        : boss
+          ? 3
+          : dangerous
+            ? 2
+            : species.predator
+              ? 1
+              : 0,
     });
   }
   entities.forEach((entity, index) => {
@@ -149,6 +158,18 @@ export function detectSonarContacts({
     )
       return;
     add(entry, entry.state.species, `boss-${index}`, true);
+  });
+  // 不死追猎者只借用实际可交互个体；不伪造生命值或进入食物、击败名册。
+  roamingThreats.forEach((source, index) => {
+    if (
+      source?.enabled === false ||
+      source?.prepared !== true ||
+      source?.alive === false ||
+      source?.invulnerable !== true ||
+      source?.impactOnly !== true
+    )
+      return;
+    add(source, source.species, `threat-${source.id ?? index}`, true, true);
   });
   return contacts;
 }

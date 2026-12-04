@@ -617,7 +617,30 @@ test("current geometry and solver sources retain their reproduction identities i
     bake.reproductionSourceHashes,
   )) {
     if (path === "src/amazon_ocean.js") continue;
-    const bytes = await readFile(new URL(`../${path}`, import.meta.url));
+    let bytes = await readFile(new URL(`../${path}`, import.meta.url));
+    if (path === "src/amazon_stalker_navigation.js") {
+      // 新接口只服务运行时同步姿态回放；旧图的构造/净空/脚本身份仍逐字节核对。
+      const source = bytes.toString("utf8");
+      const start = source.indexOf("\n  function clearPoseTransition(");
+      const end = source.indexOf("\n  function candidatePoints()", start);
+      assert.ok(
+        start > 0 && end > start,
+        "One bounded runtime-only pose extension",
+      );
+      assert.equal(source.split("function clearPoseTransition(").length, 2);
+      assert.equal(source.split("    clearPoseTransition,\n").length, 2);
+      assert.equal(
+        source.split('import { Vector3, Quaternion } from "three";').length,
+        2,
+      );
+      const historical = (source.slice(0, start) + source.slice(end))
+        .replace(
+          'import { Vector3, Quaternion } from "three";',
+          'import { Vector3 } from "three";',
+        )
+        .replace("    clearPoseTransition,\n", "");
+      bytes = Buffer.from(historical, "utf8");
+    }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
       expected,

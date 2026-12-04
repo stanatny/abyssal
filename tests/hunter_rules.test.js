@@ -147,7 +147,7 @@ test("邓氏鱼重咬仅在预警后的短窗口增伤，恢复后解除倍率",
   assert.equal(state.damageMultiplier, 1);
 });
 
-test("所有技能重复释放都保留长冷却，诱光配置可供图鉴读取", () => {
+test("所有技能重复释放遵循各自冷却，诱光配置可供图鉴读取", () => {
   for (const kind of Object.keys(HUNTER_ABILITIES)) {
     const state = ready(kind);
     const releases = [];
@@ -155,7 +155,11 @@ test("所有技能重复释放都保留长冷却，诱光配置可供图鉴读�
       tickHunter(state, 1 / 60, CLOSE);
       if (state.justTriggered) releases.push(i / 60);
     }
-    assert.ok(releases.length >= 3 && releases.length <= 7);
+    assert.ok(
+      kind === "river_shock"
+        ? releases.length >= 10 && releases.length <= 17
+        : releases.length >= 3 && releases.length <= 7,
+    );
     for (let i = 1; i < releases.length; i += 1) {
       const gap = releases[i] - releases[i - 1];
       assert.ok(gap >= state.ability.cooldownMin - 1 / 60);

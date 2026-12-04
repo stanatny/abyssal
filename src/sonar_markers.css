@@ -132,3 +132,15 @@
     var(--rare-marker-spectrum) border-box;
   box-shadow: 0 1px 5px #b5adff40;
 }
+
+/* 不死目标用空心菱形和明确文字，避免与可交战领主或可食猎物混淆。 */
+.sonar-world-markers .echo-unkillable {
+  color: #efab87;
+}
+.sonar-world-anchor.echo-unkillable {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  background: #17232b;
+  transform: translate(-50%, -50%) rotate(45deg);
+}

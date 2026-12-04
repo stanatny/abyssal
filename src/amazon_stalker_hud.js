@@ -10,6 +10,7 @@ export function amazonStalkerHudPresentation(
   player,
   position,
   locale = getLanguage(),
+  observation = null,
 ) {
   // 兼容保留的单元素容器；提示只读取唯一实际个体，不产生计数或区域身份。
   if (Array.isArray(stalker?.actors)) stalker = stalker.actors[0];
@@ -25,14 +26,21 @@ export function amazonStalkerHudPresentation(
         )
       : Infinity;
   const staggered = !state.safe && stalkerStaggered(state);
-  if (!state.discovered && !staggered) return null;
+  if (!state.discovered && !staggered && !observation) return null;
   if (
     state.phase === "roam" &&
+    !observation &&
     !staggered &&
     distance > AMAZON_STALKER.sightRange + AMAZON_STALKER.length
   )
     return null;
-  const phase = state.safe ? "safe" : staggered ? "stagger" : state.phase;
+  const phase = state.safe
+    ? "safe"
+    : staggered
+      ? "stagger"
+      : observation && !observation.live && !state.concealed
+        ? "last_known"
+        : state.phase;
   const concealed = !state.safe && state.concealed === true;
   const outpaced = state.searchReason === "outpaced" && state.escapeFrom;
   const coverAvailable = concealed || stalker.coverAvailable === true;
@@ -42,6 +50,7 @@ export function amazonStalkerHudPresentation(
     chase: "追击中",
     search: "搜寻中",
     stagger: "被击退",
+    last_known: "失去踪迹",
   };
   const instruction = state.safe
     ? "已进入浅滩 · 它不会进入安全区"
@@ -49,13 +58,15 @@ export function amazonStalkerHudPresentation(
       ? "趁停顿拉开距离，或藏入密集水草"
       : concealed
         ? "已隐蔽 · 保持缓游，等它离开"
-        : state.phase === "search"
-          ? outpaced
-            ? "已拉开距离 · 它在搜索最后位置，继续远离"
-            : "搜索中 · 避开视线，藏入高密水草后按住缓游（K）"
-          : outpaced
-            ? "追猎已结束 · 它正在离开，别重新靠近"
-            : "按住冲刺逃离，或藏入高密水草后按住缓游（K）";
+        : phase === "last_known"
+          ? "按住冲刺逃离，或藏入高密水草后按住缓游（K）"
+          : state.phase === "search"
+            ? outpaced
+              ? "已拉开距离 · 它在搜索最后位置，继续远离"
+              : "搜索中 · 避开视线，藏入高密水草后按住缓游（K）"
+            : outpaced
+              ? "追猎已结束 · 它正在离开，别重新靠近"
+              : "按住冲刺逃离，或藏入高密水草后按住缓游（K）";
   const cover = state.safe
     ? "无敌威胁不会进入浅滩"
     : concealed
@@ -64,8 +75,28 @@ export function amazonStalkerHudPresentation(
         ? "已进入水草 · 减速至缓游才能隐蔽"
         : "未被水草完整遮蔽";
   const immuneRemaining = Math.max(0, state.immuneUntil - state.clock);
+  const locationText =
+    !observation || state.safe
+      ? ""
+      : !observation.live
+        ? t("最后位置 · {0}秒前", [Math.floor(observation.age)], locale)
+        : t(
+            observation.source === "pursuit"
+              ? "追击方位 · {0} · {1} · {2}m"
+              : observation.source === "sonar"
+                ? "声呐定位 · {0} · {1} · {2}m"
+                : "当前目击 · {0} · {1} · {2}m",
+            [
+              t(observation.direction, [], locale),
+              t(observation.elevation, [], locale),
+              Math.round(observation.distance),
+            ],
+            locale,
+          );
   return {
     phase,
+    location: locationText,
+    observationSource: observation?.source || "",
     concealed,
     coverAvailable,
     name: t("{0} · 不死追猎者", [t(AMAZON_STALKER.label, [], locale)], locale),
@@ -103,6 +134,7 @@ export function createAmazonStalkerHud(container) {
   const heading = field("div", "stalker-hud-heading");
   const name = field("strong", "stalker-hud-name", heading);
   const status = field("b", "stalker-hud-phase", heading);
+  const bearing = field("span", "stalker-hud-bearing");
   const instruction = field("span", "stalker-hud-action");
   const cover = field("span", "stalker-hud-cover");
   const resistance = field("small", "stalker-hud-resistance");
@@ -129,6 +161,8 @@ export function createAmazonStalkerHud(container) {
     attr("data-phase", "");
     attr("data-concealed", false);
     attr("data-cover", false);
+    attr("data-observation-source", "");
+    bearing.hidden = true;
   };
   reset();
   return {
@@ -138,8 +172,14 @@ export function createAmazonStalkerHud(container) {
       reset();
       root.remove();
     },
-    update(stalker, player, position) {
-      const view = amazonStalkerHudPresentation(stalker, player, position);
+    update(stalker, player, position, observation = null) {
+      const view = amazonStalkerHudPresentation(
+        stalker,
+        player,
+        position,
+        getLanguage(),
+        observation,
+      );
       if (!view) {
         if (!root.hidden) reset();
         return null;
@@ -149,6 +189,9 @@ export function createAmazonStalkerHud(container) {
       attr("data-phase", view.phase);
       attr("data-concealed", view.concealed);
       attr("data-cover", view.coverAvailable);
+      attr("data-observation-source", view.observationSource);
+      bearing.hidden = !view.location;
+      text(bearing, view.location);
       text(name, view.name);
       text(status, view.status);
       text(instruction, view.instruction);

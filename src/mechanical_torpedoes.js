@@ -13,6 +13,7 @@ import { createMechanicalTorpedoFx } from "./mechanical_torpedo_fx.js";
 import { mechanicalTorpedoVisualLength } from "./mechanical_launcher.js";
 import { sweptCaptureFraction } from "./prey_capture.js";
 import { createMechanicalAim } from "./mechanical_torpedo_aim.js";
+import { createMechanicalTorpedoFuse } from "./mechanical_torpedo_fuse.js";
 import {
   MECHANICAL_RULES as RULES,
   activateTorpedo,
@@ -145,6 +146,12 @@ export function createMechanicalTorpedoes(
         impactPositions.set(target, new THREE.Vector3());
       impactPositions.get(target).copy(target.mesh.position);
     }
+    for (const target of bosses()) {
+      if (!target.enabled || target.state.defeated) continue;
+      if (!impactPositions.has(target))
+        impactPositions.set(target, new THREE.Vector3());
+      impactPositions.get(target).copy(target.mesh.position);
+    }
   }
   function blocked(a, b) {
     return Boolean(castWorld(a, b, 0)) || floorCrossing(a, b, 0) !== null;
@@ -180,6 +187,12 @@ export function createMechanicalTorpedoes(
     hitImpactTarget,
     effects,
   });
+  const fuse = createMechanicalTorpedoFuse({ blocked });
+  const fuseGroups = [
+    { targets: entities, kind: "ordinary", history: preyPositions },
+    { targets: bosses, kind: "lord", history: impactPositions },
+    { targets: impactTargets, kind: "impact", history: impactPositions },
+  ];
   function detonate(p, at, player, directBoss = null) {
     detonation.copy(at);
     at = detonation;
@@ -255,6 +268,16 @@ export function createMechanicalTorpedoes(
         const hit = impactSweep(p.previous, to, target, old);
         if (hit && (!first || hit.time < first.time)) first = hit;
       }
+      // 近炸只提供爆心，不借用真实直击的directBoss捷径；伤害仍须找到皮肤并通过遮挡/窗口检查。
+      for (const { targets, kind, history } of fuseGroups)
+        for (const target of targets()) {
+          const hit = fuse.query(p.previous, to, target, {
+            kind,
+            previous: history.get(target) || target.mesh.position,
+            maxTime: first?.time ?? 1,
+          });
+          if (hit && (!first || hit.time < first.time)) first = hit;
+        }
       if (first) {
         detonate(p, first.point, player, first.boss);
         continue;
@@ -276,6 +299,7 @@ export function createMechanicalTorpedoes(
     fx.reset();
     preyPositions.clear();
     impactPositions.clear();
+    fuse.reset();
     for (const e of entities()) resetTorpedoTarget(e);
   }
   return {
@@ -296,6 +320,7 @@ export function createMechanicalTorpedoes(
       disposed = true;
       projectiles.forEach((p) => p.mesh.userData.dispose());
       fx.dispose();
+      fuse.dispose();
     },
   };
 }

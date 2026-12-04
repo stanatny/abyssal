@@ -150,15 +150,17 @@ function emptySnapshot() {
   };
 }
 function contactClass(contact) {
-  return contact.boss
-    ? "echo-boss"
-    : contact.rare
-      ? "echo-rare"
-      : contact.dangerous
-        ? contact.eligible
-          ? "echo-warning"
-          : "echo-danger"
-        : contact.eligible
-          ? "echo-prey"
-          : "echo-neutral";
+  return contact.unkillable
+    ? "echo-unkillable"
+    : contact.boss
+      ? "echo-boss"
+      : contact.rare
+        ? "echo-rare"
+        : contact.dangerous
+          ? contact.eligible
+            ? "echo-warning"
+            : "echo-danger"
+          : contact.eligible
+            ? "echo-prey"
+            : "echo-neutral";
 }

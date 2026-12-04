@@ -1222,6 +1222,12 @@ export function createOceanGuide(trigger) {
         : entry.category === "player"
           ? tr`巡游 ${characterMovement(entry.characterId).cruiseSpeed} m/s · 冲刺 ${characterMovement(entry.characterId).sprintSpeed} m/s`
           : entry.role);
+    const victoryReward =
+      entry.category === "lord" && !entry.unkillable
+        ? tr`<p class="guide-recovery">击败领主后生命立即补满，原有印记与成长奖励保留。</p>`
+        : entry.unkillable
+          ? tr`<p class="guide-recovery">声呐可以标出伊皮乌拉，但它不能被吞噬或击败。目击、声呐或追击时会在小地图定位它；失去信号后，空心标记停留在最后发现位置，并显示经过时间。</p>`
+          : "";
     const survival =
       entry.category === "player"
         ? tr`<div class="guide-advice guide-survival"><b>成长与深潜</b><p>幼年先在安全浅滩补给；体型越大，小鱼的营养与成长收益越低，逐步转向外礁中型猎物和深海巨兽。</p><p>${feedingProgressionNote()}</p><p>${tr`显示深度${HUNGER_RULES.shallowDepth * WORLD.displayDepthScale}米内没有深水加成；到${HUNGER_RULES.fullDepth * WORLD.displayDepthScale}米，3米幼年消耗为浅海的${1 + HUNGER_RULES.maxDepthBonus + HUNGER_RULES.juvenileDepthBonus}倍，${HUNGER_RULES.acclimatedLength}米及以上为${1 + HUNGER_RULES.maxDepthBonus}倍，中间平滑变化。深潜前吃饱，空体力不扣生命；饱食耗尽才会失血，回浅海会降低消耗。`}</p></div>`
@@ -1238,7 +1244,7 @@ export function createOceanGuide(trigger) {
       : tr`<h4>${entry.skills?.length ? "遭遇与习性" : entry.ability}</h4><p>${entry.text}</p>`;
     setMarkup(
       info,
-      tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><div class="guide-facts"><div><small>本作尺度</small><b>${entry.size}</b></div><div><small>活动水层</small><b>${entry.habitat}</b></div></div>${entry.category === "player" && entry.appearance ? tr`<p class="guide-appearance">${entry.appearance}</p>` : ""}${entry.unkillable ? background : ""}${abilities}${entry.unkillable ? "" : background}${behavior}<div class="guide-advice"><b>生存建议</b><p>${entry.counter}</p></div><small class="guide-combat">${combat}</small>${entry.category === "lord" && !entry.unkillable && entry.damageTarget === "eye" ? tr`<p class="guide-recovery">${tr`定点巨人在收势期仍可能近身戒备：预警${LORD_RECOVERY.warning}秒后，反击锁定的正前方120度，单轮最多一次。改变深度或离开标记避开；戒备不关闭真实眼部窗口，身体仍没有破绽。`}</p>` : ""}${entry.category === "lord" && !entry.unkillable && entry.damageTarget !== "eye" ? tr`<p class="guide-recovery">${tr`收势时领主仍会绕位，命中后加快重整。近身戒备先预警${LORD_RECOVERY.warning}秒，再反击锁定的正面120度，每轮最多一次。绕到侧背或升降离开标记，咬中后及时脱离；戒备不关闭本轮身体破绽。`}</p>` : ""}${survival}${entry.realSize ? tr`<div class="guide-advice"><b>生态注记</b><p>${entry.realSize} ${entry.habitatNote || ""}</p></div>` : ""}`,
+      tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><div class="guide-facts"><div><small>本作尺度</small><b>${entry.size}</b></div><div><small>活动水层</small><b>${entry.habitat}</b></div></div>${entry.category === "player" && entry.appearance ? tr`<p class="guide-appearance">${entry.appearance}</p>` : ""}${entry.unkillable ? background : ""}${abilities}${entry.unkillable ? "" : background}${behavior}<div class="guide-advice"><b>生存建议</b><p>${entry.counter}</p></div><small class="guide-combat">${combat}</small>${entry.category === "lord" && !entry.unkillable && entry.damageTarget === "eye" ? tr`<p class="guide-recovery">${tr`定点巨人在收势期仍可能近身戒备：预警${LORD_RECOVERY.warning}秒后，反击锁定的正前方120度，单轮最多一次。改变深度或离开标记避开；戒备不关闭真实眼部窗口，身体仍没有破绽。`}</p>` : ""}${entry.category === "lord" && !entry.unkillable && entry.damageTarget !== "eye" ? tr`<p class="guide-recovery">${tr`收势时领主仍会绕位，命中后加快重整。近身戒备先预警${LORD_RECOVERY.warning}秒，再反击锁定的正面120度，每轮最多一次。绕到侧背或升降离开标记，咬中后及时脱离；戒备不关闭本轮身体破绽。`}</p>` : ""}${victoryReward}${survival}${entry.realSize ? tr`<div class="guide-advice"><b>生态注记</b><p>${entry.realSize} ${entry.habitatNote || ""}</p></div>` : ""}`,
     );
     showRegionalFacts(entry);
     if (!renderer) return;

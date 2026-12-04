@@ -82,7 +82,7 @@ export function createMinimap(container) {
     <path class="minimap-rescue-route"/><path class="minimap-home-route"/><path class="minimap-boundary"/>
     <g class="minimap-rivers"></g><g class="minimap-currents"></g>
     <circle class="minimap-rare-area" visibility="hidden"/>
-    <g class="minimap-waypoints"></g><g class="minimap-seed-beds"></g><g class="minimap-contacts"></g><g class="minimap-lords"></g>
+    <g class="minimap-waypoints"></g><g class="minimap-seed-beds"></g><g class="minimap-contacts"></g><g class="minimap-lords"></g><g class="minimap-stalker" visibility="hidden"><circle r="4.3"/><path d="M0-2.8L2.8 0L0 2.8L-2.8 0Z"/><title/></g>
     <path class="minimap-key-marker" visibility="hidden" d="M -2 -3 a 2 2 0 1 0 0 4 a 2 2 0 1 0 0 -4 M -.6 .5 L 3.4 4.5 M 2 3.1 L 3.5 1.6 M 3.3 4.4 L 4.8 2.9"/>
     <path class="minimap-home" d="M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z"/>
     <g class="minimap-player"><circle r="4.8"/><path d="M 0 -4.5 L 3 3.5 L 0 2 L -3 3.5 Z"/></g>
@@ -115,6 +115,11 @@ export function createMinimap(container) {
   const homeMarker = container.querySelector(".minimap-home");
   const contactLayer = container.querySelector(".minimap-contacts");
   const lordLayer = container.querySelector(".minimap-lords");
+  const stalkerMarker = container.querySelector(".minimap-stalker");
+  const stalkerHint = document.createElement("span");
+  stalkerHint.className = "minimap-stalker-hint";
+  stalkerHint.hidden = true;
+  container.append(stalkerHint);
   const seedLayer = container.querySelector(".minimap-seed-beds");
   const seedSites = [0, 1].map((index) => {
     const group = document.createElementNS(SVG_NAMESPACE, "g");
@@ -140,6 +145,11 @@ export function createMinimap(container) {
   const pitchLabel = container.querySelector(".minimap-pitch-label");
 
   function reset() {
+    stalkerMarker.setAttribute("visibility", "hidden");
+    stalkerHint.hidden = true;
+    stalkerHint.textContent = "";
+    delete container.dataset.stalkerKnown;
+    delete container.dataset.stalkerLive;
     seedMemoryState = null;
     seedSitesDiscovered = false;
     seedLayer.setAttribute("visibility", "hidden");
@@ -213,6 +223,7 @@ export function createMinimap(container) {
       lordEncounters,
       lordRegionId,
       discoverLords = false,
+      stalkerObservation = null,
     }) {
       if (disposed) return null;
       const knownLords =
@@ -749,7 +760,7 @@ export function createMinimap(container) {
           dot.setAttribute("r", contact.boss ? "2.2" : "1.5");
           dot.setAttribute(
             "class",
-            tr`minimap-contact ${contact.boss ? "is-boss" : contact.rare ? "is-rare" : contact.dangerous ? (contact.eligible ? "is-warning" : "is-danger") : contact.eligible ? "is-prey" : "is-neutral"}`,
+            tr`minimap-contact ${contact.unkillable ? "is-unkillable" : contact.boss ? "is-boss" : contact.rare ? "is-rare" : contact.dangerous ? (contact.eligible ? "is-warning" : "is-danger") : contact.eligible ? "is-prey" : "is-neutral"}`,
           );
         }
       }
@@ -759,6 +770,36 @@ export function createMinimap(container) {
         dots.delete(id);
       }
       container.dataset.contacts = String(activeIds.size);
+      // 游动巨兽使用玩家观察的独立记忆点，不创建据点、领地或击败记录。
+      const knownStalker =
+        stalkerObservation?.regionId === "amazon" &&
+        (lordRegionId === undefined || lordRegionId === "amazon") &&
+        Number.isFinite(stalkerObservation.position?.x) &&
+        Number.isFinite(stalkerObservation.position?.z)
+          ? stalkerObservation
+          : null;
+      stalkerMarker.setAttribute(
+        "visibility",
+        knownStalker ? "visible" : "hidden",
+      );
+      stalkerHint.hidden = !knownStalker;
+      container.dataset.stalkerKnown = String(!!knownStalker);
+      container.dataset.stalkerLive = String(knownStalker?.live === true);
+      if (knownStalker) {
+        const p = projectMinimapPosition(knownStalker.position, world);
+        stalkerMarker.setAttribute("transform", tr`translate(${p.x} ${p.y})`);
+        stalkerMarker.setAttribute("data-live", String(knownStalker.live));
+        const caption = knownStalker.live
+          ? t("◆ 追猎者定位")
+          : t("◇ 最后位置 · {0}s", [Math.floor(knownStalker.age)]);
+        if (stalkerHint.textContent !== caption)
+          stalkerHint.textContent = caption;
+        stalkerMarker.querySelector("title").textContent = caption;
+        container.setAttribute(
+          "aria-label",
+          `${container.getAttribute("aria-label")}，${caption}`,
+        );
+      }
       return snapshot;
     },
     reset,

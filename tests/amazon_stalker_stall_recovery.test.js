@@ -90,6 +90,7 @@ async function fixture({
           }
         : nav.clearPose,
       clearSegment: nav.clearSegment,
+      clearPoseTransition: nav.clearPoseTransition,
       route(from, to) {
         calls.push(stalker.state.clock);
         return nav.clearSegment(from, to) ? [to.clone()] : [];
@@ -130,7 +131,8 @@ async function fixture({
   function step(seconds) {
     for (let i = 0; i < Math.round(seconds / DT); i++) {
       const before = stalker.mesh.position.clone(),
-        q = stalker.mesh.quaternion.clone();
+        q = stalker.mesh.quaternion.clone(),
+        wasRetracing = stalker.retracing;
       stalker.update(DT, context);
       const forward = new T.Vector3(0, 0, -1).applyQuaternion(
         stalker.mesh.quaternion,
@@ -145,7 +147,10 @@ async function fixture({
       if (delta.dot(forward) < -1e-7) reverse += distance;
       if (distance > 1e-8) {
         assert.ok(
-          Math.abs(delta.clone().normalize().dot(forward)) > 0.99999,
+          Math.abs(delta.clone().normalize().dot(forward)) >
+            (wasRetracing || stalker.retracing
+              ? Math.cos(Math.max(C.turnRate, C.chaseTurnRate) * DT + 1e-5)
+              : 0.99999),
           "Forward and checked reverse strokes cannot slide sideways",
         );
         if (stalker.state.phase === "chase" && delta.dot(forward) > 0) {

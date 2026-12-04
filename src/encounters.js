@@ -110,6 +110,10 @@ import {
 import { LUMEN_LASH, lumenLashPose } from "./europa_lord_attacks.js";
 import { t, tr, message } from "./i18n.js";
 import * as THREE from "three";
+import {
+  lordPlayerContactPoint,
+  lordPlayerContactRadius,
+} from "./lord_player_contact.js";
 import { disposePenglaiTigerMotion } from "./creature_penglai_tiger.js";
 import {
   disposeTentacleMotion,
@@ -1124,6 +1128,7 @@ export function createEncounters(
     notify,
     onDamage,
     onBite,
+    onDefeat,
     onTorpedoHit,
   },
 ) {
@@ -2290,13 +2295,16 @@ export function createEncounters(
       onTorpedoHit?.(contact, entry.state.species.length);
       notify(
         result.defeated
-          ? message`击败 ${entry.state.species.label} · 深渊印记已获得`
+          ? message`击败 ${entry.state.species.label} · 深渊印记已获得 · 生命已补满`
           : corpse
             ? message`尸爆命中 ${entry.state.species.label} · ${entry.state.validatedHits}/${bossRequiredHits(entry.state.species)}`
             : message`鱼雷命中 ${entry.state.species.label} · ${entry.state.validatedHits}/${bossRequiredHits(entry.state.species)}`,
         2,
       );
-      if (result.defeated) hideDefeated(entry);
+      if (result.defeated) {
+        onDefeat?.(entry, result);
+        hideDefeated(entry);
+      }
     } else if (corpse && !entry.state.defeated && !player.dead) {
       notify(
         message`尸爆被 ${entry.state.species.label} 挡下 · 等待新的反击窗口`,
@@ -2333,6 +2341,7 @@ export function createEncounters(
       boosting = false,
       movementStart = position,
       movementBodies,
+      attackForward = forward,
     },
   ) {
     if (disposed) return null;
@@ -3571,10 +3580,9 @@ export function createEncounters(
           }
         }
       }
-      // 领主近身攻击保留四角色共用的前端区域；乌贼反向吞咽锚点不能令实体战斗无法接近。
-      const mouth = position
-        .clone()
-        .addScaledVector(forward, player.length * 0.38);
+      // 跟随可见前端姿态；乌贼只校准外套膜帽尖，后方口腕仍不参与领主近战。
+      const meleeForward = attackForward || forward;
+      const mouth = lordPlayerContactPoint(player, position, meleeForward);
       const minimumLength = state.species.minAttackLength;
       const canAttempt =
         inTerritory &&
@@ -3583,7 +3591,7 @@ export function createEncounters(
         !player.timedOut &&
         player.length >= minimumLength;
       if (canAttempt || !state.contactArmed || recoveryGuard === "strike") {
-        const radius = Math.max(0.4, player.length * 0.09);
+        const radius = lordPlayerContactRadius(player.length);
         const bodyContact = findBossContact(entry.mesh, mouth, radius, {
           visibleBody: true,
         });
@@ -3633,7 +3641,7 @@ export function createEncounters(
             entry.mesh.quaternion,
           ),
           playerPosition: position,
-          playerForward: forward,
+          playerForward: meleeForward,
         });
         const result = canAttempt
           ? hitBoss(player, state, {
@@ -3653,11 +3661,12 @@ export function createEncounters(
           onBite?.(contact, state.species.length);
           notify(
             result.defeated
-              ? message`击败 ${state.species.label} · 深渊印记已获得`
+              ? message`击败 ${state.species.label} · 深渊印记已获得 · 生命已补满`
               : message`弱点咬击 ${Math.round(result.damage)} · ${result.hungerRestored > 0 ? message`饱食 +${Math.round(result.hungerRestored)}` : "脱离后再进攻"}`,
             2,
           );
           if (result.defeated) {
+            onDefeat?.(entry, result);
             if (state.species.kind === "polyphemus")
               boulders?.update(entry, 0, time, position, position);
             hideDefeated(entry);

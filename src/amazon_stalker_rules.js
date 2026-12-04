@@ -17,6 +17,7 @@ export const AMAZON_STALKER = Object.freeze({
   approachMinDuration: 2.8,
   sightRange: 360,
   closeSightRange: 36,
+  closeContactRange: 24,
   sightHalfAngle: 1.36,
   slowLimit: 6.2,
   lostSightDelay: 1.1,
@@ -101,6 +102,7 @@ export function stepStalkerPerception(
     ink = false,
     sprintEffective = false,
     attackClearance = -Infinity,
+    bodyNear = false,
     playerLength = 3,
   },
 ) {
@@ -126,14 +128,18 @@ export function stepStalkerPerception(
     AMAZON_STALKER.escapeNearPadding;
   const escapeHysteresis =
     state.escapeFrom !== null && state.clock < state.reacquireUntil;
+  const closeContact =
+    bodyNear === true ||
+    (Number.isFinite(attackClearance) &&
+      attackClearance <= AMAZON_STALKER.closeContactRange);
   const visible =
     !state.safe &&
     !state.concealed &&
     !ink &&
     lineOfSight &&
-    (inView || distance <= AMAZON_STALKER.closeSightRange) &&
+    (inView || distance <= AMAZON_STALKER.closeSightRange || closeContact) &&
     distance <= AMAZON_STALKER.sightRange &&
-    (!escapeHysteresis || distance <= nearReacquireDistance);
+    (!escapeHysteresis || distance <= nearReacquireDistance || closeContact);
   const change = (phase) => {
     if (state.phase === phase) return;
     state.phase = phase;

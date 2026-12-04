@@ -14,6 +14,11 @@ export function createCombatEffects(scene, options = {}) {
   group.name = "combat_effects";
   scene.add(group);
   const blessing = createRareBlessingEffect(group, options);
+  const lordRecovery = createRareBlessingEffect(group, {
+    ...options,
+    colors: ["#9df5d2", "#dbfff1", "#62d8a3", "#f4ffea", "#a7ebbc"],
+  });
+  lordRecovery.group.name = "lord_victory_recovery";
   const minionTransitions = createMinionTransitionEffect(group, options);
   const texture = createFluidTexture("mist");
   const inkTexture = createFluidTexture("ink");
@@ -352,6 +357,7 @@ export function createCombatEffects(scene, options = {}) {
   }
   function update(dt, cameraPosition, playerPosition) {
     blessing.update(dt, cameraPosition, playerPosition);
+    lordRecovery.update(dt, cameraPosition, playerPosition);
     minionTransitions.update(dt);
     discharge.update(dt);
     for (const p of pool) {
@@ -431,6 +437,7 @@ export function createCombatEffects(scene, options = {}) {
   }
   function reset() {
     blessing.reset();
+    lordRecovery.reset();
     minionTransitions.reset();
     discharge.reset();
     for (const p of pool) p.sprite.visible = false;
@@ -448,6 +455,8 @@ export function createCombatEffects(scene, options = {}) {
     minionTransitions,
     flash,
     electricDischarge: discharge.emit,
+    lordRecovery: lordRecovery.emit,
+    victoryRecovery: lordRecovery,
     rareBlessing: blessing.emit,
     blessing,
     spawnInk,
@@ -464,6 +473,7 @@ export function createCombatEffects(scene, options = {}) {
       }
       discharge.dispose();
       blessing.dispose();
+      lordRecovery.dispose();
       minionTransitions.dispose();
       texture.dispose();
       inkTexture.dispose();

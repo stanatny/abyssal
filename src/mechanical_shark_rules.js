@@ -8,6 +8,7 @@ export const MECHANICAL_RULES = Object.freeze({
   speed: 70,
   blastRadius: 14,
   projectileRadius: 0.28,
+  proximityFuseRadius: 2.5,
   giantHits: 2,
   poolSize: 2,
   aimConeDegrees: 7,

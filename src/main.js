@@ -99,6 +99,7 @@ import { attachDeepVents } from "./deep_vents.js";
 import { attachDeepHazards } from "./deep_hazards.js";
 import {
   canPredatorRetaliate,
+  canSpeciesHarmPlayer,
   predatorBiteContact,
   aimPredatorFlank,
 } from "./predator_combat.js";
@@ -182,6 +183,8 @@ import { createOceanGuide, OCEAN_CATALOG } from "./ocean_guide.js";
 import { createSonar } from "./sonar.js";
 import { createSonarMarkers } from "./sonar_markers.js";
 import { createSonarWave } from "./sonar_wave.js";
+import { createAmazonStalkerObservation } from "./amazon_stalker_observation.js";
+import { queryRiverShock, settleRiverShock } from "./river_shock_contact.js";
 import { createMinimap } from "./minimap.js";
 import {
   atlantisKeyClue,
@@ -399,6 +402,7 @@ const sonar = createSonar($("sonar-panel"));
 const sonarMarkers = createSonarMarkers($("sonar-markers"));
 const sonarWave = createSonarWave(scene);
 const minimap = createMinimap($("minimap"));
+const stalkerObservation = createAmazonStalkerObservation();
 const rareDiscovery = createRareDiscovery();
 const surfaceOptions = {
   worldColliders: terrainColliders,
@@ -455,13 +459,13 @@ const encounters = createEncounters(scene, {
   onTorpedoHit(point, length) {
     effects.blood(point, Math.min(length, 8));
   },
+  onDefeat(entry) {
+    effects.lordRecovery(entry.mesh.position, player.length);
+    audio.pickup("stamina");
+  },
   onBite(point, length) {
     effects.blood(point, length);
-    effects.bite(
-      position.clone().addScaledVector(forward, player.length * 0.36),
-      forward,
-      player.length,
-    );
+    effects.bite(point, playerLordAttackForward, player.length);
   },
 });
 const humans = createHumanActivity(scene, {
@@ -895,6 +899,7 @@ async function selectRegion(region) {
     effects.reset();
     frenzyEffect.reset();
     sonarMarkers.reset();
+    stalkerObservation.reset();
     sonarWave.reset();
     minimap.reset();
     detached = true;
@@ -1239,10 +1244,41 @@ function updateSonar() {
     forward,
     entities: [...entities, ...humans.entities.filter((entry) => entry.alive)],
     bosses: encounters.bosses,
+    roamingThreats: ocean.stalker?.impactTargets() || [],
     player,
   });
   const visible =
     mode === "playing" && player.characterId === "orca" && scan.active;
+  const actor = ocean.stalker?.actors?.[0] || ocean.stalker;
+  const observation = stalkerObservation.update({
+    now: player.elapsed,
+    regionId: expedition.region.id,
+    roundActive:
+      (mode === "playing" || mode === "paused") &&
+      !player.dead &&
+      !player.won &&
+      !player.timedOut,
+    sampling: mode === "playing",
+    stalker: ocean.stalker,
+    position,
+    forward,
+    camera,
+    contacts: scan.contacts,
+    sonarActive: visible,
+    pursuitSignal:
+      mode === "playing" &&
+      actor?.state?.phase === "chase" &&
+      actor.state.discovered &&
+      !actor.state.safe &&
+      !actor.state.concealed &&
+      actor.getMusicActive(),
+    blocked: blockedBetween,
+    visualRange: Math.min(
+      180,
+      Math.sqrt(-Math.log(0.22)) /
+        Math.max(0.0001, scene.fog?.density || 0.0001),
+    ),
+  });
   document.body.classList.toggle("sonar-active", visible);
   $("sonar-panel").hidden = !visible;
   if (scan.active) $("target").hidden = true;
@@ -1262,6 +1298,7 @@ function updateSonar() {
     startedAt: sonar.state.activatedAt,
   });
   minimap.update({
+    stalkerObservation: observation,
     lordEncounters: encounters.bosses,
     lordRegionId: expedition.region.id,
     discoverLords: mode === "playing",
@@ -2045,6 +2082,7 @@ function handleEuropaRescueEvents(events) {
 function resetExpedition(preserveWorld = false) {
   amazonSeedHud.reset();
   amazonStalkerHud.reset();
+  stalkerObservation.reset();
   for (const stalker of ocean.stalkers || []) audio.stopBossAbility(stalker);
   ocean.stalker?.reset();
   rescueNavigationUI.hide();
@@ -2105,6 +2143,7 @@ function resetExpedition(preserveWorld = false) {
   frenzyEffect.reset();
   sonar.reset();
   sonarMarkers.reset();
+  stalkerObservation.reset();
   sonarWave.reset();
   minimap.reset();
   occlusionsAt = -Infinity;
@@ -2234,6 +2273,7 @@ function showOverlay(kind) {
   worldRenderDirty = true;
   $("sonar-panel").hidden = true;
   sonarMarkers.reset();
+  stalkerObservation.reset();
   sonarWave.reset();
   minimap.update({
     lordEncounters: encounters.bosses,
@@ -2551,6 +2591,7 @@ const seedMouth = new THREE.Vector3(),
   seedArm = new THREE.Vector3();
 const playerMovementStart = new THREE.Vector3();
 const playerMovementFacing = new THREE.Vector3();
+const playerLordAttackForward = new THREE.Vector3();
 const previousPredatorFacing = new THREE.Vector3();
 let playerBoosting = false;
 const predatorFacing = new THREE.Vector3();
@@ -3160,18 +3201,30 @@ function updateEntities(dt) {
       player.length < 4.5 && species.length < 1 && isNursery(position);
     const territory = predatorTerritory(species, entity.populationIndex);
     // 视线只服务猎手交互；小鱼捕食在eatEntity中独立检查，避免新增鱼群重复射线开销。
+    const shockContact =
+      entity.hunter.type === "shock"
+        ? queryRiverShock(entity, {
+            player,
+            position,
+            forward,
+            blocked: blockedBetween,
+            out: (entity.riverShockContact ??= {}),
+          })
+        : null;
+    const defensiveShock = !!shockContact?.withinTrigger;
     const sight =
-      allowedHunt &&
-      ((predator &&
-        (entity.chase > 0 ||
-          distance <
-            Math.max(
-              escortTarget ? rescueIntent?.range || 180 : 52,
-              species.length * 3,
-              species.length * 0.43 + player.length * 0.2,
-            ))) ||
-        (species.kind === "octopus" && edible && distance < 26)) &&
-      !blockedBetween(mesh.position, quarry);
+      defensiveShock ||
+      (allowedHunt &&
+        ((predator &&
+          (entity.chase > 0 ||
+            distance <
+              Math.max(
+                escortTarget ? rescueIntent?.range || 180 : 52,
+                species.length * 3,
+                species.length * 0.43 + player.length * 0.2,
+              ))) ||
+          (species.kind === "octopus" && edible && distance < 26)) &&
+        !blockedBetween(mesh.position, quarry));
     // 章鱼即使可被当前角色捕食，也会在近距威胁下防御喷墨。
     const defensiveInk =
       species.kind === "octopus" &&
@@ -3336,13 +3389,14 @@ function updateEntities(dt) {
         (predator &&
           entity.chase > 0 &&
           (!rescueIntent || rescueIntent.canAttack)) ||
-        defensiveInk,
-      distance,
+        defensiveInk ||
+        defensiveShock,
+      distance: shockContact?.eligible ? shockContact.distance : distance,
       lineOfSight: sight,
       playerAlive: !player.dead && !player.won,
     });
     if (predator && entity.chase > 0) moveSpeed *= hunter.speedMultiplier;
-    else if (defensiveInk)
+    else if (defensiveInk || defensiveShock)
       moveSpeed =
         hunter.phase === "active"
           ? hunter.ability.activeSpeed
@@ -3369,18 +3423,8 @@ function updateEntities(dt) {
         hunter.phase === "windup" ? 0.35 + phase * 0.55 : 0.2;
     }
     if (hunter.justTriggered) {
-      if (hunter.type === "shock") {
-        effects.electricDischarge(mesh.position, hunter.effectRadius);
-        if (
-          distance <= hunter.effectRadius &&
-          sight &&
-          takeDamage(player, 18)
-        ) {
-          onCreatureHit(0.5);
-          audio.hit();
-          notify("电击命中 · 保持距离", 2.5);
-        }
-      } else if (hunter.type === "ink") {
+      // 电场在移动和真实捕食判定后释放，特效与最终伤害使用同一源点。
+      if (hunter.type === "ink") {
         effects.spawnInk(
           mesh.position,
           hunter.effectRadius,
@@ -3850,6 +3894,33 @@ function updateEntities(dt) {
       );
     }
     const ateEntity = eatEntity(entity, mouth, previousPreyPosition, dt);
+    if (hunter.type === "shock" && hunter.justTriggered) {
+      const captured = ateEntity || feeding.has(mesh) || entity.hiddenFor > 0;
+      if (!captured) {
+        effects.electricDischarge(mesh.position, hunter.effectRadius);
+        audio.bossAbility(species.kind, "lightning", {
+          owner: entity,
+          distance: mesh.position.distanceTo(position),
+          duration: 0.8,
+          strength: 0.5,
+        });
+      }
+      if (
+        settleRiverShock(entity, {
+          player,
+          position,
+          forward,
+          blocked: blockedBetween,
+          captured,
+          out: (entity.riverShockContact ??= {}),
+          damage: (amount) => takeDamage(player, amount),
+        })
+      ) {
+        onCreatureHit(0.5);
+        audio.hit();
+        notify("电击命中 · 保持距离", 2.5);
+      }
+    }
     const interceptionNose = rescueIntent
       ? europaEscortRamNose({
           playerPosition: position,
@@ -4942,13 +5013,7 @@ function updateHud() {
   if (target) {
     const { e, p, d } = target,
       edible = canEat(player, e.species.length),
-      retaliates =
-        e.species.predator &&
-        canPredatorRetaliate(
-          player.length,
-          e.species.length,
-          e.species.threatCeilingLength,
-        );
+      retaliates = canSpeciesHarmPlayer(player.length, e.species);
     $("target").style.left = (p.x * 0.5 + 0.5) * innerWidth + "px";
     $("target").style.top = (-p.y * 0.5 + 0.5) * innerHeight - 18 + "px";
     $("target").style.color = isRegionalRare(e.species)
@@ -5252,6 +5317,10 @@ function frame(now) {
       forward,
       {
         blockedBetween,
+        // 接触攻击跟随可见姿态；物理移动仍使用原来的逻辑朝向。
+        attackForward: playerLordAttackForward
+          .set(0, 0, -1)
+          .applyQuaternion(avatar.quaternion),
         // 只有亚马逊追加游荡巨兽实体；攻击视线与静态地形索引保持原有语义。
         movementBodies: ocean.stalker
           ? () => ocean.stalker.bodyColliders()
@@ -5680,7 +5749,12 @@ function frame(now) {
     }
     // 携种与绿环动作提示逐帧同步；通用HUD仍保留原有节流，避免受击后慢一拍。
     amazonSeedHud.update(ocean.seedRun, position, activeWorld());
-    amazonStalkerHud.update(ocean.stalker, player, position);
+    amazonStalkerHud.update(
+      ocean.stalker,
+      player,
+      position,
+      stalkerObservation.snapshot,
+    );
     updateTorpedoAim();
     if (player.dead && mode !== "titan_collapse") showOverlay("dead");
     else if (player.won) showOverlay("won");

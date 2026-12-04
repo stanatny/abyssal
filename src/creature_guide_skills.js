@@ -73,6 +73,7 @@ export function creatureGuideSkills(species, entry = {}) {
           hunter.activeSpeed,
           hunter.effectRadius,
           hunter.effectDuration,
+          hunter.damage,
         ],
         windup: hunter.windupDuration,
         recovery: hunter.recoverDuration,
@@ -254,7 +255,7 @@ const HUNTER_SKILLS = {
   },
   shock: {
     description:
-      "蓄电后释放近距电击，对无遮挡的约{1}米范围内目标造成18点基础伤害。",
+      "蓄电后释放近距电击，即使角色体型更大，鱼身进入无遮挡的{1}米电场也会受到{3}点基础伤害；每次放电只结算一次。",
     counter: "看到蓄电预警就离开放电范围，或躲到沉根与河岸后。",
   },
 };

@@ -354,8 +354,8 @@ hunter(
     hunterAbility: "river_shock",
     ability: text("近距放电", "Close-range discharge"),
     counter: text(
-      "看到黄色电弧蓄力后离开12米范围，或用实体沉根遮挡；放电后有较长恢复和冷却。",
-      "Leave the 12 m radius when yellow arcs telegraph a discharge, or shelter behind a solid root. Each discharge has a recovery window and long cooldown.",
+      "电击也能伤及更大的角色；看到黄色电弧蓄力后，让整个鱼身离开12米电场，或用实体沉根遮挡。放电后可趁恢复期接近捕食。",
+      "Electricity can also hurt larger characters. Move your whole body outside the 12 m field when yellow arcs warn, or shelter behind a solid root. Approach and feed during recovery.",
     ),
   },
 );

@@ -45,7 +45,11 @@ export function createHunterState(species, seed = 1) {
     effectRadius: ability?.effectRadius || 0,
     randomState: hashSeed(`${species.kind}:${seed}`),
   };
-  if (ability) state.cooldown = 8 + nextRandom(state) * 10;
+  if (ability) {
+    const firstMin = ability.initialCooldownMin ?? 8,
+      firstMax = ability.initialCooldownMax ?? 18;
+    state.cooldown = firstMin + nextRandom(state) * (firstMax - firstMin);
+  }
   return state;
 }
 
@@ -139,17 +143,22 @@ export const HUNTER_ABILITIES = Object.freeze(
         type: "shock",
         label: "近距放电",
         tell: "电鳗正在蓄电 · 离开放电范围或躲到沉根后",
+        defensive: true,
+        damagesLarger: true,
+        damage: 18,
         triggerDistance: 18,
-        windupDuration: 1.2,
+        initialCooldownMin: 1,
+        initialCooldownMax: 2.5,
+        windupDuration: 0.9,
         activeDuration: 0.3,
-        recoverDuration: 3,
-        cooldownMin: 18,
-        cooldownMax: 25,
+        recoverDuration: 1.8,
+        cooldownMin: 6,
+        cooldownMax: 9,
         windupSpeedMultiplier: 0.3,
         activeSpeed: 3,
         recoverySpeedMultiplier: 0.5,
         damageMultiplier: 1,
-        effectDuration: 0.5,
+        effectDuration: 0.8,
         effectRadius: 12,
       },
       shark: {

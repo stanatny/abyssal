@@ -6,11 +6,11 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.36**: Remember discovered and defeated lords on radar, explore a fuller Amazon flood forest, and find weathered Atlantis ruins, waterplants and rocky meadows in Penglai, and new Europa colony pockets. [Release notes](docs/release_v0_11_36.md).
+**v0.11.37**: Meet Ipupiara, an unkillable giant roaming the Amazon beyond the safe shallows. Escape by sprinting or moving slowly through real underwater cover. Clearer seed destinations, remembered threat locations and more readable combat accompany the encounter. [Release notes](docs/release_v0_11_37.md).
 
-This update fixes visual artifacts, large-creature wall contacts and lord-territory conflicts across the eight maps. Amazon gains more feeding opportunities, six Hugging Face plant communities, thirteen solid giant-root formations and gentle plant motion. [Gameplay details](docs/amazon_flood_forest.md).
+Sonar can locate the giant, while the radar remembers its last observed position. This update also fixes roaming stalls and Squid lord contact, strengthens electric-eel warnings, restores health after defeating a lord and makes torpedoes detonate more reliably near a target.
 
-[![Live Amazon flood-forest gameplay from ABYSSAL v0.11.36, English interface](docs/images/abyssal_amazon_v0_11_36.png)](https://stanatny.github.io/abyssal/)
+[![Live Amazon gameplay from ABYSSAL v0.11.37, English interface](docs/images/abyssal_amazon_v0_11_37.png)](https://stanatny.github.io/abyssal/)
 
 ## Start playing
 
@@ -81,7 +81,9 @@ npm run build
 
 ## Project notes
 
-- [Amazon single roaming giant, concealment and creature-stall review — unreleased candidate](docs/amazon_roaming_horror_20261203.md)
+- [Amazon roaming recovery and Squid lord contact — implementation and review](docs/amazon_stalker_squid_contact_20261204.md)
+- [Amazon sonar, last-known threat location and combat feedback — implementation and review](docs/amazon_combat_polish_20261204.md)
+- [Amazon single roaming giant, concealment and creature-stall review — implementation and review](docs/amazon_roaming_horror_20261203.md)
 - [Eight-map runtime performance — review and limits](docs/runtime_performance_20261202.md)
 - [Lord distribution and transit separation — findings](docs/lord_distribution_20261202.md)
 
@@ -94,7 +96,7 @@ npm run build
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.36](docs/release_v0_11_36.md) · [Previous release — v0.11.35](docs/release_v0_11_35.md)
+- [Current release — v0.11.37](docs/release_v0_11_37.md) · [Previous release — v0.11.36](docs/release_v0_11_36.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)

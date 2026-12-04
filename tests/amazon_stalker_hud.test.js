@@ -351,3 +351,100 @@ test("single global stalker ignores retired patrol identity and returning metada
     assert.equal("presence" in view, false);
   }
 });
+
+test("live observation states translate bearing and elevation, while lost memory never claims a live direction", () => {
+  const actor = fixture({ discovered: false });
+  const observation = {
+    regionId: "amazon",
+    live: true,
+    source: "pursuit",
+    direction: "右前",
+    elevation: "下方",
+    distance: 87.4,
+    age: 0,
+  };
+  for (const locale of ["en", "zh-CN"]) {
+    for (const source of ["pursuit", "sonar", "visual"]) {
+      observation.source = source;
+      const view = amazonStalkerHudPresentation(
+        actor,
+        {},
+        position,
+        locale,
+        observation,
+      );
+      assert.equal(view.phase, "chase");
+      assert.match(view.location, /87m/);
+      if (locale === "en") {
+        assert.doesNotMatch(view.location, /[\u3400-\u9fff]/u);
+        assert.match(view.location, /Below/);
+      } else assert.match(view.location, /右前.*下方/);
+    }
+    observation.live = false;
+    observation.source = "last_known";
+    observation.age = 12.8;
+    actor.state.phase = "roam";
+    actor.mesh.position.z = -10000;
+    const view = amazonStalkerHudPresentation(
+      actor,
+      {},
+      position,
+      locale,
+      observation,
+    );
+    assert.equal(view.phase, "last_known");
+    assert.equal(
+      view.location,
+      locale === "en" ? "Last known · 12s ago" : "最后位置 · 12秒前",
+    );
+    assert.doesNotMatch(view.location, /87m|Below|右前|下方|Roaming|游荡/);
+    observation.live = true;
+    actor.state.phase = "chase";
+  }
+});
+
+test("bearing remains outside the live announcement region, caches output and clears on reset", (context) => {
+  const prior = globalThis.document;
+  globalThis.document = {
+    documentElement: {},
+    querySelectorAll: () => [],
+    createElement: (tag) => new Element(tag),
+  };
+  context.after(() => {
+    if (prior === undefined) delete globalThis.document;
+    else globalThis.document = prior;
+    setLanguage("zh-CN");
+  });
+  setLanguage("en");
+  const host = new Element("div"),
+    hud = createAmazonStalkerHud(host),
+    actor = fixture();
+  const observation = {
+    live: true,
+    source: "sonar",
+    direction: "前方",
+    elevation: "同层",
+    distance: 85,
+    age: 0,
+  };
+  hud.update(actor, {}, position, observation);
+  const bearing = hud.root.querySelector(".stalker-hud-bearing");
+  assert.equal(bearing.hidden, false);
+  assert.match(bearing.textContent, /Sonar fix/);
+  assert.equal(bearing.attributes["aria-live"], undefined);
+  const writes = bearing.writes;
+  hud.update(actor, {}, position, observation);
+  assert.equal(bearing.writes, writes);
+  observation.live = false;
+  observation.source = "last_known";
+  observation.age = 3;
+  hud.update(actor, {}, position, observation);
+  assert.equal(hud.root.attributes["data-phase"], "last_known");
+  assert.equal(bearing.textContent, "Last known · 3s ago");
+  hud.reset();
+  assert.equal(hud.root.hidden, true);
+  assert.equal(bearing.hidden, true);
+  assert.equal(hud.root.attributes["data-observation-source"], "");
+  hud.dispose();
+  assert.equal(host.children.length, 0);
+});

@@ -24,7 +24,7 @@ globalThis.document = {
 
 function fixture(kind, floor = -900) {
   const scene = new THREE.Scene();
-  const events = { hits: 0, bites: 0, warnings: [] };
+  const events = { hits: 0, bites: 0, defeats: [], warnings: [] };
   const encounters = createEncounters(scene, {
     seabedHeight: () => floor,
     audio: { bitten: noop, biteLord: noop, bossAttack: noop },
@@ -35,6 +35,7 @@ function fixture(kind, floor = -900) {
       events.lastHitHealth = player.health;
     },
     onBite: () => events.bites++,
+    onDefeat: (entry, result) => events.defeats.push({ entry, result }),
   });
   encounters.reset([kind]);
   const entry = encounters.bosses.find(
@@ -1184,3 +1185,36 @@ test("Polyphemus lock prediction stays frontal during a fast real approach and p
     "Actual production lockAttack must exercise the behind-body forecast branch",
   );
 });
+
+for (const weapon of ["torpedoHit", "corpseBlastHit"]) {
+  test(`${weapon}: actual final encounter awards full health and calls the reward only once`, (t) => {
+    const f = fixture("black_tortoise");
+    t.after(() => f.encounters.dispose());
+    Object.assign(
+      f.player,
+      createPlayer(
+        weapon === "torpedoHit" ? "mechanical_shark" : "zombie_shark",
+        25,
+      ),
+      { health: 17, expeditionComplete: false },
+    );
+    Object.assign(f.entry.state, {
+      phase: "recover",
+      phaseDuration: 4,
+      timer: 0,
+      validatedHits: 3,
+      health: 1,
+    });
+    const contact = f.entry.mesh.position.clone();
+    const result = f.encounters[weapon](f.player, f.entry, contact);
+    assert.equal(result.defeated, true);
+    assert.equal(f.player.health, 100);
+    assert.equal(f.events.defeats.length, 1);
+    assert.equal(f.events.defeats[0].entry, f.entry);
+    assert.equal(f.events.defeats[0].result, result);
+    assert.equal(f.entry.mesh.visible, false);
+    assert.match(f.events.warnings.at(-1), /生命已补满/);
+    f.encounters[weapon](f.player, f.entry, contact);
+    assert.equal(f.events.defeats.length, 1);
+  });
+}

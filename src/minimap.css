@@ -393,3 +393,42 @@
   stroke: #e9c77f;
   stroke-width: 0.6;
 }
+
+/* 巨兽的菱形与最后位置虚线圈不借用固定领主的冠形或击败勾。 */
+.minimap-contact.is-unkillable {
+  fill: #f2b181;
+  stroke: #442a24;
+  stroke-width: 0.8;
+}
+.minimap-stalker {
+  color: #f2b181;
+}
+.minimap-stalker path {
+  fill: currentColor;
+  stroke: #342923;
+  stroke-width: 0.7;
+}
+.minimap-stalker circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.65;
+}
+.minimap-stalker[data-live="false"] {
+  color: #d2baa3;
+}
+.minimap-stalker[data-live="false"] circle {
+  stroke-dasharray: 1.4 1;
+}
+.minimap-stalker[data-live="false"] path {
+  fill: #152c2c;
+  stroke: currentColor;
+}
+.minimap-stalker-hint:not([hidden]) {
+  display: block;
+  margin-top: 2px;
+  color: #e7c19e;
+  font-size: 8px;
+  line-height: 11px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

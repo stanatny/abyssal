@@ -25,8 +25,8 @@ export function createEelChargeEffect(root) {
         : 1;
     const fade = fading ? 1 - timer / 0.35 : 1;
     arcs.core.material.color.lerpColors(warm, white, progress);
-    arcs.core.material.opacity = (0.25 + progress * 0.7) * fade;
-    arcs.halo.material.opacity = (0.12 + progress * 0.18) * fade;
+    arcs.core.material.opacity = (0.35 + progress * 0.65) * fade;
+    arcs.halo.material.opacity = (0.14 + progress * 0.2) * fade;
     const frame = reducedMotion ? 0 : Math.floor(timer * 12);
     if (frame === previousFrame) return;
     previousFrame = frame;
@@ -44,7 +44,7 @@ export function createEelChargeEffect(root) {
           x = Math.cos(angle) * (0.068 * (1 - t * 0.72) + 0.006 + jitter),
           y =
             0.012 + Math.sin(angle) * (0.065 * (1 - t * 0.6) + 0.008 + jitter);
-        if (j) arcs.segment(px, py, pz, x, y, z, 0.0025 + progress * 0.0017);
+        if (j) arcs.segment(px, py, pz, x, y, z, 0.0035 + progress * 0.0035);
         px = x;
         py = y;
         pz = z;

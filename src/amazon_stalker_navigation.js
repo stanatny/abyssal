@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Vector3, Quaternion } from "three";
 import { bodyOffsets, bodyRadius } from "./collision.js";
 import { bodyTerrainFloor } from "./terrain_contact.js";
 import { NURSERY } from "./nursery_rules.js";
@@ -349,6 +349,45 @@ export function createStalkerNavigation({
     return true;
   }
 
+  function clearPoseTransition(from, to, oldRotation, rotation) {
+    if (disposed || !finitePoint(from) || !finitePoint(to)) return false;
+    const span = distance(from, to),
+      angle = oldRotation.angleTo(rotation),
+      steps = Math.max(1, Math.ceil(span / 0.5), Math.ceil(angle / 0.01));
+    if (!Number.isFinite(angle) || steps > 64) return false;
+    const point = new Vector3(),
+      direction = new Vector3(),
+      orientation = new Quaternion(),
+      start = new Vector3(),
+      end = new Vector3(),
+      padding = extent * (1 - Math.cos(angle / steps / 2));
+    let previousBody = null;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      point.copy(from).lerp(to, t);
+      orientation.copy(oldRotation).slerp(rotation, t);
+      direction.set(0, 0, -1).applyQuaternion(orientation).normalize();
+      if (!poseClear(point, direction, false)) return false;
+      const body = bodyOffsets({
+        radius,
+        length: physicalLength,
+        forward: direction,
+      }).map((offset) => ({
+        x: point.x + offset.x,
+        y: point.y + offset.y,
+        z: point.z + offset.z,
+      }));
+      for (let j = 0; j < body.length; j++) {
+        start.copy(previousBody?.[j] || body[j]);
+        end.copy(body[j]);
+        // 圆弧与弦的最大偏差只增加保守余量，不削减原25.2m完整包络。
+        if (blocked(start, end, radius + padding)) return false;
+      }
+      previousBody = body;
+    }
+    return true;
+  }
+
   function candidatePoints() {
     const candidates = amazonStalkerWaypointCandidates({
         length,
@@ -591,6 +630,7 @@ export function createStalkerNavigation({
     route,
     roamTarget,
     clearSegment,
+    clearPoseTransition,
     clearPose(point, heading = DEFAULT_HEADING) {
       if (disposed || !finitePoint(heading)) return false;
       const direction = toVector(heading);

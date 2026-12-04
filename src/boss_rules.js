@@ -342,10 +342,15 @@ function settleBossHit(player, boss) {
   setPhase(boss, "defeated");
   player.bossesDefeated += 1;
   applyNutrition(player, boss.species);
+  // 先保留原营养/成长分配，再给一次即时满血奖励；已确认的胜利也不能漏掉这一帧。
+  const healthRestored = Math.max(0, vitalLimit(player) - player.health);
+  player.health = vitalLimit(player);
+  player.mealRecovery = 0;
   return {
     hit: true,
     damage,
     hungerRestored,
+    healthRestored,
     defeated: true,
     reason: "defeated",
   };

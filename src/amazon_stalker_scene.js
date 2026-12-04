@@ -1,9 +1,10 @@
 import * as T from "three";
 import { AMAZON_WORLD as W } from "./amazon_config.js";
 import { NURSERY, isNursery } from "./nursery_rules.js";
-import { bodyOffsets, bodyRadius } from "./collision.js";
+import { bodyOffsets, bodyRadius, isPositionBlocked } from "./collision.js";
 import { aquaticHeading } from "./aquatic_reptile_motion.js";
 import { createStalkerNavigation } from "./amazon_stalker_navigation.js";
+import { createStalkerRecoveryTrail } from "./amazon_stalker_stall_recovery.js";
 import {
   createMovementBodyGuard,
   createMovementPoseGuard,
@@ -43,6 +44,7 @@ export function createAmazonStalker(
     enabled: true,
     prepared: false,
     recovering: false,
+    retracing: false,
     distance: Infinity,
     cover: { covered: false, coverage: 0, clumps: 0 },
   };
@@ -69,6 +71,7 @@ export function createAmazonStalker(
     blockedHeading = new T.Vector3(),
     recoveryHeading = new T.Vector3(),
     recoveryPoint = new T.Vector3(),
+    trailOrigin = new T.Vector3(),
     recoveryDirection = new T.Vector3(),
     recoveryRotation = new T.Quaternion(),
     recoveryWanted = new T.Quaternion();
@@ -158,10 +161,12 @@ export function createAmazonStalker(
     recoverySign = -1,
     recoveryUntil = 0,
     recoveryNextAt = 0,
+    trailRetryAt = 0,
     blockedHeadingValid = false,
     spawnMovementBodies;
   const movementGuard = createMovementBodyGuard(mesh, C.length, bodyColliders);
   const poseGuard = createMovementPoseGuard(mesh, C.length, bodyColliders);
+  const recoveryTrail = createStalkerRecoveryTrail({ clear: clearRetrace });
   escapeAway.set(0, 0, 0);
   const safeMaxZ = NURSERY.predatorShoreLimit - halfLength - radius;
   const mouthLocal = mesh.userData.mouthAnchor?.isVector3
@@ -238,9 +243,34 @@ export function createAmazonStalker(
     return movementGuard.clear(from, to, dynamicRotation);
   }
   function finishRecovery(retryDelay) {
+    recoveryTrail.stop();
     recoveryLeft = 0;
     recoveryNextAt = state.clock + retryDelay;
     entry.recovering = false;
+    entry.retracing = false;
+  }
+  function clearRetrace(from, to, oldRotation, rotation) {
+    if (navigation.clearPoseTransition)
+      return (
+        navigation.clearPoseTransition(from, to, oldRotation, rotation) &&
+        movementGuard.clear(from, to, rotation, oldRotation)
+      );
+    recoveryDirection.set(0, 0, -1).applyQuaternion(oldRotation);
+    recoveryHeading.set(0, 0, -1).applyQuaternion(rotation);
+    for (let i = 1; i <= 3; i++) {
+      const fraction = i / 3;
+      next.copy(from).lerp(to, fraction);
+      wanted
+        .copy(recoveryDirection)
+        .lerp(recoveryHeading, fraction)
+        .normalize();
+      if (!poseClear(next, wanted)) return false;
+    }
+    // 简单作者航图没有姿态航段接口时，保留原固定末朝向的保守限制。
+    return (
+      navigation.clearSegment(from, to, recoveryHeading) &&
+      movementGuard.clear(from, to, rotation, oldRotation)
+    );
   }
   function beginRecovery(retryDelay) {
     if (
@@ -250,6 +280,22 @@ export function createAmazonStalker(
       !poseClear(mesh.position, forward)
     )
       return false;
+    if (
+      state.clock >= trailRetryAt &&
+      recoveryTrail.begin(mesh.position, mesh.quaternion, 12)
+    ) {
+      // 退够半个身体以上才重连航图，不能刚退出几米就驶回同一弯角。
+      trailOrigin.copy(mesh.position);
+      recoveryLeft = C.length * 0.6;
+      recoveryUntil = state.clock + 16;
+      entry.recovering = true;
+      entry.retracing = true;
+      approachUntil = 0;
+      bite = 0;
+      pendingDamage = null;
+      pendingContext = null;
+      return true;
+    }
     // 直线连接假定瞬间改朝向，合法的斜身姿态也可能失去所有航点连接。
     // 先在真实水域缓退留出转身空间，避免没有目标后永远等待或原地旋转。
     // 尾部互相靠近时倒退未必合法；实体挡路才尝试有限直前划水，不强拧尾部。
@@ -278,6 +324,18 @@ export function createAmazonStalker(
     if (state.clock >= recoveryUntil) {
       finishRecovery(retryDelay);
       return false;
+    }
+    if (recoveryTrail.active) {
+      const accepted = recoveryTrail.step(dt, mesh.position, mesh.quaternion);
+      forward.set(0, 0, -1).applyQuaternion(mesh.quaternion).normalize();
+      speed = Math.min(speed, 3);
+      if (!accepted) trailRetryAt = state.clock + retryDelay * 2;
+      if (
+        !recoveryTrail.active ||
+        mesh.position.distanceToSquared(trailOrigin) >= (C.length * 0.6) ** 2
+      )
+        finishRecovery(retryDelay);
+      return accepted;
     }
     const step = Math.min(recoveryLeft, 3 * dt);
     aquaticHeading(recoveryWanted, recoveryHeading, 0, 0.62);
@@ -362,6 +420,7 @@ export function createAmazonStalker(
     return false;
   }
   function reset() {
+    recoveryTrail.reset();
     initialized = false;
     mesh.visible = true;
     Object.assign(state, createStalkerState());
@@ -378,9 +437,11 @@ export function createAmazonStalker(
     lockedAimPitch = 0;
     avoidUntil = approachUntil = approachReadyAt = 0;
     recoveryLeft = recoveryUntil = recoveryNextAt = 0;
+    trailRetryAt = 0;
     blockedHeadingValid = false;
     entry.avoidingCreature = false;
     entry.recovering = false;
+    entry.retracing = false;
     // 重开在下一帧前就须清除公开派生状态，不能留下旧咬击或隐蔽显示。
     entry.bite = entry.speed = 0;
     entry.staggered = entry.coverAvailable = false;
@@ -419,6 +480,7 @@ export function createAmazonStalker(
     forward.set(0, 0, -1);
     aquaticHeading(mesh.quaternion, forward);
     mesh.userData.resetMotion?.();
+    recoveryTrail.record(mesh.position, mesh.quaternion);
     initialized = true;
   }
   async function prepare({
@@ -516,6 +578,7 @@ export function createAmazonStalker(
       return;
     }
     dt = Math.max(0, Math.min(0.1, dt));
+    const wasRetracing = recoveryTrail.active;
     movementGuard.beginFrame(movementBodies, entry);
     pendingDamage = null;
     pendingContext = null;
@@ -561,6 +624,18 @@ export function createAmazonStalker(
         }
       }
     }
+    let bodyNear = false;
+    if (entry.distance <= C.length + player.length + C.closeContactRange) {
+      const colliders = bodyColliders(),
+        probeRadius = bodyRadius(player.length) + C.closeContactRange;
+      // 只扩大感知探针；真实鱼身中心点已按原半径生成，不重新缩短长身多球。
+      for (let j = 0; j < contactOffsets.length && !bodyNear; j++)
+        bodyNear = isPositionBlocked(playerPoints[j], {
+          colliders,
+          radius: probeRadius,
+          length: 0,
+        });
+    }
     const actualPlayerSpeed = position.distanceTo(movementStart) / dt;
     const mouthForwardGap = relativeA
       .copy(nearestPlayerPoint)
@@ -580,6 +655,7 @@ export function createAmazonStalker(
       sprintEffective: boosting && actualPlayerSpeed > C.chaseSpeed,
       playerLength: player.length,
       attackClearance: nearestMouthDistance - reach,
+      bodyNear,
       cover: entry.cover.covered,
       lineOfSight: sight,
       inView: forward.dot(toPlayer) > Math.cos(C.sightHalfAngle),
@@ -587,6 +663,7 @@ export function createAmazonStalker(
       ink: ink > 0.2,
     });
     if (phaseBefore !== state.phase) {
+      recoveryTrail.stop();
       goal = null;
       directPursuitGoal = false;
       route = [];
@@ -594,6 +671,7 @@ export function createAmazonStalker(
       failedRouteUntil = 0;
       avoidUntil = approachUntil = approachReadyAt = 0;
       recoveryLeft = recoveryUntil = recoveryNextAt = 0;
+      trailRetryAt = 0;
       blockedHeadingValid = false;
       entry.recovering = false;
       if (state.phase === "chase")
@@ -752,7 +830,8 @@ export function createAmazonStalker(
       goal &&
       !directPursuitGoal &&
       !approaching &&
-      mesh.position.distanceTo(goal) < Math.max(14, speed * 0.85);
+      mesh.position.distanceTo(goal) <
+        (state.phase === "roam" ? 0.05 : Math.max(14, speed * 0.85));
     if (reached) {
       if (goal === avoidGoal) avoidUntil = 0;
       goal = route.shift() || null;
@@ -830,7 +909,8 @@ export function createAmazonStalker(
       directPursuitGoal = directPath && state.phase === "chase";
       while (
         route.length &&
-        route[0].distanceTo(mesh.position) < 14 &&
+        route[0].distanceTo(mesh.position) <
+          (state.phase === "roam" ? 0.05 : 14) &&
         !(directPursuitGoal && route.length === 1)
       )
         route.shift();
@@ -856,24 +936,43 @@ export function createAmazonStalker(
       } else wanted.copy(goal).sub(mesh.position).normalize();
       blockedHeading.copy(wanted);
       blockedHeadingValid = true;
-      const pitch = Math.asin(T.MathUtils.clamp(wanted.y, -0.58, 0.58));
+      const pitchLimit = state.phase === "roam" ? Math.sin(0.62) : 0.58;
+      const pitch = Math.asin(
+        T.MathUtils.clamp(wanted.y, -pitchLimit, pitchLimit),
+      );
       const yaw = Math.atan2(-wanted.x, -wanted.z);
       nextForward.set(
         -Math.sin(yaw) * Math.cos(pitch),
         Math.sin(pitch),
         -Math.cos(yaw) * Math.cos(pitch),
       );
+      // 航图验证的是沿航段行进；巡游须在实际图点对准下一段，不能提前切弯。
+      const aligningRoute =
+        state.phase === "roam" &&
+        !bite &&
+        forward.dot(nextForward) < Math.cos(0.001);
       aquaticHeading(orientation, forward, 0, 0.62);
       aquaticHeading(nextOrientation, nextForward, 0, 0.62);
       orientation.rotateTowards(
         nextOrientation,
         dt *
-          (state.phase === "chase"
-            ? Math.min(C.chaseTurnRate, speed / C.chaseTurnRadius)
-            : C.turnRate * Math.min(1, speed / 9)),
+          (aligningRoute
+            ? C.turnRate
+            : state.phase === "chase"
+              ? Math.min(C.chaseTurnRate, speed / C.chaseTurnRadius)
+              : C.turnRate * Math.min(1, speed / 9)),
       );
       nextForward.set(0, 0, -1).applyQuaternion(orientation).normalize();
-      target.copy(mesh.position).addScaledVector(nextForward, speed * dt);
+      target
+        .copy(mesh.position)
+        .addScaledVector(
+          nextForward,
+          aligningRoute
+            ? 0
+            : state.phase === "roam" && goal
+              ? Math.min(speed * dt, mesh.position.distanceTo(goal))
+              : speed * dt,
+        );
       if (clearTurn(mesh.position, target, forward, nextForward)) {
         mesh.position.copy(target);
         mesh.quaternion.copy(orientation);
@@ -931,6 +1030,8 @@ export function createAmazonStalker(
       pitch: Math.asin(T.MathUtils.clamp(forward.y, -1, 1)),
     });
     poseGuard.constrain();
+    if (!wasRetracing && !recoveryTrail.active)
+      recoveryTrail.record(mesh.position, mesh.quaternion);
     attackAnchors(anchors);
     mouth.copy(anchors[0]);
     if (

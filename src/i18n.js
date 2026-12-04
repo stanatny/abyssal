@@ -1,3 +1,4 @@
+import { COMBAT_POLISH_EN } from "./locales/combat_polish_en.js";
 import { BOSS_FEEDBACK_EN } from "./locales/boss_feedback_en.js";
 import { ORCA_SQUID_EN } from "./locales/orca_squid_en.js";
 import { ODYSSEY_EN } from "./odyssey_species.js";
@@ -50,6 +51,7 @@ const english = Object.freeze(
     CREATURE_SKILLS_EN,
     LORD_REVISION_EN,
     BOSS_FEEDBACK_EN,
+    COMBAT_POLISH_EN,
   ),
 );
 const listeners = new Set();

@@ -72,8 +72,8 @@ export const CREATURE_SKILLS_EN = Object.freeze({
     "Intensifies its lure, causing an approximately {2}-second nearby vision flash while it closes in to hunt.",
   "诱光开始闪烁时拉开距离，或让岩石挡住视线。":
     "Gain distance when the lure starts flashing or break sight with rocks.",
-  "蓄电后释放近距电击，对无遮挡的约{1}米范围内目标造成18点基础伤害。":
-    "Charges up a close-range shock. Deals 18 base damage to an unobstructed target within about {1} m.",
+  "蓄电后释放近距电击，即使角色体型更大，鱼身进入无遮挡的{1}米电场也会受到{3}点基础伤害；每次放电只结算一次。":
+    "Charges a close-range electric field. Even a larger character takes {3} base damage when its body enters the unobstructed {1} m field. Each discharge hits at most once.",
   "看到蓄电预警就离开放电范围，或躲到沉根与河岸后。":
     "Leave the shock radius at its warning or shelter behind submerged roots and riverbanks.",
   "跃龙门 · 化龙巡猎": "Dragon Gate ascent · transformed hunt",

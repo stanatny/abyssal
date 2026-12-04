@@ -14,9 +14,9 @@ export function createElectricDischarge(
   }));
   function draw(s) {
     const { arcs, age, radius } = s,
-      fade = Math.max(0, 1 - age / 0.65);
-    arcs.core.material.opacity = fade * 0.95;
-    arcs.halo.material.opacity = fade * 0.14;
+      fade = Math.max(0, 1 - age / 0.8);
+    arcs.core.material.opacity = fade * 0.98;
+    arcs.halo.material.opacity = fade * 0.24;
     const frame = reducedMotion() ? 0 : Math.floor(age * 12);
     if (frame === s.frame) return;
     s.frame = frame;
@@ -40,13 +40,13 @@ export function createElectricDischarge(
           ny =
             elevation * reach * t +
             Math.sin(j * 11 + ray + frame) * radius * 0.022;
-        arcs.segment(x, y, z, nx, ny, nz, radius * 0.0013 * (1.1 - t * 0.45));
+        arcs.segment(x, y, z, nx, ny, nz, radius * 0.0021 * (1.1 - t * 0.45));
         if (j === 6) {
           const branchAngle = angle + 0.62,
             bx = nx + Math.cos(branchAngle) * radius * 0.11,
             bz = nz + Math.sin(branchAngle) * radius * 0.11,
             by = ny + radius * 0.055;
-          arcs.segment(nx, ny, nz, bx, by, bz, radius * 0.0009);
+          arcs.segment(nx, ny, nz, bx, by, bz, radius * 0.0012);
           arcs.segment(
             bx,
             by,
@@ -54,7 +54,7 @@ export function createElectricDischarge(
             bx + Math.cos(angle) * radius * 0.1,
             by - radius * 0.04,
             bz + Math.sin(angle) * radius * 0.1,
-            radius * 0.0006,
+            radius * 0.0009,
           );
         }
         x = nx;
@@ -82,7 +82,7 @@ export function createElectricDischarge(
       for (const s of slots) {
         if (!s.arcs.group.visible) continue;
         s.age += dt;
-        if (s.age >= 0.65) s.arcs.group.visible = false;
+        if (s.age >= 0.8) s.arcs.group.visible = false;
         else draw(s);
       }
     },

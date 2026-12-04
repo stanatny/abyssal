@@ -178,3 +178,37 @@ test("Population eviction disposes eel-local arcs without disposing shared color
   assert.ok(b.userData.electricCharge.group.visible);
   disposePopulation([{ mesh: b }]);
 });
+
+test("Eel charge and released arcs gain readable finite thickness without expanding the field", () => {
+  const eel = createCreature("electric_eel", 2.5),
+    matrix = new THREE.Matrix4(),
+    scale = new THREE.Vector3(),
+    rotation = new THREE.Quaternion(),
+    position = new THREE.Vector3();
+  try {
+    eel.userData.setHunterPhase("windup", 0.9, 0.9);
+    const charge = eel.userData.electricCharge;
+    charge.core.getMatrixAt(0, matrix);
+    matrix.decompose(position, rotation, scale);
+    assert.ok(scale.x * 2.5 > 0.015 && scale.x * 2.5 < 0.025);
+    assert.equal(charge.core.count, 48);
+    assert.equal(charge.core.material.opacity, 1);
+    assert.ok(charge.halo.material.opacity <= 0.35);
+    const world = new THREE.Group(),
+      effect = createElectricDischarge(world);
+    effect.emit(new THREE.Vector3(), 12);
+    const core = world.children[0].children[1];
+    core.getMatrixAt(0, matrix);
+    matrix.decompose(position, rotation, scale);
+    assert.ok(scale.x > 0.025 && scale.x < 0.03);
+    assert.equal(core.count, 88);
+    effect.update(0.7);
+    assert.equal(world.children[0].visible, true);
+    assert.ok(core.material.opacity > 0 && core.material.opacity < 0.2);
+    effect.update(0.11);
+    assert.equal(world.children[0].visible, false);
+    effect.dispose();
+  } finally {
+    eel.userData.disposeLocalMotion();
+  }
+});
