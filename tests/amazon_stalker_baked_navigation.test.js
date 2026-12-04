@@ -567,6 +567,7 @@ test("the production graph retains historical generation/capture provenance and 
     bake.graphHash,
   );
   const pairs = new Set([`${bake.terrainHash}/${bake.colliderHash}`]);
+  const nodeVariants = { linux: 0, darwin: 0 };
   for (const variant of bake.variants) {
     const pair = `${variant.terrainHash}/${variant.colliderHash}`;
     assert.equal(
@@ -581,14 +582,114 @@ test("the production graph retains historical generation/capture provenance and 
       await stalkerGraphSignature(variant.points, variant.edges),
       variant.graphHash,
     );
-    assert.match(variant.provenance.captureSHA256, /^[a-f0-9]{64}$/);
     assert.match(variant.provenance.physicalSnapshotSHA256, /^[a-f0-9]{64}$/);
     assertSourceHashes(variant.provenance.sourceHashes);
     assert.ok(Number.isFinite(Date.parse(variant.provenance.capturedAt)));
-    assert.ok(variant.provenance.userAgent.length > 0);
-    assert.ok(variant.provenance.browserVersion.length > 0);
     assert.ok(variant.provenance.method.length > 0);
+    if (variant.provenance.kind === "node-generation") {
+      const provenance = variant.provenance,
+        runtime = provenance.runtime;
+      assert.match(runtime.node, /^v?22\.\d+\.\d+$/);
+      assert.ok(runtime.v8.length > 0);
+      assert.equal(Object.hasOwn(provenance, "userAgent"), false);
+      assert.equal(Object.hasOwn(provenance, "browserVersion"), false);
+      assert.ok(Number.isFinite(Date.parse(provenance.generatedAt)));
+      assert.ok(
+        Date.parse(provenance.generatedAt) >= Date.parse(provenance.capturedAt),
+      );
+      assert.match(provenance.generationPayloadSHA256, /^[a-f0-9]{64}$/);
+      assert.match(provenance.auditSHA256, /^[a-f0-9]{64}$/);
+      if (runtime.platform === "linux" && runtime.arch === "x64") {
+        nodeVariants.linux++;
+        assert.match(variant.id, /^node-linux-x64-[a-f0-9]{12}$/);
+        const workflow = provenance.workflow;
+        assert.match(String(workflow.runId), /^[1-9]\d*$/);
+        assert.match(workflow.headSha, /^[a-f0-9]{40}$/);
+        assert.equal(
+          workflow.sourceCommit,
+          "1ea6d0592223cf9acba8ae6fb8c64c1eee889355",
+        );
+        assert.equal(
+          workflow.url,
+          `https://github.com/stanatny/abyssal/actions/runs/${workflow.runId}`,
+        );
+        for (const field of [
+          "originalAuditSHA256",
+          "supplementalAuditSHA256",
+          "restoredValidationSHA256",
+        ])
+          assert.match(provenance[field], /^[a-f0-9]{64}$/, field);
+      } else if (runtime.platform === "darwin" && runtime.arch === "arm64") {
+        nodeVariants.darwin++;
+        assert.match(variant.id, /^node-darwin-arm64-[a-f0-9]{12}$/);
+        const execution = provenance.execution;
+        assert.equal(execution.kind, "local");
+        assert.equal(Object.hasOwn(provenance, "workflow"), false);
+        assert.equal(
+          execution.sourceCommit,
+          "1ea6d0592223cf9acba8ae6fb8c64c1eee889355",
+        );
+        assert.equal(execution.headSha, execution.sourceCommit);
+        assert.match(execution.generatorSHA256, /^[a-f0-9]{64}$/);
+        assert.equal(
+          execution.generatorSHA256,
+          provenance.sourceHashes[
+            "scripts/prepare_amazon_stalker_navigation.mjs"
+          ],
+        );
+        assert.match(execution.captureHelperSHA256, /^[a-f0-9]{64}$/);
+      } else assert.fail("Unsupported Node generation runtime");
+      // 每个 Node 图保留实际生成时的完整来源；不能拿旧引擎的图换一个签名。
+      assert.equal(Object.keys(provenance.sourceHashes).length, 22);
+      assert.deepEqual(
+        Object.keys(provenance.sourceHashes).sort(),
+        Object.keys(bake.primaryGeneration.reproductionSourceHashes).sort(),
+      );
+      for (const [path, expected] of Object.entries(provenance.sourceHashes)) {
+        const bytes = await readFile(new URL(`../${path}`, import.meta.url));
+        assert.equal(
+          createHash("sha256").update(bytes).digest("hex"),
+          expected,
+          path,
+        );
+      }
+      assert.deepEqual(Object.keys(provenance.configurationReferences), [
+        "src/amazon_stalker_rules.js",
+      ]);
+      for (const [path, expected] of Object.entries(
+        provenance.configurationReferences,
+      )) {
+        assert.match(expected, /^[a-f0-9]{64}$/);
+        const bytes = await readFile(new URL(`../${path}`, import.meta.url));
+        assert.equal(
+          createHash("sha256").update(bytes).digest("hex"),
+          expected,
+          path,
+        );
+      }
+    } else {
+      assert.equal(
+        variant.provenance.kind,
+        undefined,
+        "Unknown provenance kind",
+      );
+      assert.match(variant.provenance.captureSHA256, /^[a-f0-9]{64}$/);
+      assert.ok(variant.provenance.userAgent.length > 0);
+      assert.ok(variant.provenance.browserVersion.length > 0);
+      assert.equal(
+        variant.provenance.sourceHashes["src/amazon_ocean.js"],
+        bake.primaryGeneration.reproductionSourceHashes["src/amazon_ocean.js"],
+      );
+    }
   }
+  assert.ok(
+    nodeVariants.linux > 0,
+    "The production bake includes genuine Linux generation",
+  );
+  assert.ok(
+    nodeVariants.darwin > 0,
+    "The production bake includes genuine Mac Node22 generation",
+  );
   assertSourceHashes(bake.reproductionSourceHashes);
   assertSourceHashes(bake.primaryGeneration.reproductionSourceHashes);
   assert.equal(bake.primaryGeneration.generatedAt, bake.generatedAt);
@@ -600,11 +701,6 @@ test("the production graph retains historical generation/capture provenance and 
     bake.reproductionSourceHashes[factory],
     bake.primaryGeneration.reproductionSourceHashes[factory],
   );
-  for (const variant of bake.variants)
-    assert.equal(
-      variant.provenance.sourceHashes[factory],
-      bake.primaryGeneration.reproductionSourceHashes[factory],
-    );
 });
 
 test("current geometry and solver sources retain their reproduction identities independently of dynamic ocean assembly", async (t) => {

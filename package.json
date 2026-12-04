@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node scripts/diagnose_linux_stalker.mjs",
+    "test": "node --test tests/amazon_stalker_baked_navigation.test.js tests/amazon_stalker_navigation.test.js tests/amazon_stalker_population.test.js",
     "format": "prettier --write src tests scripts index.html docs README.md readme_zh_cn.md vite.config.js",
     "check": "node -e \"console.error('Diagnostic branch: Pages deployment is disabled'); process.exit(1)\"",
     "test:browser": "node scripts/verify_game.mjs"
