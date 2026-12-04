@@ -299,3 +299,79 @@ test("the real seed radar keeps a fixed distant destination, depth and range ins
     "hidden",
   );
 });
+
+test("numbered seed beds stay fixed and turn into persistent checks after real sowing", (t) => {
+  const { root, map } = radar(t),
+    run = createAmazonSeedRun(() => 0.1);
+  run.reset();
+  const position = run.state.source.clone();
+  const update = () =>
+    map.update({ ...common, position, world: AMAZON_WORLD, seedRun: run });
+  update();
+  const layer = root.querySelector(".minimap-seed-beds");
+  assert.equal(layer.getAttribute("visibility"), "hidden");
+  run.state.phase = "plant";
+  run.state.plugCleared = true;
+  position.copy(run.state.beds[0]);
+  update();
+  const [first, last] = layer.children;
+  const fixed = first.getAttribute("transform");
+  assert.equal(first.children[1].textContent, "1");
+  assert.equal(last.children[1].textContent, "2");
+  assert.equal(first.dataset.status, "active");
+  assert.equal(
+    run.step(0.7, { player: {}, position, slow: true, blocked: () => false }),
+    "planted",
+  );
+  update();
+  assert.equal(first.dataset.status, "complete");
+  assert.equal(first.children[1].textContent, "✓");
+  assert.equal(first.getAttribute("transform"), fixed);
+  assert.equal(last.dataset.status, "active");
+  position.copy(run.state.beds[1]);
+  run.step(0.45, { player: {}, position, slow: true, blocked: () => false });
+  while (!run.calm)
+    run.step(0.05, { player: {}, position, slow: true, blocked: () => false });
+  assert.equal(
+    run.step(0.01, { player: {}, position, slow: false, blocked: () => false }),
+    "restored",
+  );
+  update();
+  assert.equal(layer.getAttribute("visibility"), "visible");
+  assert.ok(
+    layer.children.every(
+      (site) =>
+        site.dataset.status === "complete" &&
+        site.children[1].textContent === "✓",
+    ),
+  );
+  assert.equal(root.dataset.seedPlanted, "2");
+  map.reset();
+  assert.equal(layer.getAttribute("visibility"), "hidden");
+  assert.equal(root.dataset.seedPlanted, undefined);
+  map.update(common);
+  assert.equal(layer.getAttribute("visibility"), "hidden");
+});
+
+test("discovered seed sites survive dropping the first cargo and clear for a new run", (t) => {
+  const { root, map } = radar(t),
+    run = createAmazonSeedRun(() => 0.1);
+  run.reset();
+  const position = run.state.beds[0].clone();
+  const update = () =>
+    map.update({ ...common, position, world: AMAZON_WORLD, seedRun: run });
+  run.state.phase = "plant";
+  update();
+  const layer = root.querySelector(".minimap-seed-beds");
+  assert.equal(layer.getAttribute("visibility"), "visible");
+  assert.equal(run.dropOnHit(position), "dropped");
+  update();
+  assert.equal(layer.getAttribute("visibility"), "visible");
+  assert.equal(
+    root.querySelector(".minimap-home").getAttribute("visibility"),
+    "visible",
+  );
+  run.reset();
+  update();
+  assert.equal(layer.getAttribute("visibility"), "hidden");
+});

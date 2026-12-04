@@ -28,6 +28,7 @@ export function createAmazonSeedScene(parent, resources) {
       emissiveIntensity: 0.65,
     }),
   );
+  const seedMaterials = [seedMat];
   const prepare = createMaterialPreparation(
     [
       {
@@ -41,8 +42,10 @@ export function createAmazonSeedScene(parent, resources) {
           texture.repeat.y = -1;
           texture.offset.y = 1;
           fruitMat.map = texture;
-          seedMat.map = texture;
-          seedMat.needsUpdate = true;
+          for (const material of seedMaterials) {
+            material.map = texture;
+            material.needsUpdate = true;
+          }
           fruitMat.needsUpdate = true;
           fruitMat.visible = true;
         },
@@ -118,17 +121,17 @@ export function createAmazonSeedScene(parent, resources) {
   halo.rotation.x = 0.32;
   dropped.add(halo);
   // 水纹有实际宽度；每一对内外缘顶点单独贴床，斜坡上也能看清流向。
-  function mudRibbon(name, winding) {
+  function mudRibbon(name, winding, radius = 13.8) {
     const position = [],
       index = [];
     const arms = winding ? 3 : 1,
-      steps = winding ? 24 : 64;
+      steps = winding ? 24 : 128;
     for (let arm = 0; arm < arms; arm++) {
       const offset = position.length / 3;
       for (let j = 0; j <= steps; j++) {
         const t = j / steps;
         const angle = (arm / arms + t * (winding ? 0.42 : 1)) * 2 * Math.PI;
-        const r = winding ? 7 + 8 * t : 13.8;
+        const r = winding ? 7 + 8 * t : radius;
         const width = winding ? 0.76 * Math.sin(Math.PI * t) : 0.46;
         for (const delta of [-width, width]) {
           position.push(
@@ -159,29 +162,168 @@ export function createAmazonSeedScene(parent, resources) {
     material.forceSinglePass = true;
     const ribbon = new THREE.Mesh(geometry, material);
     ribbon.name = name;
+    ribbon.userData.unfitted = new Float32Array(position);
     group.add(ribbon);
     return ribbon;
   }
-  function fitRibbon(mesh, target) {
+  function fitRibbon(mesh, target, reach = Infinity) {
     mesh.position.set(target.x, 0, target.z);
-    const p = mesh.geometry.attributes.position;
-    for (let j = 0; j < p.count; j++)
-      p.setY(
-        j,
-        amazonSeabedHeight(target.x + p.getX(j), target.z + p.getZ(j)) + 0.8,
-      );
+    const p = mesh.geometry.attributes.position,
+      original = mesh.userData.unfitted;
+    let outer = Infinity;
+    if (Number.isFinite(reach)) {
+      outer = Math.hypot(original[3], original[5]);
+      const limit = (reach - 0.35) ** 2;
+      // 全方位取合法的保守外缘，再统一内缩保留带宽，避免内外两缘压成同一条线。
+      for (let direction = 0; direction < 256; direction++) {
+        const angle = (direction / 256) * Math.PI * 2,
+          dx = Math.cos(angle),
+          dz = Math.sin(angle);
+        let low = 0,
+          high = outer;
+        for (let radius = 0.25; radius <= outer + 0.25; radius += 0.25) {
+          const r = Math.min(radius, outer),
+            y =
+              amazonSeabedHeight(target.x + dx * r, target.z + dz * r) +
+              0.8 -
+              target.y;
+          if (r * r + y * y > limit) {
+            high = r;
+            break;
+          }
+          low = r;
+          if (r === outer) {
+            high = low;
+            break;
+          }
+        }
+        for (let step = 0; step < 18; step++) {
+          const r = (low + high) * 0.5,
+            y =
+              amazonSeabedHeight(target.x + dx * r, target.z + dz * r) +
+              0.8 -
+              target.y;
+          if (r * r + y * y <= limit) low = r;
+          else high = r;
+        }
+        outer = Math.min(outer, low);
+      }
+      outer = Math.max(0, outer - 0.45);
+    }
+    for (let j = 0; j < p.count; j++) {
+      const x = original[j * 3],
+        z = original[j * 3 + 2],
+        fraction = Number.isFinite(outer)
+          ? (j % 2 ? outer : Math.max(0, outer - 0.85)) / Math.hypot(x, z)
+          : 1,
+        y =
+          amazonSeabedHeight(target.x + x * fraction, target.z + z * fraction) +
+          0.8;
+      p.setXYZ(j, x * fraction, y, z * fraction);
+    }
     p.needsUpdate = true;
     mesh.geometry.computeBoundingSphere();
+  }
+  // 标志使用闭合薄叶与有体积的种仁，不用始终朝向镜头的卡片或穿墙光柱。
+  const markerLeaf = keep(new THREE.SphereGeometry(1, 14, 10)),
+    leafVertices = markerLeaf.attributes.position;
+  for (let i = 0; i < leafVertices.count; i++) {
+    const x = leafVertices.getX(i),
+      y = leafVertices.getY(i),
+      z = leafVertices.getZ(i);
+    leafVertices.setXYZ(
+      i,
+      x * 2.35,
+      (y + 1) * 3.55,
+      z * 0.23 + 1.15 * (1 - y * y),
+    );
+  }
+  markerLeaf.computeVertexNormals();
+  markerLeaf.computeBoundingSphere();
+  const markerLeafMat = keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xa8cf68,
+        roughness: 0.88,
+        emissive: 0x263c0d,
+        emissiveIntensity: 0.2,
+      }),
+    ),
+    markerStem = keep(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.45, 2, 0.16),
+          new THREE.Vector3(0, 4, 0),
+        ]),
+        12,
+        0.35,
+        6,
+        false,
+      ),
+    ),
+    numberRing = keep(new THREE.TorusGeometry(1.35, 0.24, 6, 24));
+  function destination(index) {
+    const marker = new THREE.Group();
+    marker.name = `amazon_seed_destination_${index + 1}`;
+    marker.userData.bedNumber = index + 1;
+    const frame = keep(
+      new THREE.InstancedMesh(wood.geometry, wood.material, 3),
+    );
+    frame.name = "amazon_seed_destination_root_frame";
+    marker.add(frame);
+    const material = keep(seedMat.clone());
+    material.emissive.setHex(0x73532a);
+    material.emissiveIntensity = 0.2;
+    seedMaterials.push(material);
+    const sign = new THREE.Mesh(kernel, material);
+    sign.name = "amazon_seed_destination_kernel";
+    sign.position.y = 28;
+    sign.scale.setScalar(2.1);
+    marker.add(sign);
+    const bandMaterial = keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xf0d895,
+        roughness: 0.85,
+        emissive: 0x5c4217,
+        emissiveIntensity: 0.23,
+      }),
+    );
+    for (let i = 0; i <= index; i++) {
+      const ring = new THREE.Mesh(numberRing, bandMaterial);
+      ring.name = "amazon_seed_destination_number_ring";
+      ring.position.set(index ? (i ? 2.1 : -2.1) : 0, 20, 0);
+      ring.scale.y = 1.4;
+      ring.rotation.y = i ? -0.35 : 0.35;
+      marker.add(ring);
+    }
+    const growth = new THREE.Group();
+    growth.name = "amazon_seed_destination_growth";
+    growth.position.y = 31.2;
+    growth.visible = false;
+    growth.add(new THREE.Mesh(markerStem, markerLeafMat));
+    const leaves = [-1, 1].map((side) => {
+      const leaf = new THREE.Mesh(markerLeaf, markerLeafMat);
+      leaf.name = "amazon_seed_destination_leaf";
+      leaf.position.set(0, 3.5, 0);
+      leaf.rotation.set(0.12, side * 0.35, side * 0.76);
+      growth.add(leaf);
+      return leaf;
+    });
+    marker.add(growth);
+    marker.visible = false;
+    group.add(marker);
+    return { marker, frame, sign, growth, leaves, bandMaterial };
   }
   const beds = [0, 1].map((i) => {
     const rim = mudRibbon(
       i ? "seed_eddy_calm_ring" : "seed_cleared_mud_rim",
       false,
+      i ? 20.8 : 14.7,
     );
     const sprout = new THREE.Mesh(young.geometry, young.material);
     sprout.name = "germinating_floodplain_seed";
     group.add(sprout);
-    return { rim, sprout, rootedAt: null };
+    return { rim, sprout, rootedAt: null, ...destination(i) };
   });
   const current = mudRibbon("seed_eddy_current_streaks", true);
   const leaves = createMapinguariLeaves("amazon_seed_leaf_plug");
@@ -200,10 +342,46 @@ export function createAmazonSeedScene(parent, resources) {
   function fitBeds(state) {
     openedAt = null;
     for (let i = 0; i < beds.length; i++) {
-      const { rim, sprout } = beds[i],
+      const { rim, sprout, marker, frame } = beds[i],
         target = state.beds[i];
       beds[i].rootedAt = null;
-      fitRibbon(rim, target);
+      fitRibbon(
+        rim,
+        target,
+        i ? SEED_RUN_RULES.eddyRadius : SEED_RUN_RULES.plantRadius,
+      );
+      const floor = amazonSeabedHeight(target.x, target.z);
+      marker.position.set(target.x, floor, target.z);
+      const branchPose = new THREE.Object3D(),
+        base = new THREE.Vector3(),
+        tip = new THREE.Vector3(),
+        axis = new THREE.Vector3(0, 0, 1);
+      for (let side = 0; side < 3; side++) {
+        if (side < 2) {
+          const sign = side ? 1 : -1;
+          base.set(
+            sign * 9,
+            amazonSeabedHeight(target.x + sign * 9, target.z) - floor - 0.3,
+            0,
+          );
+          tip.set(sign * 0.6, 24.2, 0);
+        } else {
+          base.set(-3.5, 20, 0);
+          tip.set(3.5, 20, 0);
+        }
+        branchPose.position.lerpVectors(base, tip, 0.5);
+        const length = tip.sub(base).length();
+        branchPose.quaternion.setFromUnitVectors(axis, tip.normalize());
+        branchPose.scale.set(
+          side === 2 ? 0.15 : 0.32,
+          side === 2 ? 0.15 : 0.32,
+          length / 14,
+        );
+        branchPose.updateMatrix();
+        frame.setMatrixAt(side, branchPose.matrix);
+      }
+      frame.instanceMatrix.needsUpdate = true;
+      frame.computeBoundingSphere();
       sprout.position.set(
         target.x,
         amazonSeabedHeight(target.x, target.z) - 0.18,
@@ -350,16 +528,37 @@ export function createAmazonSeedScene(parent, resources) {
     }
     for (let i = 0; i < beds.length; i++) {
       const bed = beds[i],
-        { rim, sprout } = bed;
-      const near = position.distanceToSquared(state.beds[i]) < 185 ** 2;
+        {
+          rim,
+          sprout,
+          marker,
+          sign,
+          growth: highGrowth,
+          leaves: markerLeaves,
+        } = bed;
+      const distanceSq = position.distanceToSquared(state.beds[i]),
+        near = distanceSq < 185 ** 2;
       const rooted = i < state.planted;
       if (rooted && bed.rootedAt === null) bed.rootedAt = time;
       const rootAge = rooted ? time - bed.rootedAt : Infinity;
-      const active =
-        state.phase === "plant" &&
-        state.planted === i &&
-        (i === 0 ? state.plugCleared : true);
-      rim.visible = near && (active || rootAge < 2.4);
+      const active = !seeking && state.planted === i;
+      marker.visible = distanceSq < 310 ** 2 && (active || rooted);
+      highGrowth.visible = rooted;
+      marker.userData.completed = rooted;
+      const growth = reducedMotion
+        ? 1
+        : THREE.MathUtils.smoothstep(rootAge, 0, 1.35);
+      highGrowth.scale.setScalar(rooted ? growth : 1);
+      sign.rotation.y =
+        i * 0.6 + (reducedMotion ? 0 : Math.sin(time * 0.45 + i) * 0.07);
+      for (let j = 0; j < markerLeaves.length; j++) {
+        const side = j ? 1 : -1;
+        markerLeaves[j].rotation.z =
+          side * 0.76 +
+          (reducedMotion ? 0 : Math.sin(time * 0.65 + i + j * 0.5) * 0.025);
+      }
+      bed.bandMaterial.color.setHex(rooted ? 0xa8e3a2 : 0xf0d895);
+      rim.visible = near && (active || rooted);
       if (rim.visible) {
         // 回流泥床始终可见；只有当前真实可松手播种时才转绿，与HUD共用判定。
         const ready =
@@ -370,14 +569,11 @@ export function createAmazonSeedScene(parent, resources) {
         rim.material.color.setHex(
           rooted ? 0xc1f395 : i ? (ready ? 0x96edab : 0xe9c07a) : 0xe3d590,
         );
-        rim.material.opacity = rooted ? 0.9 * (1 - rootAge / 2.4) : 0.87;
-        rim.position.y = rooted && !reducedMotion ? rootAge * 1.3 : 0;
+        rim.material.opacity = rooted ? 0.9 : 0.87;
+        rim.position.y = 0;
       }
       sprout.visible = near && rooted;
       if (sprout.visible) {
-        const growth = reducedMotion
-          ? 1
-          : THREE.MathUtils.smoothstep(rootAge, 0, 1.35);
         sprout.scale.setScalar(0.06 + 0.34 * growth);
       }
     }

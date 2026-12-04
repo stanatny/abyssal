@@ -94,7 +94,7 @@ test("the guide's full and regional catalogs agree with actual species and lord 
   const catalog = buildOceanCatalog();
   assert.equal(
     catalog.length,
-    190 + REGIONAL_RARES.length + PENGLAI_TRANSFORMATION_FORMS.length,
+    191 + REGIONAL_RARES.length + PENGLAI_TRANSFORMATION_FORMS.length,
   );
   assert.equal(
     catalog.filter((e) =>
@@ -102,7 +102,7 @@ test("the guide's full and regional catalogs agree with actual species and lord 
         (id) => id !== "europa" && id !== "penglai" && id !== "odyssey",
       ),
     ).length,
-    112 +
+    113 +
       REGIONAL_RARES.filter(
         (s) => !["europa", "penglai", "odyssey"].includes(s.regionId),
       ).length,
@@ -131,7 +131,10 @@ test("the guide's full and regional catalogs agree with actual species and lord 
     );
     assert.deepEqual(
       kinds(visible.filter((entry) => entry.category === "lord")),
-      [...region.bossKinds].sort(),
+      [
+        ...region.bossKinds,
+        ...(region.id === "amazon" ? ["ipupiara"] : []),
+      ].sort(),
     );
     for (const kind of [
       "orca",
@@ -279,7 +282,7 @@ test("region, category, and bilingual searches compose without hiding the full a
       );
       assert.equal(
         filterOceanCatalog(catalog, { category: "lord" }).length,
-        BOSS_SPECIES.length,
+        BOSS_SPECIES.length + 1,
       );
     }
   } finally {
@@ -337,7 +340,7 @@ test("Atlantis dictionary preserves placeholders and does not override accepted 
   assert.equal(t("全部海域", [], "en"), "All regions");
 });
 
-test("the complete and regional archives group new species with peers in ascending size", () => {
+test("the archives retain ascending size with unkillable lords as the closing entries", () => {
   for (const regionId of [undefined, "hawaii", "atlantis"]) {
     const catalog = filterOceanCatalog(buildOceanCatalog(regionId), {
       regionId,
@@ -366,9 +369,13 @@ test("the complete and regional archives group new species with peers in ascendi
     );
     for (const group of groups) {
       assert.ok(group.entries.every((entry) => entry.category === group.id));
-      for (let index = 1; index < group.entries.length; index++) {
+      const sizeOrdered = group.entries.filter((entry) => !entry.unkillable);
+      const closing = group.entries.filter((entry) => entry.unkillable);
+      if (closing.length)
+        assert.deepEqual(group.entries.slice(-closing.length), closing);
+      for (let index = 1; index < sizeOrdered.length; index++) {
         assert.ok(
-          group.entries[index].length >= group.entries[index - 1].length,
+          sizeOrdered[index].length >= sizeOrdered[index - 1].length,
           `${regionId || "all"}: ${group.id} size order`,
         );
       }

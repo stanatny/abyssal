@@ -281,7 +281,21 @@ export const AMAZON_EN = Object.freeze({
     "Seed kept · Hold Slow (K), then release on green",
   "已播种 1/2 · 最后一粒已标记终点，沿河道继续运送":
     "One bed seeded · Carry the final seed along the river to its new marker",
+  "进入播种河湾 · 寻找种仁地标，调整到标记深度":
+    "Seeding cove reached · Find the seed landmark and match its depth",
   播种河湾: "Seeding cove",
+  "前往积叶进水口 · 沿河道游近，再调整到目标深度":
+    "Follow the river to the inlet, then match its marked depth",
+  "前往第一处泥床 · 沿河道游近，再调整到目标深度":
+    "Follow the river to the first bed, then match its marked depth",
+  "携带最后一粒 · 沿河道前往终点，再调整到目标深度":
+    "Carry the last seed along the river, then match the marked depth",
   终点泥床: "Final seed bed",
+  "泥床 {0} · 已播种": "Bed {0} · Sown",
+  "泥床 {0} · 待播种": "Bed {0} · Not sown",
+  "第一处播种成功 1/2 · 前往②回流泥床，运送最后一粒":
+    "First bed sown 1/2 · Carry the last seed to ② Eddy bed",
+  "播种任务完成 2/2 · 继续成长至30米，并击败四位领主":
+    "Seed run complete 2/2 · Reach 30m and defeat all four lords",
   "{0} · {1}m": "{0} · {1}m",
 });

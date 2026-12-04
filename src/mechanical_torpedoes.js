@@ -2,7 +2,11 @@ import {
   polyphemusEyeTarget,
   polyphemusEyeImpact,
 } from "./polyphemus_weakpoint.js";
-import { createAreaBlast } from "./area_blast.js";
+import {
+  createAreaBlast,
+  createBlastBodyQuery,
+  createImpactSweepQuery,
+} from "./area_blast.js";
 import * as THREE from "three";
 import { createAttackTorpedoModel } from "./submarine_defense.js";
 import { createMechanicalTorpedoFx } from "./mechanical_torpedo_fx.js";
@@ -30,7 +34,9 @@ export function createMechanicalTorpedoes(
     waterHeightAt = () => Infinity,
     entities = () => [],
     bosses = () => [],
+    impactTargets = () => [],
     hitBoss = () => ({ hit: false }),
+    hitImpactTarget = () => false,
     audio,
     effects,
     onLaunch,
@@ -60,7 +66,10 @@ export function createMechanicalTorpedoes(
     };
   });
   const fx = createMechanicalTorpedoFx(parent),
-    preyPositions = new Map();
+    preyPositions = new Map(),
+    impactPositions = new Map(),
+    impactPoint = createBlastBodyQuery(),
+    impactSweep = createImpactSweepQuery();
   const to = new THREE.Vector3(),
     relative = new THREE.Vector3(),
     point = new THREE.Vector3(),
@@ -70,6 +79,7 @@ export function createMechanicalTorpedoes(
   const intersections = [],
     forward = new THREE.Vector3();
   function bossPoint(origin, b) {
+    if (b.impactOnly) return impactPoint(origin, b, RULES.range);
     if (b.state.species.damageTarget === "eye") {
       const point = polyphemusEyeTarget(b.mesh, new THREE.Vector3());
       return polyphemusEyeImpact(b.mesh, point, { origin }) ? point : null;
@@ -88,6 +98,7 @@ export function createMechanicalTorpedoes(
   const aim = createMechanicalAim({
     entities,
     bosses,
+    impactTargets,
     bossPoint,
     blocked: (a, b) =>
       Boolean(castWorld(a, b, RULES.projectileRadius)) ||
@@ -129,6 +140,11 @@ export function createMechanicalTorpedoes(
       if (!preyPositions.has(e)) preyPositions.set(e, new THREE.Vector3());
       preyPositions.get(e).copy(e.mesh.position);
     }
+    for (const target of impactTargets()) {
+      if (!impactPositions.has(target))
+        impactPositions.set(target, new THREE.Vector3());
+      impactPositions.get(target).copy(target.mesh.position);
+    }
   }
   function blocked(a, b) {
     return Boolean(castWorld(a, b, 0)) || floorCrossing(a, b, 0) !== null;
@@ -158,8 +174,10 @@ export function createMechanicalTorpedoes(
   const blast = createAreaBlast({
     entities,
     bosses,
+    impactTargets,
     blocked,
     hitBoss,
+    hitImpactTarget,
     effects,
   });
   function detonate(p, at, player, directBoss = null) {
@@ -187,7 +205,7 @@ export function createMechanicalTorpedoes(
       let first =
         world && (!terrain || world.time < terrain.time) ? world : terrain;
       for (const e of entities()) {
-        if (e.hiddenFor > 0) continue;
+        if (e.hiddenFor > 0 || e.impactOnly || e.invulnerable) continue;
         const old = preyPositions.get(e) || e.mesh.position;
         const radius =
           RULES.projectileRadius + Math.max(0.15, e.species.length * 0.13);
@@ -231,6 +249,12 @@ export function createMechanicalTorpedoes(
             boss: b,
           };
       }
+      for (const target of impactTargets()) {
+        // 把弹体起点移入目标本帧的参考系，真实网格射线覆盖双方平移造成的相对扫掠。
+        const old = impactPositions.get(target) || target.mesh.position;
+        const hit = impactSweep(p.previous, to, target, old);
+        if (hit && (!first || hit.time < first.time)) first = hit;
+      }
       if (first) {
         detonate(p, first.point, player, first.boss);
         continue;
@@ -251,6 +275,7 @@ export function createMechanicalTorpedoes(
     });
     fx.reset();
     preyPositions.clear();
+    impactPositions.clear();
     for (const e of entities()) resetTorpedoTarget(e);
   }
   return {

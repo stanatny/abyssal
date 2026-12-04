@@ -1,4 +1,6 @@
 import { createAmazonSeedHud } from "./amazon_seed_hud.js";
+import { liftAmazonStalkerCamera } from "./amazon_stalker_camera.js";
+import { createAmazonStalkerHud } from "./amazon_stalker_hud.js";
 import {
   movementHudState,
   renderMovementHud,
@@ -125,6 +127,7 @@ import {
 import "./hud_adaptive.css";
 import "./europa_rescue_hud.css";
 import "./amazon_seed_hud.css";
+import "./amazon_stalker_hud.css";
 import { createCreature } from "./creatures.js";
 import { createVisualPipeline } from "./visual_pipeline.js";
 import { createLaunchTransition } from "./launch_transition.js";
@@ -248,8 +251,10 @@ try {
   if (["high", "smooth"].includes(savedQuality))
     initialHighQuality = savedQuality === "high";
 } catch {}
-const targetPanels = document.querySelectorAll(
-  "header, .location, .mission, #threat, #lord-lock-alert, #boss-panel, #notification, #ink-status, #breach-hint, #round-clock, #buffs, .vitals, .speed, #joystick, #sonar-panel, #sonar-control, #touch-skills, #touch-boost, #touch-slow, #minimap",
+const targetPanels = Array.from(
+  document.querySelectorAll(
+    "header, .location, .mission, #threat, #lord-lock-alert, #boss-panel, #amazon-stalker-hud, #notification, #ink-status, #breach-hint, #round-clock, #buffs, .vitals, .speed, #joystick, #sonar-panel, #sonar-control, #touch-skills, #touch-boost, #touch-slow, #minimap",
+  ),
 );
 const regionLoader = createRegionLoading();
 regionLoader.begin(getExpedition().region.name);
@@ -495,6 +500,7 @@ minion = createZombieMinion(scene, {
   blockedBetween,
   blastBlocked: (a, b) => torpedoes.blocked(a, b),
   detonationTargets: () => [...entities, ...encounters.bosses],
+  impactTargets: () => ocean.stalker?.impactTargets() || [],
   onNoDetonationTarget: () => notify("附近没有可追击目标 · 仆从继续捕食", 2.8),
   resolveMovement: resolveMinionMotion,
   accessible: (entry) => surface.mode === "aether" || entry.mesh.position.y < 0,
@@ -510,21 +516,19 @@ minion = createZombieMinion(scene, {
     return true;
   },
   onExpire(point, owner, reason) {
-    const { killed, defeated, hits, bossHits, rare, rarePoint } = corpseBlast(
-      point,
-      owner,
-    );
+    const { killed, defeated, hits, bossHits, impactHits, rare, rarePoint } =
+      corpseBlast(point, owner);
     if (rare) {
       effects.rareBlessing(rarePoint, owner.length);
       notify("珍兽恩赐 · 三项补满，上限150（本局）", 4);
-    } else if (defeated || hits > bossHits) {
+    } else if (!impactHits && (defeated || hits > bossHits)) {
       notify(
         reason === "lifetime"
           ? message`寿命已尽 · 就地尸爆 · 吞噬${killed}，击杀${defeated}，另命中${hits}`
           : message`尸爆 · 吞噬${killed}，击杀${defeated}，另命中${hits}`,
         2.8,
       );
-    } else if (reason === "lifetime" && !bossHits) {
+    } else if (reason === "lifetime" && !bossHits && !impactHits) {
       notify("仆从寿命已尽 · 就地尸爆", 2.8);
     }
   },
@@ -571,18 +575,21 @@ torpedoes = createMechanicalTorpedoes(scene, {
         : (surface.waterHeightAt?.(x, z, elapsed) ?? WORLD.surfaceY),
   entities: () => entities,
   bosses: () => encounters.bosses,
+  impactTargets: () => ocean.stalker?.impactTargets() || [],
+  hitImpactTarget: impactStalker,
   hitBoss: encounters.torpedoHit,
   effects,
   audio,
   onLaunch() {
     avatar.userData.triggerLaunch?.();
   },
-  onBlast({ killed, hits, bossHits, rare, rarePoint }) {
+  onBlast({ killed, hits, bossHits, impactHits, rare, rarePoint }) {
     if (rare) {
       effects.rareBlessing(rarePoint, player.length);
       notify("珍兽恩赐 · 三项补满，上限150（本局）", 4);
       return;
     }
+    if (impactHits) return;
     if (killed) notify(message`鱼雷爆炸 · 吞噬${killed}，另命中${hits}`, 2);
     else if (hits > bossHits)
       notify(message`鱼雷爆炸 · 命中${hits}，尚未击杀`, 2);
@@ -591,11 +598,25 @@ torpedoes = createMechanicalTorpedoes(scene, {
 const corpseBlast = createAreaBlast({
   entities: () => entities,
   bosses: () => encounters.bosses,
+  impactTargets: () => ocean.stalker?.impactTargets() || [],
+  hitImpactTarget: impactStalker,
+  impactSource: "corpse",
   blocked: (a, b) => torpedoes.blocked(a, b),
   hitBoss: encounters.corpseBlastHit,
   effects,
   creditOversized: false,
 });
+
+function impactStalker(target, owner, source, point) {
+  const staggered =
+    ocean.stalker?.owns?.(target) && target.impact(owner, source);
+  if (staggered) {
+    audio.stopBossAbility(target);
+    effects.flash(point, 0xb9ddcd, 3);
+    notify("伊皮乌拉暂时停顿 · 趁机脱身，连续爆炸不能延长停顿", 3);
+  }
+  return staggered;
+}
 
 const keys = new Set();
 const pointer = { x: 0, y: 0 };
@@ -893,6 +914,17 @@ async function selectRegion(region) {
     loadedRegion = region.id;
     swapped = true;
     refreshRegionState();
+    if (ocean.stalker) {
+      regionLoader.stage("正在准备追猎者与隐蔽路径…", 51);
+      await ocean.stalker.prepare({
+        heightAt: activeContactSurface(),
+        blocked: blockedBetween,
+        terrainRoot: ocean.root,
+        colliders: ocean.colliders,
+        movementBodies: (from, to, length) =>
+          encounters.bodyColliders(to, length, from),
+      });
+    }
     if (region.id === "odyssey")
       await Promise.all([
         encounters.prepareMaterials(),
@@ -1955,6 +1987,9 @@ const waterwheelUI = createWaterwheelUI();
 const tideUI = createTideUI();
 const rescueNavigationUI = createEuropaRescueNavigation($("hud"));
 const amazonSeedHud = createAmazonSeedHud($("hud"));
+const amazonStalkerHud = createAmazonStalkerHud($("hud"));
+// 追猎卡在静态面板采样后创建，必须显式加入世界标签的避让集合。
+targetPanels.push(amazonStalkerHud.root);
 let currentNotification = "";
 let notificationStartedAt = -Infinity;
 let bossHudEntry = null;
@@ -2009,6 +2044,9 @@ function handleEuropaRescueEvents(events) {
 }
 function resetExpedition(preserveWorld = false) {
   amazonSeedHud.reset();
+  amazonStalkerHud.reset();
+  for (const stalker of ocean.stalkers || []) audio.stopBossAbility(stalker);
+  ocean.stalker?.reset();
   rescueNavigationUI.hide();
   titanCollapseRemaining = 0;
   titanRockWarningKey = null;
@@ -2396,6 +2434,7 @@ function resolvePlayerMotion(previous, merge = false) {
     ],
     movingCreatures = [
       ...encounters.bodyColliders(position, player.length, previous),
+      ...(ocean.stalker?.bodyColliders() || []),
       ...nearbyOrdinaryBodies(entities, position, player.length, previous),
     ];
   // 各海域共用静态地形粗筛；船只与人类每次读取当前碰撞体，不能进入静态缓存。
@@ -2454,7 +2493,10 @@ function resolveMinionMotion(previous, desired, heading, length) {
       ...humans.colliders,
       ...(ocean.rescue?.bodyColliders() || []),
     ],
-    movingCreatures = encounters.bodyColliders(desired, length, previous);
+    movingCreatures = [
+      ...encounters.bodyColliders(desired, length, previous),
+      ...(ocean.stalker?.bodyColliders() || []),
+    ];
   // 地表支撑另行采样；露天水面的上界仍须保留倾斜身体的净空。
   const clearance =
     r + Math.abs(heading.y) * Math.max(0, length * 0.42 - r) + 0.4;
@@ -3437,7 +3479,12 @@ function updateEntities(dt) {
       );
     direction.normalize();
     if (species.flying) aerialSpacing.steer(entity, direction);
-    if (species.swimClearance > 0 && entity.swimAvoidUntil > elapsed)
+    if (
+      !species.groundbound &&
+      !species.benthic &&
+      !species.flying &&
+      entity.swimAvoidUntil > elapsed
+    )
       direction.copy(entity.swimAvoidHeading);
     moveSpeed = swimmingSpacing.steer(entity, direction, moveSpeed);
     previousHabitatPosition.copy(mesh.position);
@@ -3488,6 +3535,18 @@ function updateEntities(dt) {
         Math.min(1, dt * (species.elusive ? 4 : tailFollowing ? 5 : 2)),
       );
       if (species.elusive) entity.velocity.normalize();
+      if (!species.flying && !species.benthic) {
+        // 保留普通惯性、稀有追逃与尾随响应；先确定可见朝向，再沿同一
+        // 朝向移动胶囊，不能在碰撞接受位置后才把身体转进墙里。
+        const speed = entity.velocity.length();
+        updateCreatureAttitude(
+          mesh.quaternion,
+          entity.velocity,
+          dt,
+          creaturePitchLimit(species, mesh.userData),
+        );
+        entity.velocity.set(0, 0, -speed).applyQuaternion(mesh.quaternion);
+      }
     }
     if (species.benthic) entity.velocity.y = 0;
     mesh.position.addScaledVector(
@@ -3619,6 +3678,15 @@ function updateEntities(dt) {
             ? activeGroundHeight
             : activeSeabedHeight,
           territory,
+          // 旧胶囊端帽只到0.42L，普通模型鼻尖可达0.5L；补齐纵向包络，
+          // 不改变半径、栖息深度、模型尺寸或既有宽体配置。
+          bodyLength:
+            !species.groundbound &&
+            !species.benthic &&
+            !species.flying &&
+            !(species.swimClearance > 0)
+              ? species.length / 0.84
+              : species.length,
         },
       );
       if (contact) {
@@ -3635,7 +3703,12 @@ function updateEntities(dt) {
             entity.groundBlocked,
           );
         if (contact.blocked) {
-          if (species.swimClearance > 0 && !(entity.swimAvoidUntil > elapsed)) {
+          if (
+            !species.groundbound &&
+            !species.benthic &&
+            !species.flying &&
+            !(entity.swimAvoidUntil > elapsed)
+          ) {
             entity.swimAvoidHeading ??= new THREE.Vector3();
             entity.swimAvoidHeading.copy(contact.direction);
             entity.swimAvoidUntil = elapsed + 0.8;
@@ -3721,7 +3794,10 @@ function updateEntities(dt) {
           mesh.rotation.y,
         ),
       );
-    } else if (!(species.swimClearance > 0))
+    } else if (
+      !(species.swimClearance > 0) &&
+      (species.benthic || species.flying)
+    )
       updateCreatureAttitude(
         mesh.quaternion,
         entity.velocity,
@@ -3893,13 +3969,25 @@ function updateEntities(dt) {
       const safe = resolveCreatureMotion(
         previousPreyPosition,
         mesh.position,
-        entity.velocity,
+        !species.groundbound &&
+          !species.benthic &&
+          !species.flying &&
+          !(species.swimClearance > 0)
+          ? predatorFacing.set(0, 0, -1).applyQuaternion(mesh.quaternion)
+          : entity.velocity,
         habitat,
         {
           colliders: navigationColliders || ocean.colliders,
           dynamicContacts: ocean.dynamicContacts,
           heightAt: activeSeabedHeight,
           territory,
+          bodyLength:
+            !species.groundbound &&
+            !species.benthic &&
+            !species.flying &&
+            !(species.swimClearance > 0)
+              ? species.length / 0.84
+              : species.length,
         },
       );
       const w = activeWorld();
@@ -3943,13 +4031,25 @@ function updateEntities(dt) {
       const safe = resolveCreatureMotion(
         previousPreyPosition,
         candidate,
-        entity.velocity,
+        !species.groundbound &&
+          !species.benthic &&
+          !species.flying &&
+          !(species.swimClearance > 0)
+          ? predatorFacing.set(0, 0, -1).applyQuaternion(mesh.quaternion)
+          : entity.velocity,
         habitat,
         {
           colliders: navigationColliders || ocean.colliders,
           dynamicContacts: ocean.dynamicContacts,
           heightAt: activeSeabedHeight,
           territory,
+          bodyLength:
+            !species.groundbound &&
+            !species.benthic &&
+            !species.flying &&
+            !(species.swimClearance > 0)
+              ? species.length / 0.84
+              : species.length,
         },
       );
       return (
@@ -4086,7 +4186,17 @@ function shortenCamera(point) {
       elapsed,
       Math.max(0.7, camera.near * (1 + camera.aspect)),
     );
-    if (point.y > originalHeight) clipCameraToScenery(point);
+    for (const stalker of ocean.stalkers || [])
+      liftAmazonStalkerCamera(
+        point,
+        stalker.mesh,
+        elapsed,
+        Math.max(0.7, camera.near * (1 + camera.aspect)),
+      );
+    if (point.y > originalHeight) {
+      clipCameraToScenery(point);
+      point.copy(clipTerrainCamera(position, point, activeContactSurface()));
+    }
   }
 }
 function updateCamera(dt) {
@@ -4386,9 +4496,11 @@ function updateTorpedoAim() {
   const aim = aimPreview;
   const aimAlive =
     aim &&
-    (aim.boss
-      ? aim.entity.enabled && !aim.entity.state.defeated
-      : aim.entity.hiddenFor <= 0);
+    (aim.impactOnly
+      ? aim.entity.alive && aim.entity.mesh.visible
+      : aim.boss
+        ? aim.entity.enabled && !aim.entity.state.defeated
+        : aim.entity.hiddenFor <= 0);
   const aimBossFeedback =
     aimAlive && aim.boss
       ? bossAttackFeedback(aim.entity.state, player, { ranged: true })
@@ -4416,13 +4528,17 @@ function updateTorpedoAim() {
         : 1;
     $("torpedo-aim").querySelector("b").textContent = t(species.label);
     $("torpedo-aim").querySelector("small").textContent = t(
-      aimBossFeedback && !aimDamageReady
-        ? aimBossFeedback.title
-        : aim.eligible
-          ? tr`目标锁定 · 预计${needed}发 · ${Math.round(aim.distance)}m`
-          : aim.boss && aim.entity.state.locked
-            ? "四象护阵未解 · 先击败四神兽"
-            : "领主体型门槛 · 需25米",
+      aim.impactOnly
+        ? aim.entity.state.clock < aim.entity.state.immuneUntil
+          ? "不死追猎者 · 正在抵抗冲击"
+          : "不死追猎者 · 只能暂时击退"
+        : aimBossFeedback && !aimDamageReady
+          ? aimBossFeedback.title
+          : aim.eligible
+            ? tr`目标锁定 · 预计${needed}发 · ${Math.round(aim.distance)}m`
+            : aim.boss && aim.entity.state.locked
+              ? "四象护阵未解 · 先击败四神兽"
+              : "领主体型门槛 · 需25米",
     );
     $("torpedo-aim").classList.toggle("ineligible", !aimDamageReady);
     aimProjection
@@ -5073,6 +5189,31 @@ function frame(now) {
     const beforeFeedingLength = player.length;
     minion.beforePreyMotion();
     torpedoes.beforePreyMotion();
+    ocean.stalker?.update(dt, {
+      player,
+      position,
+      movementStart: playerMovementStart,
+      playerForward: forward,
+      previousPlayerForward: playerMovementFacing,
+      deferDamage: true,
+      speed,
+      boosting: playerBoosting,
+      ink: effects.ink,
+      blocked: blockedBetween,
+      movementBodies: (from, to, length) =>
+        encounters.bodyColliders(to, length, from),
+      heightAt: activeContactSurface(),
+      reducedMotion: reducedMotionQuery.matches,
+      audio,
+      notify,
+      damage(amount) {
+        if (!takeDamage(player, amount)) return;
+        onCreatureHit(0.85);
+        audio.hit();
+      },
+    });
+    if (ocean.stalker?.prepared && ocean.stalker.distance < player.length + 75)
+      resolvePlayerMotion(beforeEntities, true);
     ocean.rescue?.beforeEntities(dt, {
       player,
       position,
@@ -5098,6 +5239,7 @@ function frame(now) {
     humans.update(dt, player.elapsed, player, position, forward, { speed });
     const beforeMinionLength = player.length;
     minion.update(dt, player, position, forward, entities, humans.entities);
+    ocean.stalker?.settleAttack();
     if (player.length !== beforeMinionLength)
       resolvePlayerMotion(position, true);
     const beforeEncounter = position.clone();
@@ -5110,6 +5252,10 @@ function frame(now) {
       forward,
       {
         blockedBetween,
+        // 只有亚马逊追加游荡巨兽实体；攻击视线与静态地形索引保持原有语义。
+        movementBodies: ocean.stalker
+          ? () => ocean.stalker.bodyColliders()
+          : undefined,
         boosting: playerBoosting,
         movementStart: playerMovementStart,
       },
@@ -5335,7 +5481,7 @@ function frame(now) {
       }
       if (event === "missed") notify("这批果实漂走了 · 留在果岸等下一批", 3);
       if (event === "located") {
-        notify("进入播种河湾 · 按目标深度下潜，寻找积叶进水口", 5);
+        notify("进入播种河湾 · 寻找种仁地标，调整到标记深度", 5);
         audio.quest("key");
       }
       if (event === "opened") {
@@ -5345,11 +5491,11 @@ function frame(now) {
       if (event === "washed")
         notify("种子仍在 · 按住缓游（K），绿环亮起时松手", 2);
       if (event === "planted") {
-        notify("已播种 1/2 · 最后一粒已标记终点，沿河道继续运送", 4);
+        notify("第一处播种成功 1/2 · 前往②回流泥床，运送最后一粒", 5);
         audio.quest("mechanism");
       }
       if (event === "restored") {
-        notify("两处泥床已播种 · 洪泛林更新", 5);
+        notify("播种任务完成 2/2 · 继续成长至30米，并击败四位领主", 7);
         audio.quest("chest");
       }
     }
@@ -5524,6 +5670,7 @@ function frame(now) {
           !!ocean.titanQuest?.state.relicHeld &&
           !ocean.titanQuest.state.secured &&
           !ocean.titanQuest.state.entombed,
+        stalker: !!ocean.stalker?.getMusicActive(),
       },
     );
     uiClock += dt;
@@ -5533,6 +5680,7 @@ function frame(now) {
     }
     // 携种与绿环动作提示逐帧同步；通用HUD仍保留原有节流，避免受击后慢一拍。
     amazonSeedHud.update(ocean.seedRun, position, activeWorld());
+    amazonStalkerHud.update(ocean.stalker, player, position);
     updateTorpedoAim();
     if (player.dead && mode !== "titan_collapse") showOverlay("dead");
     else if (player.won) showOverlay("won");

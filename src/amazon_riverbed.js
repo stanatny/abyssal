@@ -516,6 +516,7 @@ export function* createAmazonRiverbedSteps(parent, resources, colliders) {
   root.userData.foliage = foliage.stats;
   return {
     root,
+    concealment: foliage.concealment,
     update(t, position) {
       clock.value = t;
       for (const c of chunks) {

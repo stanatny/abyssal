@@ -8,6 +8,12 @@ export const ROOTJAW_SWIM = Object.freeze({
   pitchRate: 0.38,
   turnRate: 1.35,
   turnRadiusLengths: 0.46,
+  boundaryRecovery: Object.freeze({
+    speed: 6,
+    distanceLengths: 0.65,
+    maxDistanceLengths: 0.8,
+    retryDelay: 0.75,
+  }),
 });
 
 /** 目标高低错层时沿宽弧逐渐升降，预留回头空间，不贴在对方正下方打转。 */

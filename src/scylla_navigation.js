@@ -35,9 +35,14 @@ export function resetScyllaNavigation(entry) {
   state.phase = null;
   state.detouring = false;
   state.side = 1;
+  if (state.boundaryRecovery) {
+    state.boundaryRecovery.remaining = 0;
+    state.boundaryRecovery.travelled = 0;
+    state.boundaryRecovery.retryIn = 0;
+  }
 }
 
-/** 先检查一段真实转弯弧线，提前绕柱；位移始终来自身体前向。 */
+/** 先检查真实转弯弧线并向前绕柱；明确启用恢复的河鳄受阻后可短暂倒游。 */
 export function moveLordOnSwimArc(
   entry,
   wanted,
@@ -74,10 +79,24 @@ export function moveLordOnSwimArc(
     position = entry.mesh.position,
     rotation = entry.mesh.quaternion,
     length = entry.state.species.length;
+  const recoveryRules = profile?.boundaryRecovery,
+    recovery = recoveryRules
+      ? (state.boundaryRecovery ??= {
+          remaining: 0,
+          travelled: 0,
+          retryIn: 0,
+          direction: new T.Vector3(),
+          checked: new T.Vector3(),
+          next: new T.Vector3(),
+        })
+      : null;
   if (state.phase !== entry.state.phase) {
     state.phase = entry.state.phase;
     state.replanIn = state.hold = 0;
     state.detouring = false;
+    if (recovery) {
+      recovery.remaining = recovery.travelled = recovery.retryIn = 0;
+    }
   }
   state.replanIn = Math.max(0, state.replanIn - dt);
   state.hold = Math.max(0, state.hold - dt);
@@ -104,6 +123,58 @@ export function moveLordOnSwimArc(
   const clear = (from, to, q, previousQ) =>
     !blocked(from, to) &&
     lordMoveClear(entry, from, to, q, heightAt, blocked, previousQ);
+  // 仅明确启用的河鳄可在前进弧无解时短暂倒游。保持完整身体、原朝向和
+  // 领地边界，每段都经过原扫掠；受封闭障碍阻挡时定时重试，不能穿墙回家。
+  const retreat = () => {
+    const travel = Math.min(recovery.remaining, recoveryRules.speed * dt);
+    recovery.next.copy(position).addScaledVector(recovery.direction, -travel);
+    if (!clear(position, recovery.next, rotation, rotation)) {
+      recovery.remaining = 0;
+      recovery.retryIn = recoveryRules.retryDelay;
+      return false;
+    }
+    position.copy(recovery.next);
+    recovery.remaining = Math.max(0, recovery.remaining - travel);
+    recovery.travelled += travel;
+    entry.heading.copy(forward).applyQuaternion(rotation);
+    entry.navigation.recoveredThisFrame = true;
+    return true;
+  };
+  const startRetreat = () => {
+    const budget = Math.max(
+      0,
+      length * recoveryRules.maxDistanceLengths - recovery.travelled,
+    );
+    recovery.direction.copy(forward).applyQuaternion(rotation);
+    for (const fraction of [recoveryRules.distanceLengths, 0.4, 0.2, 0.08]) {
+      const distance = Math.min(budget, length * fraction);
+      if (distance < 0.1) break;
+      const steps = Math.ceil(distance / 4);
+      recovery.checked.copy(position);
+      let clearPath = true;
+      for (let step = 1; step <= steps; step++) {
+        recovery.next
+          .copy(position)
+          .addScaledVector(recovery.direction, (-distance * step) / steps);
+        if (!clear(recovery.checked, recovery.next, rotation, rotation)) {
+          clearPath = false;
+          break;
+        }
+        recovery.checked.copy(recovery.next);
+      }
+      if (clearPath) {
+        recovery.remaining = distance;
+        return true;
+      }
+    }
+    recovery.retryIn = recoveryRules.retryDelay;
+    return false;
+  };
+  if (recovery?.remaining > 1e-6) return retreat();
+  if (recovery?.retryIn > 0) {
+    recovery.retryIn = Math.max(0, recovery.retryIn - dt);
+    if (recovery.retryIn > 1e-8) return false;
+  }
   const routeClear = (goal) => {
     state.clearDistance = 0;
     state.predicted.copy(position);
@@ -219,14 +290,14 @@ export function moveLordOnSwimArc(
     return false;
   };
   if (state.replanIn === 0) {
-    if (!plan()) return false;
+    if (!plan()) return recovery && startRetreat() ? retreat() : false;
     state.replanIn = Math.min(0.45, state.planDistance / (speed * 3));
   }
   advance(position, rotation, state.goal, dt, state.next, state.rotation);
   if (!clear(position, state.next, state.rotation, rotation)) {
     state.replanIn = 0;
     state.hold = 0;
-    if (!plan()) return false;
+    if (!plan()) return recovery && startRetreat() ? retreat() : false;
     state.replanIn = Math.min(0.45, state.planDistance / (speed * 3));
     advance(position, rotation, state.goal, dt, state.next, state.rotation);
     if (!clear(position, state.next, state.rotation, rotation)) return false;
@@ -235,6 +306,7 @@ export function moveLordOnSwimArc(
   rotation.copy(state.rotation);
   entry.heading.copy(state.direction);
   entry.navigation.recoveredThisFrame = true;
+  if (recovery) recovery.travelled = 0;
   return true;
 }
 

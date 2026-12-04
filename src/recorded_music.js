@@ -47,25 +47,38 @@ export class RecordedMusic {
     const load = async () => {
       // 快速切图时仍串行解码，并放弃已过期的任务。
       const buffers = new Map();
-      for (const [state, cue] of Object.entries(spec)) {
+      // 附加追猎曲放在已验收的区域录音之后；缺失时不能令整张地图失声。
+      const cues = Object.entries(spec).sort(
+        (a, b) => Number(!!a[1].optional) - Number(!!b[1].optional),
+      );
+      for (const [state, cue] of cues) {
         if (generation !== this.generation) return false;
-        const response = await this.fetcher(cue.url, {
-          signal: controller.signal,
-        });
-        if (!response.ok)
-          throw Error(`Music request failed: ${response.status}`);
-        const bytes = await response.arrayBuffer();
-        if (generation !== this.generation) return false;
-        const buffer = await this.context.decodeAudioData(bytes);
-        if (generation !== this.generation) return false;
-        if (
-          !Number.isFinite(buffer.duration) ||
-          buffer.duration < cue.loopEnd ||
-          cue.loopEnd - cue.loopStart < 5
-        )
-          throw Error("Invalid regional music duration");
-        buffers.set(state, buffer);
+        if (cue.optional) {
+          this.buffers = new Map(buffers);
+          this.status = "ready";
+        }
+        try {
+          const response = await this.fetcher(cue.url, {
+            signal: controller.signal,
+          });
+          if (!response.ok)
+            throw Error(`Music request failed: ${response.status}`);
+          const bytes = await response.arrayBuffer();
+          if (generation !== this.generation) return false;
+          const buffer = await this.context.decodeAudioData(bytes);
+          if (generation !== this.generation) return false;
+          if (
+            !Number.isFinite(buffer.duration) ||
+            buffer.duration < cue.loopEnd ||
+            cue.loopEnd - cue.loopStart < 5
+          )
+            throw Error("Invalid regional music duration");
+          buffers.set(state, buffer);
+        } catch (error) {
+          if (!cue.optional) throw error;
+        }
       }
+      if (generation !== this.generation) return false;
       this.buffers = buffers;
       this.status = "ready";
       return true;
@@ -196,6 +209,7 @@ export class RecordedMusic {
     pursuing = false,
     cave = false,
     escaping = false,
+    stalker = false,
   } = {}) {
     if (!this.ready) return false;
     const now = this.context.currentTime;
@@ -211,36 +225,44 @@ export class RecordedMusic {
         this.region === "bermuda" && cave && this.buffers.has("cave"),
       escapeActive = this.region === "bermuda" && escaping;
     const next =
-      now < this.bossUntil
-        ? this.heldBoss
-        : now < this.pursuitUntil || escapeActive
-          ? "chase"
-          : caveActive
-            ? "cave"
-            : "explore";
+      this.region === "amazon" && stalker && this.buffers.has("stalker")
+        ? "stalker"
+        : now < this.bossUntil
+          ? this.heldBoss
+          : now < this.pursuitUntil || escapeActive
+            ? "chase"
+            : caveActive
+              ? "cave"
+              : "explore";
     if (next !== this.state) {
       const ambush = next === "lord" || next === "sage";
       const incoming =
         this.tracks.get(next) || this.createTrack(next, now, ambush);
       const duration =
-        escapeActive && next === "chase"
-          ? 0.35
-          : !this.state
-            ? ambush
-              ? 0.01
-              : 1
-            : ambush
-              ? 0.01
-              : next === "chase"
-                ? 6
-                : 8;
-      for (const track of this.tracks.values())
+        next === "stalker"
+          ? 0.3
+          : this.state === "stalker"
+            ? 4
+            : escapeActive && next === "chase"
+              ? 0.35
+              : !this.state
+                ? ambush
+                  ? 0.01
+                  : 1
+                : ambush
+                  ? 0.01
+                  : next === "chase"
+                    ? 6
+                    : 8;
+      for (const track of this.tracks.values()) {
+        if (track !== incoming && track.envelope.to === 0) continue;
         this.fade(
           track,
           track === incoming ? 1 : 0,
           now,
           track === incoming ? duration : ambush ? 0.15 : duration,
         );
+      }
       this.state = next;
     }
     for (const [state, track] of this.tracks) {

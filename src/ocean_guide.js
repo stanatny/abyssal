@@ -30,6 +30,7 @@ import {
 } from "./i18n.js";
 import * as THREE from "three";
 import { SEED_RUN_GUIDE } from "./amazon_seed_run.js";
+import { AMAZON_STALKER } from "./amazon_stalker_rules.js";
 import { REGION_OBJECTIVES } from "./expedition_objectives.js";
 import { europaGuideEntries } from "./europa_guide.js";
 import { createCreature } from "./creatures.js";
@@ -79,7 +80,7 @@ const CHARACTER_ORDER = new Map(
   CHARACTERS.map((entry, index) => [entry.id, index]),
 );
 
-/** 角色沿用选择菜单顺序；其他档案按类别与体长排序，不随语言切换而跳位。 */
+/** 角色沿用菜单顺序；不死领主压轴，其他同类按体长排序，不随语言切换跳位。 */
 function compareCatalogEntries(a, b) {
   return (
     (CATEGORY_ORDER.get(a.category) ?? 99) -
@@ -88,8 +89,19 @@ function compareCatalogEntries(a, b) {
       ? (CHARACTER_ORDER.get(a.characterId) ?? CHARACTERS.length) -
         (CHARACTER_ORDER.get(b.characterId) ?? CHARACTERS.length)
       : 0) ||
+    (a.category === "lord" && b.category === "lord"
+      ? Number(Boolean(a.unkillable)) - Number(Boolean(b.unkillable))
+      : 0) ||
     (a.length || 0) - (b.length || 0) ||
     a.id.localeCompare(b.id)
+  );
+}
+
+/** 活体威胁沿用真实模型；静态奇观和奖励继续使用已有图形卡。 */
+export function guideUsesStaticPreview(entry) {
+  return (
+    entry?.category === "reward" ||
+    (entry?.category === "hazard" && !entry.modelPreview)
   );
 }
 
@@ -450,6 +462,68 @@ export function buildOceanCatalog(regionId) {
     ...bermudaGuideEntries(),
     ...marianaGuideEntries(),
     SEED_RUN_GUIDE,
+    {
+      id: "amazon_ipupiara",
+      kind: AMAZON_STALKER.kind,
+      name: AMAZON_STALKER.label,
+      latin: "IPUPIARA / ORIGINAL AQUATIC CREATION",
+      category: "lord",
+      unkillable: true,
+      modelPreview: true,
+      regionIds: ["amazon"],
+      role: "终极领主 · 不可击败",
+      color: "#bb8156",
+      length: AMAZON_STALKER.length,
+      size: t("约{0}米（幻想尺度）", [AMAZON_STALKER.length]),
+      habitat: "浅滩外的主河道、林岛下方与深水河谷",
+      ability: "追猎 · 隐蔽 · 脱身",
+      appearance:
+        "靛蓝与紫灰肌体配合铜橙色鳃盾，宽阔冠状头骨、成对胸鳍和渐细长尾勾勒出庞大的水生轮廓。此形象为游戏原创设计。",
+      text: "受伊皮乌拉传说启发的原创水生怪兽，并非现实物种或传说形象的还原。地图中只有一只，没有固定巢穴，会在浅滩外连通的河道和不同深度间巡游；发现角色后持续追猎，失去目标后搜寻最后目击处，再恢复全域游荡。它不计入四位领主的击败目标或通关条件，无需将它击败。",
+      counter: t(
+        "巡游{0} m/s，追击{1} m/s；快于角色普通游动、慢于有效冲刺。保持体力以便拉开距离，回到浅滩也能避开它。",
+        [AMAZON_STALKER.cruiseSpeed, AMAZON_STALKER.chaseSpeed],
+      ),
+      combat: "不可击败 · 不计入通关目标",
+      skills: [
+        {
+          id: "ipupiara_outpaced",
+          type: "passive",
+          name: "冲刺脱战",
+          description:
+            "保持有效冲刺并真正拉开距离，可以让它放弃直追，转而搜索最后位置；仅按住冲刺键或顶着墙冲刺无效。",
+          counter:
+            "它会搜索{0}秒后离开；继续远离，不要重新靠近。这段脱离期最多{1}秒，近处仍会被重新发现，期限届满恢复远距发现。",
+          values: [
+            AMAZON_STALKER.searchDuration,
+            AMAZON_STALKER.escapeReacquireDelay,
+          ],
+        },
+        {
+          id: "ipupiara_deathless",
+          type: "passive",
+          name: "永生躯壳",
+          description:
+            "无论角色多大，咬击、鱼雷和尸爆都无法伤害或杀死它，也没有生命条与击败奖励。",
+          counter:
+            "鱼雷或尸爆可使它停顿{0}秒；从本次有效冲击起{1}秒内再次爆炸不会刷新停顿。",
+          values: [
+            AMAZON_STALKER.staggerDuration,
+            AMAZON_STALKER.impactImmunity,
+          ],
+        },
+        {
+          id: "ipupiara_concealment",
+          type: "passive",
+          name: "水草隐蔽",
+          description:
+            "真正进入高密水草覆盖并保持低速，才能避开它的视线；单独按缓游键、贴近裸露河床或在草中冲刺都不算隐蔽。",
+          counter:
+            "丢失视线后，它只在最后目击处搜寻{0}秒，再恢复游荡；藏好并保持缓游（K），等它离开。",
+          values: [AMAZON_STALKER.searchDuration],
+        },
+      ],
+    },
     ...europaGuideEntries(),
   ]
     .map((entry) => ({
@@ -503,7 +577,11 @@ function catalogRegionIds(entry) {
       }[entry.kind];
       return region.humanActivity?.[key] !== false;
     }
-    if (entry.category === "lord") return region.bossKinds.includes(entry.kind);
+    if (entry.category === "lord")
+      // 图鉴中的不死领主沿用独立海域归属，不进入可击败领主名册。
+      return entry.unkillable
+        ? entry.regionIds?.includes(region.id)
+        : region.bossKinds.includes(entry.kind);
     if (
       [
         "shoal",
@@ -884,7 +962,7 @@ export function createOceanGuide(trigger) {
       regionIntro,
       region
         ? tr`<summary>${region.name}<span>${region.objective.difficulty} · ${tr`${region.speciesKinds.length} 种生物`}</span></summary><p>${region.description}</p><p><b>远征目标</b> · ${region.objective.summary}</p><p>${region.objective.food}</p>${commonRules}`
-        : tr`<summary>远征海域<span>探索 · 生存 · 独立结局</span></summary><p>选择一个海域，查看它的独有生物、食物层级与胜利条件。所有深渊领主击败后本局不再刷新。</p>${commonRules}`,
+        : tr`<summary>远征海域<span>探索 · 生存 · 独立结局</span></summary><p>选择一个海域，查看它的独有生物、食物层级与胜利条件。可击败的深渊领主击败后本局不再刷新；不死游荡领主不计入通关目标。</p>${commonRules}`,
     );
     for (const filter of filters) {
       const button = dialog.querySelector(`[data-category="${filter.id}"]`);
@@ -1081,7 +1159,7 @@ export function createOceanGuide(trigger) {
     preview.hidden = false;
     const isHazard = entry.category === "hazard";
     const landmarkIcon = isHazard ? guideLandmarkIconMarkup(entry.id) : "";
-    const isReward = entry.category === "reward" || isHazard;
+    const isReward = guideUsesStaticPreview(entry);
     preview.classList.toggle("is-landmark", Boolean(landmarkIcon));
     landmarkSymbol.hidden = !landmarkIcon;
     rewardOrb.hidden = Boolean(landmarkIcon);
@@ -1138,11 +1216,12 @@ export function createOceanGuide(trigger) {
       return;
     }
     const combat =
-      entry.category === "lord"
+      entry.combat ||
+      (entry.category === "lord"
         ? tr`${entry.damageTarget === "eye" ? tr`25米可交战 · ${entry.requiredHits}次分轮眼部命中。只有投石后的收势期，攻击真实独眼才会造成伤害；身体和侧背均不受伤。咬击、鱼雷与尸爆共享每轮一次的眼部窗口，命中后需脱离。` : entry.counterHabitat ? tr`25米可交战 · 只在落水或水中咆哮收势时开放反击。岸上、枝头和跃动中都受保护；三次分轮命中即可击败。` : entry.counterPhases ? tr`25米可交战 · ${entry.requiredHits}次分轮反击。只有技能后的收势期能伤到本体，正面命中也有效。每轮最多一次，咬击与鱼雷共用；实体阻挡穿行，命中后需脱离。` : tr`25米可交战 · ${entry.requiredHits}次独立命中。身体侧面、背部是弱点；攻击后的收势期，正面咬中身体也有效。每轮最多一次有效伤害，需等下一轮技能结束再进攻；鱼雷共用这个间隔。身体会阻挡穿行，命中后需脱离再接近。`} · ${tr`每次有效咬击恢复${BOSS_BITE_HUNGER}点饱食（不超过当前上限），不额外回血或成长；击败奖励另计。`}`
         : entry.category === "player"
           ? tr`巡游 ${characterMovement(entry.characterId).cruiseSpeed} m/s · 冲刺 ${characterMovement(entry.characterId).sprintSpeed} m/s`
-          : entry.role;
+          : entry.role);
     const survival =
       entry.category === "player"
         ? tr`<div class="guide-advice guide-survival"><b>成长与深潜</b><p>幼年先在安全浅滩补给；体型越大，小鱼的营养与成长收益越低，逐步转向外礁中型猎物和深海巨兽。</p><p>${feedingProgressionNote()}</p><p>${tr`显示深度${HUNGER_RULES.shallowDepth * WORLD.displayDepthScale}米内没有深水加成；到${HUNGER_RULES.fullDepth * WORLD.displayDepthScale}米，3米幼年消耗为浅海的${1 + HUNGER_RULES.maxDepthBonus + HUNGER_RULES.juvenileDepthBonus}倍，${HUNGER_RULES.acclimatedLength}米及以上为${1 + HUNGER_RULES.maxDepthBonus}倍，中间平滑变化。深潜前吃饱，空体力不扣生命；饱食耗尽才会失血，回浅海会降低消耗。`}</p></div>`
@@ -1151,12 +1230,15 @@ export function createOceanGuide(trigger) {
       entry.category === "player"
         ? tr`<div class="guide-player-skills"><section class="guide-player-skill" data-skill-type="active"><span class="guide-skill-type">主动技能</span><h4>${entry.activeSkill.name}</h4><p>${entry.activeSkill.description}</p><small class="guide-skill-cooldown">${entry.activeSkill.cooldown > 0 ? tr`冷却${entry.activeSkill.cooldown}秒` : "无冷却"} · ${"J / 手机技能键"}</small></section><section class="guide-player-skill" data-skill-type="passive"><span class="guide-skill-type">被动技能</span><h4>${entry.passiveSkill.name}</h4><p>${entry.passiveSkill.description}</p></section></div>`
         : renderCreatureSkillCards(entry);
+    const background = entry.background
+      ? tr`<section class="guide-background"><h4>${entry.backgroundType}</h4><p>${entry.background}</p></section>`
+      : "";
     const behavior = ["player", "rare"].includes(entry.category)
       ? ""
       : tr`<h4>${entry.skills?.length ? "遭遇与习性" : entry.ability}</h4><p>${entry.text}</p>`;
     setMarkup(
       info,
-      tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><div class="guide-facts"><div><small>本作尺度</small><b>${entry.size}</b></div><div><small>活动水层</small><b>${entry.habitat}</b></div></div>${entry.category === "player" && entry.appearance ? tr`<p class="guide-appearance">${entry.appearance}</p>` : ""}${abilities}${entry.background ? tr`<section class="guide-background"><h4>${entry.backgroundType}</h4><p>${entry.background}</p></section>` : ""}${behavior}<div class="guide-advice"><b>生存建议</b><p>${entry.counter}</p></div><small class="guide-combat">${combat}</small>${entry.category === "lord" && entry.damageTarget === "eye" ? tr`<p class="guide-recovery">${tr`定点巨人在收势期仍可能近身戒备：预警${LORD_RECOVERY.warning}秒后，反击锁定的正前方120度，单轮最多一次。改变深度或离开标记避开；戒备不关闭真实眼部窗口，身体仍没有破绽。`}</p>` : ""}${entry.category === "lord" && entry.damageTarget !== "eye" ? tr`<p class="guide-recovery">${tr`收势时领主仍会绕位，命中后加快重整。近身戒备先预警${LORD_RECOVERY.warning}秒，再反击锁定的正面120度，每轮最多一次。绕到侧背或升降离开标记，咬中后及时脱离；戒备不关闭本轮身体破绽。`}</p>` : ""}${survival}${entry.realSize ? tr`<div class="guide-advice"><b>生态注记</b><p>${entry.realSize} ${entry.habitatNote || ""}</p></div>` : ""}`,
+      tr`<div class="guide-eyebrow">${entry.latin}</div><div class="guide-name-row"><h3>${entry.name}</h3><span>${entry.role}</span></div><div class="guide-facts"><div><small>本作尺度</small><b>${entry.size}</b></div><div><small>活动水层</small><b>${entry.habitat}</b></div></div>${entry.category === "player" && entry.appearance ? tr`<p class="guide-appearance">${entry.appearance}</p>` : ""}${entry.unkillable ? background : ""}${abilities}${entry.unkillable ? "" : background}${behavior}<div class="guide-advice"><b>生存建议</b><p>${entry.counter}</p></div><small class="guide-combat">${combat}</small>${entry.category === "lord" && !entry.unkillable && entry.damageTarget === "eye" ? tr`<p class="guide-recovery">${tr`定点巨人在收势期仍可能近身戒备：预警${LORD_RECOVERY.warning}秒后，反击锁定的正前方120度，单轮最多一次。改变深度或离开标记避开；戒备不关闭真实眼部窗口，身体仍没有破绽。`}</p>` : ""}${entry.category === "lord" && !entry.unkillable && entry.damageTarget !== "eye" ? tr`<p class="guide-recovery">${tr`收势时领主仍会绕位，命中后加快重整。近身戒备先预警${LORD_RECOVERY.warning}秒，再反击锁定的正面120度，每轮最多一次。绕到侧背或升降离开标记，咬中后及时脱离；戒备不关闭本轮身体破绽。`}</p>` : ""}${survival}${entry.realSize ? tr`<div class="guide-advice"><b>生态注记</b><p>${entry.realSize} ${entry.habitatNote || ""}</p></div>` : ""}`,
     );
     showRegionalFacts(entry);
     if (!renderer) return;
@@ -1187,7 +1269,7 @@ export function createOceanGuide(trigger) {
       !model ||
       !dialog.open ||
       preview.hidden ||
-      ["reward", "hazard"].includes(selected.category)
+      guideUsesStaticPreview(selected)
     )
       return;
     const width = preview.clientWidth,
@@ -1222,7 +1304,7 @@ export function createOceanGuide(trigger) {
       !graphicsRecovery?.pending &&
       model?.visible &&
       renderer &&
-      !["reward", "hazard"].includes(selected.category)
+      !guideUsesStaticPreview(selected)
     ) {
       if (!dragging && !reduceMotion && now - lastInteraction > 1200)
         rotation += dt * 0.14;
@@ -1295,7 +1377,7 @@ export function createOceanGuide(trigger) {
   preview.addEventListener("pointerdown", (event) => {
     if (event.target.closest("button")) return;
     if (
-      ["reward", "hazard"].includes(selected.category) ||
+      guideUsesStaticPreview(selected) ||
       event.target.closest(".guide-variant-controls")
     )
       return;

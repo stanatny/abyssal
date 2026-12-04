@@ -4,7 +4,7 @@ import { createCreature } from "./creatures.js";
 import { createFeedingTransition } from "./feeding_transition.js";
 import { preyCaptureRadius, sweptCaptureFraction } from "./prey_capture.js";
 import { isRegionalRare } from "./regional_rare.js";
-import { createBlastBodyQuery } from "./area_blast.js";
+import { createBlastBodyQuery, createImpactSweepQuery } from "./area_blast.js";
 import { MECHANICAL_RULES } from "./mechanical_shark_rules.js";
 import {
   activateSummon,
@@ -30,6 +30,7 @@ export function createZombieMinion(
     onExpire,
     onNoDetonationTarget,
     detonationTargets = () => [],
+    impactTargets = () => [],
     blastBlocked = blockedBetween,
     effects,
     audio,
@@ -56,6 +57,7 @@ export function createZombieMinion(
   let commanded = false,
     blastTarget = null;
   const blastBodyPoint = createBlastBodyQuery(),
+    impactSweep = createImpactSweepQuery(),
     blastPrevious = new THREE.Vector3();
   const direction = new THREE.Vector3(0, 0, -1),
     desired = new THREE.Vector3(),
@@ -174,6 +176,8 @@ export function createZombieMinion(
   function validBlastTarget(entry, player) {
     const species = entry.state?.species || entry.species;
     if (!species || entry.hiddenFor > 0 || entry.alive === false) return false;
+    if (entry.impactOnly)
+      return entry.invulnerable && entry.mesh.visible && accessible(entry);
     if (entry.state)
       return (
         entry.enabled &&
@@ -209,18 +213,22 @@ export function createZombieMinion(
     if (phase === "forming" || status.detonationReadyIn > 0) return false;
     let best = Infinity,
       selected = null;
-    for (const entry of detonationTargets()) {
+    for (const entry of [...detonationTargets(), ...impactTargets()]) {
       if (!validBlastTarget(entry, player)) continue;
-      const point = entry.state
-        ? blastBodyPoint(mesh.position, entry, MINION_RULES.searchRadius)
-        : entry.mesh.position;
+      const point =
+        entry.state || entry.impactOnly
+          ? blastBodyPoint(mesh.position, entry, MINION_RULES.searchRadius)
+          : entry.mesh.position;
       if (!point || blastBlocked?.(mesh.position, point)) continue;
       const distance = mesh.position.distanceToSquared(point);
       if (
         distance <= MINION_RULES.searchRadius ** 2 &&
         (!selected ||
-          (entry.state && !selected.state) ||
-          (Boolean(entry.state) === Boolean(selected.state) && distance < best))
+          ((entry.state || entry.impactOnly) &&
+            !(selected.state || selected.impactOnly)) ||
+          (Boolean(entry.state || entry.impactOnly) ===
+            Boolean(selected.state || selected.impactOnly) &&
+            distance < best))
       ) {
         selected = entry;
         best = distance;
@@ -250,9 +258,10 @@ export function createZombieMinion(
       expire(player);
       return;
     }
-    const point = blastTarget.state
-      ? blastBodyPoint(mesh.position, blastTarget)
-      : blastTarget.mesh.position;
+    const point =
+      blastTarget.state || blastTarget.impactOnly
+        ? blastBodyPoint(mesh.position, blastTarget)
+        : blastTarget.mesh.position;
     // 锁定目标退场或躲入掩体时就地爆炸，不换目标，也不让最后一段穿墙。
     if (!point || blastBlocked?.(mesh.position, point)) {
       expire(player);
@@ -261,7 +270,7 @@ export function createZombieMinion(
     desired.copy(point);
     const contactRadius =
       MINION_RULES.detonationContactRadius +
-      (blastTarget.state
+      (blastTarget.state || blastTarget.impactOnly
         ? mesh.scale.x * 0.13
         : Math.max(0.15, blastTarget.species.length * 0.13));
     if (mesh.position.distanceToSquared(desired) <= contactRadius ** 2) {
@@ -290,11 +299,35 @@ export function createZombieMinion(
       speed: MINION_RULES.detonationSpeed,
       turn: 0,
     });
-    if (blastTarget.state) {
+    if (blastTarget.impactOnly) {
+      const hit = impactSweep(
+        previous,
+        mesh.position,
+        blastTarget,
+        blastPrevious,
+      );
+      const surface =
+        hit &&
+        blastBodyPoint(hit.point, blastTarget, MECHANICAL_RULES.blastRadius);
+      if (
+        surface &&
+        !blastBlocked?.(previous, hit.point) &&
+        !blastBlocked?.(hit.point, surface)
+      ) {
+        mesh.position.copy(hit.point);
+        expire(player);
+        return;
+      }
+    }
+    if (blastTarget.state || blastTarget.impactOnly) {
       // 撞到锁定领主的实体也算撞击，不要求仆从中心穿进刚体才触发。
       // 最后仍验证可见身体在当地爆炸半径内且无遮挡，地形碰撞不能代替命中。
       const bodies = blastTarget.mesh.userData.lordBody?.colliders;
-      if (motion?.contacts?.some((hit) => bodies?.includes(hit.collider))) {
+      if (
+        motion?.contacts?.some((hit) => bodies?.includes(hit.collider)) ||
+        (blastTarget.impactOnly &&
+          blastBodyPoint(mesh.position, blastTarget, contactRadius))
+      ) {
         const impact = blastBodyPoint(
           mesh.position,
           blastTarget,
@@ -398,6 +431,8 @@ export function createZombieMinion(
     const returning =
       mesh.position.distanceToSquared(position) > MINION_RULES.leashRadius ** 2;
     const available = (entry, tracking = false) =>
+      !entry.impactOnly &&
+      !entry.invulnerable &&
       canMinionEat(player, entry.species) &&
       (entry.hiddenFor || 0) <= 0 &&
       entry.alive !== false &&

@@ -14,6 +14,7 @@ import {
   acquireAmazonFoliage,
 } from "./amazon_foliage_hf.js";
 import { seedRunCourse } from "./amazon_seed_run.js";
+import { createAmazonConcealmentField } from "./amazon_stalker_habitat.js";
 
 const LIVING_GROVES = [
   [-382.6, -369],
@@ -417,7 +418,8 @@ export function* createAmazonFoliageHabitat(
   const staticRoot = new StaticSceneGroup();
   staticRoot.name = "amazon_static_hf_foliage";
   root.add(staticRoot);
-  const assets = {},
+  const concealment = createAmazonConcealmentField(),
+    assets = {},
     variants = new Map(),
     cells = new Map(),
     lods = [],
@@ -482,6 +484,7 @@ export function* createAmazonFoliageHabitat(
       lods.length = 0;
       variants.clear();
       cells.clear();
+      concealment.dispose();
     },
   });
   for (const kind of AMAZON_FOLIAGE_KINDS) {
@@ -861,6 +864,12 @@ export function* createAmazonFoliageHabitat(
     }
     const { x, y, z, low } = accepted,
       key = `${site.kind}:${site.layer}:${site.crown ? "crown" : "ordinary"}:${Math.floor(x / CHUNK_SPAN)}:${Math.floor(y / CHUNK_SPAN)}:${Math.floor(z / CHUNK_SPAN)}`;
+    if (site.layer === "high")
+      concealment.addFit({
+        ...accepted,
+        localBounds: assets[site.kind].asset.bounds,
+        layer: site.layer,
+      });
     let cell = cells.get(key);
     if (!cell) {
       cell = {
@@ -983,6 +992,7 @@ export function* createAmazonFoliageHabitat(
   return {
     staticRoot,
     stats,
+    concealment: concealment.seal(),
     prepare(options) {
       if (disposed) return Promise.resolve(false);
       return Promise.all(

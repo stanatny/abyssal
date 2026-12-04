@@ -9,6 +9,7 @@ import { ECOSYSTEM_EN } from "./regional_rare.js";
 import { PENGLAI_EN } from "./locales/penglai_en.js";
 import { AMAZON_EN } from "./locales/amazon_en.js";
 import { AMAZON_SEED_HUD_EN } from "./locales/amazon_seed_hud_en.js";
+import { AMAZON_STALKER_EN } from "./locales/amazon_stalker_en.js";
 import { MECHANICAL_SHARK_EN } from "./locales/mechanical_shark_en.js";
 import { DEEP_EXPLORATION_EN } from "./locales/deep_exploration_en.js";
 import { EUROPA_EN } from "./locales/europa_en.js";
@@ -42,6 +43,7 @@ const english = Object.freeze(
     MECHANICAL_SHARK_EN,
     AMAZON_EN,
     AMAZON_SEED_HUD_EN,
+    AMAZON_STALKER_EN,
     PENGLAI_EN,
     ECOSYSTEM_EN,
     BACKGROUND_EN,

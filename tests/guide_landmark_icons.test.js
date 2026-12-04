@@ -23,7 +23,9 @@ const { buildOceanCatalog, filterOceanCatalog } = await import(
 cssHook.deregister();
 
 const hazardEntries = () =>
-  buildOceanCatalog().filter((entry) => entry.category === "hazard");
+  buildOceanCatalog().filter(
+    (entry) => entry.category === "hazard" && !entry.modelPreview,
+  );
 const shape = (markup) =>
   markup.replace(/^<svg\b[^>]*>/, "").replace(/<\/svg>$/, "");
 
@@ -45,6 +47,7 @@ test("all eight real regional catalogs resolve their own landmark illustrations"
     });
     assert.ok(entries.length, region.id);
     for (const entry of entries) {
+      if (entry.modelPreview) continue;
       const markup = guideLandmarkIconMarkup(entry.id);
       assert.ok(markup.startsWith("<svg "), `${region.id}/${entry.id}`);
       assert.ok(

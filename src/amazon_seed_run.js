@@ -440,7 +440,7 @@ export function createAmazonSeedRun(random = Math.random) {
           position &&
           position.distanceToSquared(state.plug) > rules.plugRadius ** 2
         )
-          return "前往积叶进水口 · 沿河道游近，再下潜到目标深度";
+          return "前往积叶进水口 · 沿河道游近，再调整到目标深度";
         return "落叶堵住进水口 · 对准叶塞按冲刺（空格）";
       }
       if (state.planted === 0) {
@@ -448,9 +448,9 @@ export function createAmazonSeedRun(random = Math.random) {
           return message`种子沉入泥床 ${Math.min(99, Math.floor((100 * state.hold) / rules.slowSeconds))}% · 保持缓游`;
         return nearBed
           ? "位于第一处泥床 · 按住缓游（K）播种"
-          : "前往第一处泥床 · 沿河道游近，再下潜到目标深度";
+          : "前往第一处泥床 · 沿河道游近，再调整到目标深度";
       }
-      if (!nearBed) return "携带最后一粒 · 沿河道前往终点，再下潜到目标深度";
+      if (!nearBed) return "携带最后一粒 · 沿河道前往终点，再调整到目标深度";
       if (state.hold > 0) {
         if (state.hold < rules.steadySeconds)
           return "稳住最后一粒 · 继续按住缓游（K）";

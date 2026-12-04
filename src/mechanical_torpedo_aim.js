@@ -6,7 +6,13 @@ import { MECHANICAL_RULES as RULES } from "./mechanical_shark_rules.js";
  * @param {object} options 实体、领主、遮挡和领主真实表面查询。
  * @returns {object} select返回当前候选，steer追踪该目标并保留遮挡与退休检查。
  */
-export function createMechanicalAim({ entities, bosses, blocked, bossPoint }) {
+export function createMechanicalAim({
+  entities,
+  bosses,
+  impactTargets = () => [],
+  blocked,
+  bossPoint,
+}) {
   const delta = new THREE.Vector3(),
     desired = new THREE.Vector3(),
     turn = new THREE.Quaternion(),
@@ -16,9 +22,13 @@ export function createMechanicalAim({ entities, bosses, blocked, bossPoint }) {
   function select(origin, direction, player) {
     let best = null,
       score = Infinity;
-    function consider(entity, boss = false) {
+    function consider(entity, boss = false, impactOnly = false) {
       if (
-        boss ? !entity.enabled || entity.state.defeated : entity.hiddenFor > 0
+        impactOnly
+          ? !entity.impactOnly || !entity.invulnerable || entity.alive === false
+          : boss
+            ? !entity.enabled || entity.state.defeated
+            : entity.hiddenFor > 0 || entity.impactOnly || entity.invulnerable
       )
         return;
       if (!entity.mesh.visible || (!boss && entity.species.vehicle)) return;
@@ -31,8 +41,8 @@ export function createMechanicalAim({ entities, bosses, blocked, bossPoint }) {
         entity.mesh.position.distanceTo(origin) > RULES.range + bodyLength
       )
         return;
-      const eyePoint = eye ? bossPoint(origin, entity) : null;
-      if (eye && !eyePoint) return;
+      const eyePoint = eye || impactOnly ? bossPoint(origin, entity) : null;
+      if ((eye || impactOnly) && !eyePoint) return;
       delta.copy(eyePoint || entity.mesh.position).sub(origin);
       const distance = delta.length();
       if (distance < 0.001 || distance > RULES.range) return;
@@ -40,14 +50,16 @@ export function createMechanicalAim({ entities, bosses, blocked, bossPoint }) {
       if (angle > cone) return;
       const candidateScore = angle + (distance / RULES.range) * 0.015;
       if (candidateScore >= score) return;
-      const point = boss
-        ? eyePoint || bossPoint(origin, entity)
-        : entity.mesh.position;
+      const point =
+        boss || impactOnly
+          ? eyePoint || bossPoint(origin, entity)
+          : entity.mesh.position;
       if (!point || blocked(origin, point)) return;
       score = candidateScore;
       best = {
         entity,
         boss,
+        impactOnly,
         point: point.clone(),
         distance,
         angle,
@@ -59,22 +71,34 @@ export function createMechanicalAim({ entities, bosses, blocked, bossPoint }) {
     }
     for (const e of entities()) consider(e);
     for (const b of bosses()) consider(b, true);
+    for (const e of impactTargets()) consider(e, false, true);
     return best;
   }
   function steer(projectile, dt, now) {
     const target = projectile.target;
     if (!target) return;
     const e = target.entity;
-    if (target.boss ? !e.enabled || e.state.defeated : e.hiddenFor > 0) {
+    if (
+      target.impactOnly
+        ? e.alive === false || !e.impactOnly || !e.invulnerable
+        : target.boss
+          ? !e.enabled || e.state.defeated
+          : e.hiddenFor > 0
+    ) {
       projectile.target = null;
       return;
     }
     // mesh.visible也承担玩家距离裁剪，不能把仍存活的远处目标误判为退休。
     const eyePoint =
-      target.boss && e.state.species.damageTarget === "eye"
+      target.impactOnly ||
+      (target.boss && e.state.species.damageTarget === "eye")
         ? bossPoint(projectile.mesh.position, e)
         : null;
-    if (target.boss && e.state.species.damageTarget === "eye" && !eyePoint) {
+    if (
+      (target.impactOnly ||
+        (target.boss && e.state.species.damageTarget === "eye")) &&
+      !eyePoint
+    ) {
       projectile.target = null;
       return;
     }
@@ -85,9 +109,10 @@ export function createMechanicalAim({ entities, bosses, blocked, bossPoint }) {
     if (desired.lengthSq() < 0.99) return;
     if (now >= projectile.aimCheckAt) {
       projectile.aimCheckAt = now + 0.12;
-      const point = target.boss
-        ? bossPoint(projectile.mesh.position, e)
-        : e.mesh.position;
+      const point =
+        target.boss || target.impactOnly
+          ? bossPoint(projectile.mesh.position, e)
+          : e.mesh.position;
       if (!point || blocked(projectile.mesh.position, point)) {
         projectile.target = null;
         return;

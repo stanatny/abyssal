@@ -1,4 +1,4 @@
-// 已验收的区域录音；构建时生成带内容哈希的资源地址。
+// 区域录音清单；可选追猎曲仍单独验收，构建时生成带内容哈希的资源地址。
 export const REGIONAL_RECORDINGS = Object.freeze({
   atlantis: {
     explore: {
@@ -67,6 +67,14 @@ export const REGIONAL_RECORDINGS = Object.freeze({
     },
   },
   amazon: {
+    stalker: {
+      url: new URL("./assets/music/amazon_ipupiara_stalk.m4a", import.meta.url)
+        .href,
+      entry: 0,
+      loopStart: 0,
+      loopEnd: 57.6,
+      optional: true,
+    },
     explore: {
       url: new URL("./assets/music/amazon_explore.m4a", import.meta.url).href,
       entry: 0,

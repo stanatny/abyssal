@@ -539,6 +539,7 @@ export class OceanAudio {
       ink = 0,
       cave = false,
       escaping = false,
+      stalker = false,
     } = {},
   ) {
     void time;
@@ -551,6 +552,7 @@ export class OceanAudio {
     this.ink = clamp(ink, 0, 1);
     this.cave = this.regionId === "bermuda" && Boolean(cave);
     this.escaping = this.regionId === "bermuda" && Boolean(escaping);
+    this.stalker = this.regionId === "amazon" && Boolean(stalker);
     if (!this.ready || this.paused) return;
     const now = this.context.currentTime;
     const recorded = this.recordedMusic?.ready && this.enabled;
@@ -562,6 +564,7 @@ export class OceanAudio {
         pursuing: this.pursuing,
         cave: this.cave,
         escaping: this.escaping,
+        stalker: this.stalker,
       });
     }
     this.usingRecordings = recorded;

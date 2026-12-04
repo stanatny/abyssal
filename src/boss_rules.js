@@ -62,6 +62,7 @@ export function tickBoss(
     aimReady = true,
     playerAlive = true,
     disoriented = false,
+    returnComplete = true,
   } = {},
 ) {
   const elapsed = Number.isFinite(dt) ? Math.max(0, dt) : 0;
@@ -80,7 +81,8 @@ export function tickBoss(
       setPhase(boss, "return");
     if (boss.phase === "return") {
       boss.timer += elapsed;
-      if (boss.timer >= boss.phaseDuration) setPhase(boss, "dormant");
+      if (boss.timer >= boss.phaseDuration && returnComplete)
+        setPhase(boss, "dormant");
     }
     return boss;
   }
@@ -93,7 +95,8 @@ export function tickBoss(
       setPhase(boss, "hunt");
     else if (boss.phase === "return") {
       boss.timer += elapsed;
-      if (boss.timer >= boss.phaseDuration) setPhase(boss, "dormant");
+      if (boss.timer >= boss.phaseDuration && returnComplete)
+        setPhase(boss, "dormant");
     }
   }
   if (boss.phase === "dormant" || boss.phase === "return") return boss;
@@ -512,6 +515,7 @@ export const BOSS_SPECIES = Object.freeze(
       label: "辉渊主宰 · 辉渊巡狩者",
       alien: true,
       worldNavigation: true,
+      navigationRecovery: "swim",
       length: 62,
       health: 210,
       minAttackLength: 25,

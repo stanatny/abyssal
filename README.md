@@ -81,6 +81,7 @@ npm run build
 
 ## Project notes
 
+- [Amazon single roaming giant, concealment and creature-stall review — unreleased candidate](docs/amazon_roaming_horror_20261203.md)
 - [Eight-map runtime performance — review and limits](docs/runtime_performance_20261202.md)
 - [Lord distribution and transit separation — findings](docs/lord_distribution_20261202.md)
 

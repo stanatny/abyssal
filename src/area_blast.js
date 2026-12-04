@@ -18,8 +18,11 @@ import {
 export function createAreaBlast({
   entities = () => [],
   bosses = () => [],
+  impactTargets = () => [],
   blocked = () => false,
   hitBoss = () => ({ hit: false }),
+  hitImpactTarget = () => false,
+  impactSource = "missile",
   effects,
   creditOversized = true,
 } = {}) {
@@ -31,6 +34,7 @@ export function createAreaBlast({
       defeated: 0,
       hits: 0,
       bossHits: 0,
+      impactHits: 0,
       rare: false,
       rarePoint: null,
     };
@@ -39,7 +43,8 @@ export function createAreaBlast({
     const size = { length: player.length },
       seen = new Set();
     for (const e of entities()) {
-      if (seen.has(e) || e.hiddenFor > 0) continue;
+      if (seen.has(e) || e.hiddenFor > 0 || e.impactOnly || e.invulnerable)
+        continue;
       seen.add(e);
       const radius = Math.max(0.15, e.species.length * 0.13);
       if (
@@ -111,6 +116,24 @@ export function createAreaBlast({
         result.bossHits++;
       }
     }
+    // 不死追猎者只接收当地冲击，既不借用领主伤害窗口，也不领取捕食或击败收益。
+    for (const target of impactTargets()) {
+      if (
+        seen.has(target) ||
+        !target.impactOnly ||
+        !target.invulnerable ||
+        target.alive === false ||
+        !target.mesh.visible ||
+        target.mesh.position.distanceTo(at) >
+          MECHANICAL_RULES.blastRadius + target.species.length
+      )
+        continue;
+      seen.add(target);
+      const actual = bodyPoint(at, target, MECHANICAL_RULES.blastRadius);
+      if (!actual || blocked(at, actual)) continue;
+      if (hitImpactTarget(target, player, impactSource, actual))
+        result.impactHits++;
+    }
     return result;
   };
 }
@@ -120,6 +143,7 @@ export function createBlastBodyQuery() {
   const ray = new THREE.Raycaster(),
     direction = new THREE.Vector3(),
     target = new THREE.Vector3(),
+    reverseOrigin = new THREE.Vector3(),
     intersections = [],
     candidates = [];
   function cast(origin, at, contact, range) {
@@ -136,7 +160,7 @@ export function createBlastBodyQuery() {
     )?.point;
   }
   return (origin, boss, range = Infinity) => {
-    if (boss.state.species.damageTarget === "eye") {
+    if ((boss.state?.species || boss.species).damageTarget === "eye") {
       const eye = polyphemusEyeTarget(boss.mesh, new THREE.Vector3());
       return eye.distanceTo(origin) <= range &&
         polyphemusEyeImpact(boss.mesh, eye, { origin })
@@ -149,12 +173,28 @@ export function createBlastBodyQuery() {
     if (direct) return direct;
     // 模型原点可能落在四足之间或弯曲躯干外；截面只提供方向，命中仍须落到真实网格。
     candidates.length = 0;
-    for (const section of updateLordBody(boss.mesh)) {
+    const sections = boss.impactOnly
+      ? boss.bodyColliders?.() || updateLordBody(boss.mesh)
+      : updateLordBody(boss.mesh);
+    for (const section of sections) {
       target.set(section.x, section.y, section.z);
       const distance = target.distanceTo(origin);
       if (distance <= range + Math.max(...Object.values(section.axes)))
         candidates.push(section);
     }
+    // 独立追猎者优先使用当前姿态的解剖段；没有段资料时才退回部件中心。
+    // 这些点只提供方向，最终仍须射中范围内的可见三角面。
+    if (boss.impactOnly && !candidates.length)
+      contact.traverse((part) => {
+        if (!part.isMesh || !visibleMesh(part, contact)) return;
+        if (!part.geometry.boundingSphere)
+          part.geometry.computeBoundingSphere();
+        target
+          .copy(part.geometry.boundingSphere.center)
+          .applyMatrix4(part.matrixWorld);
+        if (target.distanceTo(origin) <= range + boss.species.length)
+          candidates.push({ x: target.x, y: target.y, z: target.z });
+      });
     candidates.sort(
       (a, b) =>
         (a.x - origin.x) ** 2 +
@@ -169,6 +209,54 @@ export function createBlastBodyQuery() {
       const point = cast(origin, target, contact, range);
       if (point) return point;
     }
+    // 爆心可落进不死身体内；从外侧反向查询真实皮肤，不能用根点球代替命中。
+    if (boss.impactOnly) {
+      const extent =
+        boss.species.length * 2 + Math.min(range, boss.species.length);
+      for (const axis of ["x", "y", "z"]) {
+        reverseOrigin.copy(origin);
+        reverseOrigin[axis] += extent;
+        const point = cast(reverseOrigin, origin, contact, extent * 2);
+        if (point && point.distanceTo(origin) <= range) return point;
+      }
+    }
+  };
+}
+
+/** 独立不死目标的真实网格相对扫掠；只补偿本帧平移，不创建伤害或命中奖励。 */
+export function createImpactSweepQuery() {
+  const ray = new THREE.Raycaster(),
+    start = new THREE.Vector3(),
+    direction = new THREE.Vector3(),
+    intersections = [];
+  return (from, to, target, previous = target.mesh.position) => {
+    if (
+      !target.impactOnly ||
+      !target.invulnerable ||
+      target.alive === false ||
+      !target.mesh.visible
+    )
+      return null;
+    start.copy(from).add(target.mesh.position).sub(previous);
+    direction.copy(to).sub(start);
+    const distance = direction.length();
+    if (
+      distance < 1e-8 ||
+      target.mesh.position.distanceTo(start) > distance + target.species.length
+    )
+      return null;
+    const contact = target.mesh.userData.contactRoot || target.mesh;
+    contact.updateWorldMatrix(true, true);
+    ray.set(start, direction.divideScalar(distance));
+    ray.far = distance;
+    intersections.length = 0;
+    ray.intersectObject(contact, true, intersections);
+    const hit = intersections.find(
+      (i) => i.object.isMesh && visibleMesh(i.object, contact),
+    );
+    if (!hit) return null;
+    const time = hit.distance / distance;
+    return { time, point: new THREE.Vector3().lerpVectors(from, to, time) };
   };
 }
 

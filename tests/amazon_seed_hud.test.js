@@ -19,7 +19,7 @@ function fixture(phase = "travel", overrides = {}) {
   };
 }
 
-test("only carried, sowing and dropped phases replace the ordinary mission", () => {
+test("only active seed phases and a genuinely completed two-seed run have a card", () => {
   assert.equal(amazonSeedHudPresentation(null, position, world), null);
   for (const phase of ["seek", "warning", "drift", "complete"])
     assert.equal(
@@ -43,7 +43,10 @@ test("carrying shows exact fixed target metrics and remaining inventory without 
   assert.equal(view.planted, 0);
   assert.equal(view.horizontalDistance, 500);
   assert.equal(view.targetDepth, 160);
-  assert.match(view.target, /①/);
+  assert.match(view.target, /① 冲开.*进水口/);
+  assert.match(view.route, /冲开叶塞.*按住播①.*等绿播②/);
+  assert.equal(view.depthDelta, 112);
+  assert.match(view.depth, /下方 112m/);
   assert.match(view.distance, /500m.*160m/);
   assert.equal(
     JSON.stringify({ state: run.state, target: run.target, position }),
@@ -115,7 +118,7 @@ test("green release readiness requires actual nearBed, full hold and the display
   );
   run.state.phase = "complete";
   run.state.planted = 2;
-  assert.equal(amazonSeedHudPresentation(run, position, world), null);
+  assert.equal(amazonSeedHudPresentation(run, position, world).complete, true);
 });
 
 test("invalid target coordinates do not invent a zero-distance destination", () => {
@@ -192,7 +195,7 @@ class Element {
     return null;
   }
 }
-test("the DOM card inserts before growth, caches repeated output, and reset/complete hide it", (t) => {
+test("the DOM card caches output, keeps a compact completed state, and resets on a new run", (t) => {
   const prior = globalThis.document;
   globalThis.document = { createElement: (tag) => new Element(tag) };
   t.after(() => {
@@ -232,7 +235,167 @@ test("the DOM card inserts before growth, caches repeated output, and reset/comp
   run.state.phase = "complete";
   run.state.planted = 2;
   hud.update(run, position, world);
+  assert.equal(hud.root.hidden, false);
+  assert.equal(hud.root.attributes["data-complete"], "true");
+  assert.match(hud.root.querySelector(".seed-hud-target").textContent, /2\/2/);
+  assert.match(
+    hud.root.querySelector(".seed-hud-action").textContent,
+    /继续成长.*领主/,
+  );
+  assert.equal(hud.root.querySelector(".seed-hud-distance").hidden, true);
+  assert.equal(hud.root.querySelector(".seed-hud-timing").hidden, true);
+  for (let i = 0; i < 300; i++) hud.update(run, position, world);
+  assert.equal(hud.root.hidden, false, "Completion has no expiring timer");
+  hud.update(fixture("seek"), position, world);
   assert.equal(hud.root.hidden, true);
+  assert.equal(hud.root.attributes["data-complete"], "false");
   assert.equal(objective.textContent, "Ordinary objective");
   assert.equal(clock.textContent, "Time29:58");
+});
+
+test("first-bed progress reads its own continuous hold rule and never implies release timing", () => {
+  const run = fixture("plant", {
+    plugCleared: true,
+    hold: SEED_RUN_RULES.slowSeconds / 2,
+  });
+  let view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.arrived, false);
+  assert.equal(view.timing.visible, false);
+  assert.match(view.instruction, /尚未进入/);
+  run.nearBed = true;
+  view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.arrived, true);
+  assert.match(view.instruction, /已到可播种位置/);
+  assert.equal(view.timing.visible, true);
+  assert.equal(view.timing.progress, 50);
+  assert.match(view.timing.label, /按住.*满格自动播/);
+  assert.doesNotMatch(view.timing.label, /松开|松手|绿/);
+  assert.equal(view.timing.ready, false);
+  run.state.hold = 0;
+  assert.equal(
+    amazonSeedHudPresentation(run, position, world).timing.progress,
+    0,
+  );
+  run.state.planted = 1;
+  view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.step, "final-eddy");
+  assert.match(view.summary, /已播 1\/2/);
+  assert.doesNotMatch(view.timing.label, /自动/);
+});
+
+test("zero horizontal range or matching coordinates cannot replace actual 3D bed eligibility", () => {
+  const run = fixture("plant", {
+    planted: 1,
+    plugCleared: true,
+    hold: SEED_RUN_RULES.steadySeconds,
+  });
+  run.target = { x: position.x, y: -40, z: position.z };
+  run.calm = true;
+  let view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.horizontalDistance, 0);
+  assert.equal(view.depthDelta, 112);
+  assert.match(view.depth, /下方 112m/);
+  assert.equal(view.arrived, false);
+  assert.equal(view.timing.ready, false);
+  run.target.y = -2;
+  view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.depthDelta, -40);
+  assert.match(view.depth, /上方 40m/);
+  run.target = { ...position };
+  view = amazonSeedHudPresentation(run, position, world);
+  assert.match(view.depth, /深度已对齐.*游近/);
+  assert.match(view.instruction, /尚未进入/);
+  run.nearBed = true;
+  view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.timing.ready, true);
+  assert.match(view.instruction, /已到/);
+  assert.doesNotMatch(view.depth, /仍需/);
+});
+
+test("final failed release keeps the seed and names the retry before a genuine persistent 2/2 completion", () => {
+  const run = fixture("plant", {
+    planted: 1,
+    plugCleared: true,
+    retryFlash: 1,
+  });
+  run.nearBed = true;
+  let view = amazonSeedHudPresentation(run, position, world);
+  assert.equal(view.timing.tone, "retry");
+  assert.match(view.timing.label, /种子仍在.*等绿环松手/);
+  assert.equal(view.carried, 1);
+  assert.equal(view.complete, false);
+  run.state.phase = "complete";
+  run.state.planted = 2;
+  run.target = null;
+  run.hint = () => {
+    throw Error("Complete does not read obsolete guidance");
+  };
+  const snapshot = JSON.stringify(run.state);
+  view = amazonSeedHudPresentation(run, null, world);
+  assert.equal(view.complete, true);
+  assert.equal(view.planted, 2);
+  assert.equal(view.carried, 0);
+  assert.equal(view.timing.visible, false);
+  assert.match(view.target, /完成.*2\/2/);
+  assert.match(view.instruction, /继续成长.*领主/);
+  assert.doesNotMatch(view.target + view.instruction, /胜利|通关/);
+  assert.equal(JSON.stringify(run.state), snapshot);
+});
+
+test("English covers first hold, exact relative depth, retry and completed follow-up", () => {
+  const run = fixture("plant", {
+    plugCleared: true,
+    hold: SEED_RUN_RULES.slowSeconds / 2,
+  });
+  run.nearBed = true;
+  const views = [amazonSeedHudPresentation(run, position, world, "en")];
+  run.state.planted = 1;
+  run.state.hold = 0;
+  run.state.retryFlash = 1;
+  views.push(amazonSeedHudPresentation(run, position, world, "en"));
+  run.state.phase = "complete";
+  run.state.planted = 2;
+  views.push(amazonSeedHudPresentation(run, position, world, "en"));
+  assert.match(views[0].timing.label, /Hold Slow.*plants when full/);
+  assert.match(views[0].depth, /Within.*silt-bed/);
+  const away = fixture("plant", { plugCleared: true });
+  assert.match(
+    amazonSeedHudPresentation(away, position, world, "en").depth,
+    /112m deeper/,
+  );
+  assert.match(views[1].timing.label, /Seed kept.*release on green/);
+  assert.match(views[2].target, /complete.*2\/2/);
+  assert.match(views[2].instruction, /growing.*lords/);
+  for (const view of views)
+    for (const text of [
+      view.summary,
+      view.route,
+      view.target,
+      view.distance,
+      view.depth,
+      view.instruction,
+      view.timing.label,
+      view.timing.title,
+    ])
+      assert.doesNotMatch(text, /[\u3400-\u9fff]/);
+});
+
+test("every visible English seed step has a translated destination and navigation label", () => {
+  for (const [phase, overrides] of [
+    ["travel", {}],
+    ["plant", {}],
+    ["plant", { plugCleared: true }],
+    ["plant", { plugCleared: true, planted: 1 }],
+    ["dropped", { planted: 1 }],
+    ["complete", { planted: 2 }],
+  ]) {
+    const view = amazonSeedHudPresentation(
+      fixture(phase, overrides),
+      position,
+      world,
+      "en",
+    );
+    for (const field of ["target", "depth", "route", "instruction"])
+      assert.doesNotMatch(view[field], /[\u3400-\u9fff]/, `${phase}/${field}`);
+  }
 });

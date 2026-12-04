@@ -140,7 +140,7 @@ export function steerWithinHabitat(position, direction, species, seabedHeight) {
  * @param {object} desired 希望到达的位置，不会原地修改。
  * @param {object} direction 本帧游动方向，亦用于鱼身多球朝向。
  * @param {object} habitat 当前个体或固定鱼群的length/depthMin/depthMax配置。
- * @param {object} options 静态colliders、heightAt海床函数和可选territory水平领地。
+ * @param {object} options 静态colliders、heightAt海床函数、可选territory水平领地与bodyLength纵向包络；半径仍由原物种配置决定。
  * @returns {object|null} 碰撞结果及direction；远离全部城市实体时返回null，不改变原导航。
  */
 export function resolveCreatureMotion(
@@ -148,7 +148,13 @@ export function resolveCreatureMotion(
   desired,
   direction,
   habitat,
-  { colliders = [], heightAt, territory = null, dynamicContacts = null },
+  {
+    colliders = [],
+    heightAt,
+    territory = null,
+    dynamicContacts = null,
+    bodyLength = habitat.length,
+  },
 ) {
   const world = habitat.worldBounds || WORLD;
   if (
@@ -169,7 +175,7 @@ export function resolveCreatureMotion(
     habitat.length * (habitat.swimClearance ?? 0.18),
   );
   if (!colliders?.length && !dynamicContacts) return null;
-  const extent = Math.max(0, habitat.length * 0.42 - radius);
+  const extent = Math.max(0, bodyLength * 0.42 - radius);
   const bounds = {
     minX: territory?.minX ?? world.minX + 8,
     maxX: territory?.maxX ?? world.maxX - 8,
@@ -242,7 +248,7 @@ export function resolveCreatureMotion(
     },
     radius,
     forward: heading,
-    length: habitat.length,
+    length: bodyLength,
     floorHeight,
     bounds,
   };

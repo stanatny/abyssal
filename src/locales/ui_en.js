@@ -205,6 +205,8 @@ export const UI_EN = Object.freeze({
   弱点暴露: "Vulnerable",
   墨汁迷失: "Disoriented",
   已脱离领地: "Leaving territory",
+  "正在返回巡游区 · 回到领地内继续交战":
+    "Returning to patrol · Re-enter the territory to resume combat",
   领地边界: "Territory edge",
   缓慢恢复: "Slow regen",
   饥饿失血: "Starving",

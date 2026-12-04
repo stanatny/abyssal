@@ -1,4 +1,5 @@
 import { buildMapinguariHF } from "./mapinguari_hf.js";
+import { createIpupiara } from "./creature_ipupiara_hf.js";
 import { ODYSSEY_HF_FINAL } from "./creature_odyssey_final_hf.js";
 import { ODYSSEY_HF_PEOPLE } from "./creature_odyssey_people_hf.js";
 import { ODYSSEY_HF_DEEP } from "./creature_odyssey_deep_hf.js";
@@ -188,6 +189,16 @@ import {
  * @returns {THREE.Group} 根节点；userData.animate(time, speed, motionState?) 用于更新游泳动作。
  */
 export function createCreature(kind, length = 6, seed = 1) {
+  if (kind === "ipupiara") {
+    // 独立追猎者保留自己的蒙皮、动作和身体截面，不进入普通猎物或领主工厂。
+    const root = createIpupiara();
+    root.name = "creature_ipupiara";
+    root.scale.setScalar(length);
+    root.userData.kind = kind;
+    root.userData.length = length;
+    root.updateMatrixWorld(true);
+    return root;
+  }
   const root = new THREE.Group();
   root.name = `creature_${kind}`;
   const random = seededRandom(seed);

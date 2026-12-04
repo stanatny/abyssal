@@ -579,3 +579,23 @@ test("Compact defaults use real recovery clocks and size gates, render in both l
   assert.equal(t(message`${3}位追击`, [], "en"), "3 pursuing");
   assert.equal(t(message`${3}位追击`, [], "zh-CN"), "3位追击");
 });
+
+test("Rootjaw return advice is visible in the compact action area without changing damage eligibility", () => {
+  const b = createBossState(BOSS_SPECIES.find((s) => s.kind === "rootjaw"));
+  const p = createPlayer("mechanical_shark", 26.9);
+  b.phase = "return";
+  for (const spent of [false, true]) {
+    b.openingSpent = spent;
+    const underlying = bossAttackFeedback(b, p, { ranged: true });
+    const compact = compactBossFeedback(b, p, {
+      ranged: true,
+      notification: "Older notification",
+    });
+    assert.equal(compact.code, underlying.code);
+    assert.equal(compact.canDamage, underlying.canDamage);
+    assert.equal(compact.tone, "neutral");
+    assert.equal(t(compact.title, [], "en"), "Leaving territory");
+    assert.match(t(compact.advice, [], "en"), /Returning to patrol/);
+    assert.match(t(compact.advice, [], "zh-CN"), /回到领地内继续交战/);
+  }
+});

@@ -205,6 +205,12 @@ export function compactBossFeedback(
   const show = (advice, tone) => ({ ...feedback, advice, tone });
   // 有破绽不等于安全；技能、缠绕与收势反击优先于命中结果和进攻建议。
   if (danger && tip) return show(tip, "danger");
+  // 返巢不产生下一轮技能；行动区说明回域再战，不能继续提示等待不存在的攻击。
+  if (boss.species.kind === "rootjaw" && boss.phase === "return")
+    return {
+      ...show("正在返回巡游区 · 回到领地内继续交战", "neutral"),
+      title: "已脱离领地",
+    };
   const cooling = player.biteCooldown > 0 || boss.biteCooldown > 0;
   const recentValid =
     recentAttack?.message &&

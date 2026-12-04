@@ -1,4 +1,11 @@
 import * as THREE from "three";
+import { createAmazonStalker } from "./amazon_stalker_scene.js";
+import {
+  createAmazonStalkerFleet,
+  createStalkerNavigationView,
+} from "./amazon_stalker_fleet.js";
+import { createStalkerNavigation } from "./amazon_stalker_navigation.js";
+import { createIpupiara } from "./creature_ipupiara_hf.js";
 import { createAmazonSiltDrift } from "./amazon_silt_drift.js";
 import { createAmazonSeedScene } from "./amazon_seed_scene.js";
 import { createAmazonWaterlilies } from "./amazon_waterlilies.js";
@@ -239,8 +246,28 @@ export function* createAmazonOceanSteps(parent) {
       }
       radarPaths.push(points);
     }
+    let sharedNavigation;
+    const borrowNavigation = (options) => {
+      sharedNavigation ||= createStalkerNavigation(options);
+      return createStalkerNavigationView(sharedNavigation);
+    };
+    const stalkers = [
+      createAmazonStalker(root, {
+        createModel: createIpupiara,
+        concealment: riverbed.concealment,
+        createNavigation: borrowNavigation,
+      }),
+    ];
+    stalkers[0].id = "ipupiara_roaming";
+    const stalker = createAmazonStalkerFleet(stalkers, {
+      navigation: () => sharedNavigation,
+    });
+    keep({ dispose: stalker.dispose });
     return scope.finish({
       root,
+      stalker,
+      stalkers,
+      concealment: riverbed.concealment,
       rewardAnchor(random = Math.random) {
         const z = -190 - random() * 2070,
           waterways = amazonWaterways(z),

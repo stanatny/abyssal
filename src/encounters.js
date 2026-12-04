@@ -118,6 +118,10 @@ import {
 } from "./tentacle_motion.js";
 import { createCreature } from "./creatures.js";
 import { updateLordBody, insideLordCore } from "./lord_body.js";
+import {
+  createMovementBodyGuard,
+  movementSegmentHit,
+} from "./creature_movement_bodies.js";
 import { bodyRadius, castBodySegment, isPositionBlocked } from "./collision.js";
 import {
   BOSS_SPECIES,
@@ -1258,6 +1262,7 @@ export function createEncounters(
       attackFeedback: null,
       lastAttackSide: false,
     };
+    entry.movementFloodPose = null;
     if (species.kind === "mapinguari")
       entry.floodFx = createMapinguariWaterFx();
     if (species.kind === "polyphemus") {
@@ -1940,6 +1945,7 @@ export function createEncounters(
     turnRate = entry.state.species.pursuitTurnRate,
   ) {
     if (dt <= 0 || speed <= 0 || entry.state.species.stationary) return;
+    blockedBetween = entry.dynamicMovementBlocked || blockedBetween;
     if (entry.navigation) {
       const request = (entry.navigation.request ??= {
         direction: new THREE.Vector3(),
@@ -2043,6 +2049,18 @@ export function createEncounters(
       }
       if (
         !blockedBetween(origin, lookahead) &&
+        (!entry.movementGuard ||
+          entry.movementGuard.clear(
+            origin,
+            lookahead,
+            lordHeadingQuaternion(
+              (entry.motion.dynamicRotation ||= new THREE.Quaternion()),
+              candidate,
+              Boolean(entry.groundHabitat || entry.state.species.upright),
+              entry.navigation?.pitchLimit,
+              entry.mesh.rotation.y,
+            ),
+          )) &&
         (!entry.navigation ||
           lordMoveClear(
             entry,
@@ -2118,6 +2136,18 @@ export function createEncounters(
         seabedHeight(next.x, next.z) >=
           entry.state.species.minimumGroundHeight) &&
       !blockedBetween(origin, next) &&
+      (!entry.movementGuard ||
+        entry.movementGuard.clear(
+          origin,
+          next,
+          lordHeadingQuaternion(
+            (entry.motion.dynamicRotation ||= new THREE.Quaternion()),
+            candidate,
+            Boolean(entry.groundHabitat || entry.state.species.upright),
+            entry.navigation?.pitchLimit,
+            entry.mesh.rotation.y,
+          ),
+        )) &&
       (!entry.navigation ||
         lordMoveClear(
           entry,
@@ -2298,7 +2328,12 @@ export function createEncounters(
     player,
     position,
     forward,
-    { blockedBetween, boosting = false, movementStart = position },
+    {
+      blockedBetween,
+      boosting = false,
+      movementStart = position,
+      movementBodies,
+    },
   ) {
     if (disposed) return null;
     bodyGeneration++;
@@ -2352,6 +2387,32 @@ export function createEncounters(
       );
       entry.mesh.userData.setLocked?.(state.locked);
       entry.motion.groundStart.copy(entry.mesh.position);
+      if (movementBodies)
+        (entry.motion.dynamicStartRotation ||= new THREE.Quaternion()).copy(
+          entry.mesh.quaternion,
+        );
+      if (typeof movementBodies === "function") {
+        entry.movementGuard ||= createMovementBodyGuard(
+          entry.mesh,
+          state.species.length,
+          () => updateLordBody(entry.mesh),
+        );
+        entry.movementGuard.beginFrame(movementBodies, entry);
+        entry.dynamicMovementBlocked = (from, to, radius = 0) =>
+          blockedBetween(from, to, radius) ||
+          Boolean(
+            movementSegmentHit(
+              from,
+              to,
+              movementBodies(from, to, state.species.length, entry),
+              radius,
+            ),
+          );
+      } else {
+        entry.movementGuard?.beginFrame(null, entry);
+        entry.dynamicMovementBlocked = null;
+      }
+      const movementBlocked = entry.dynamicMovementBlocked || blockedBetween;
       if (state.ability === "river_coil")
         entry.mesh.userData.mouthAnchors[0].getWorldPosition(
           (entry.coilPreviousMouth ??= new THREE.Vector3()),
@@ -2366,13 +2427,82 @@ export function createEncounters(
       const inTerritory = bossEngagement(state, atHome);
       let habitatEvent;
       if (entry.habitatMotion) {
-        habitatEvent = stepMapinguariHabitat(
-          entry,
-          dt,
-          position,
-          inTerritory,
-          groundHeightAt,
-        );
+        const before = entry.movementGuard
+          ? {
+              position: entry.mesh.position.clone(),
+              rotation: entry.mesh.quaternion.clone(),
+              heading: entry.heading.clone(),
+              state: { ...state },
+              elapsed: entry.habitatMotion.elapsed,
+              stage: entry.habitatMotion.stage,
+              transit: entry.habitatMotion.transit,
+              from: entry.habitatMotion.from.clone(),
+              landed: entry.habitatMotion.landed,
+              splash: entry.habitatMotion.splash,
+              plantFeet: entry.habitatMotion.plantFeet,
+            }
+          : null;
+        const setFloodMotion = entry.mesh.userData.setFloodMotion;
+        let requestedFloodPose;
+        if (before && setFloodMotion)
+          entry.mesh.userData.setFloodMotion = (...args) => {
+            requestedFloodPose = args;
+            setFloodMotion(...args);
+          };
+        try {
+          habitatEvent = stepMapinguariHabitat(
+            entry,
+            dt,
+            position,
+            inTerritory,
+            groundHeightAt,
+          );
+        } finally {
+          if (before && setFloodMotion)
+            entry.mesh.userData.setFloodMotion = setFloodMotion;
+        }
+        if (
+          before &&
+          !entry.movementGuard.clear(
+            before.position,
+            entry.mesh.position,
+            entry.mesh.quaternion,
+            before.rotation,
+          )
+        ) {
+          entry.mesh.position.copy(before.position);
+          entry.mesh.quaternion.copy(before.rotation);
+          entry.heading.copy(before.heading);
+          Object.assign(entry.habitatMotion, {
+            elapsed: before.elapsed,
+            stage: before.stage,
+            transit: before.transit,
+            landed: before.landed,
+            splash: before.splash,
+            plantFeet: before.plantFeet,
+          });
+          entry.habitatMotion.from.copy(before.from);
+          entry.habitatMotion.heading.copy(before.heading);
+          Object.assign(state, before.state);
+          const oldFloodPose = entry.movementFloodPose || [
+            Math.asin(
+              entry.motion.target.set(0, 0, -1).applyQuaternion(before.rotation)
+                .y,
+            ),
+            before.transit,
+            before.elapsed,
+            0,
+            0,
+          ];
+          setFloodMotion?.(...oldFloodPose);
+          entry.mesh.userData.setFloodAttackPose?.(
+            state.habitat,
+            state.phase,
+            state.timer,
+          );
+          habitatEvent = null;
+        } else if (requestedFloodPose)
+          entry.movementFloodPose = requestedFloodPose;
         if (entry.habitatMotion.landed && inTerritory)
           notify("马平瓜里落水收势 · 现在可从水中反击", 3);
       }
@@ -2444,6 +2574,11 @@ export function createEncounters(
           (!giant || (frontalAim && Boolean(turn?.aligned))),
         playerAlive: !player.dead && !player.won && !player.timedOut,
         disoriented: time < entry.disorientedUntil,
+        // 巨颚必须真正回到巡游圈再待机；边缘受阻不能在四秒后降为慢速巡游。
+        returnComplete:
+          state.species.kind !== "rootjaw" ||
+          entry.mesh.position.distanceTo(entry.home) <=
+            Math.min(38, entry.radius * 0.32),
       });
       if (state.phase !== entry.previousPhase) {
         enterPhase(entry, position);
@@ -2644,7 +2779,9 @@ export function createEncounters(
           (!state.species.groundbound ||
             seabedHeight(next.x, next.z) >=
               state.species.minimumGroundHeight) &&
-          !blockedBetween(old, next) &&
+          !movementBlocked(old, next) &&
+          (!entry.movementGuard ||
+            entry.movementGuard.clear(old, next, entry.mesh.quaternion)) &&
           (!entry.navigation ||
             lordMoveClear(
               entry,
@@ -2652,7 +2789,7 @@ export function createEncounters(
               next,
               entry.mesh.quaternion,
               groundHeightAt,
-              blockedBetween,
+              movementBlocked,
             ))
         )
           entry.mesh.position.copy(next);
@@ -2797,7 +2934,7 @@ export function createEncounters(
           entry.mesh.position,
           entry.mesh.quaternion,
           groundHeightAt,
-          blockedBetween,
+          movementBlocked,
           entry.navigation.saved,
         )
       ) {
@@ -2812,9 +2949,24 @@ export function createEncounters(
             request.speed,
             dt,
             groundHeightAt,
-            blockedBetween,
+            movementBlocked,
             request.turnRate,
           );
+      }
+      if (
+        entry.movementGuard &&
+        !entry.navigation &&
+        !entry.habitatMotion &&
+        !entry.movementGuard.clear(
+          entry.motion.groundStart,
+          entry.mesh.position,
+          entry.mesh.quaternion,
+          entry.motion.dynamicStartRotation,
+        )
+      ) {
+        entry.mesh.position.copy(entry.motion.groundStart);
+        entry.mesh.quaternion.copy(entry.motion.dynamicStartRotation);
+        entry.heading.copy(FORWARD_AXIS).applyQuaternion(entry.mesh.quaternion);
       }
       // 用实际通过地形和碰撞检查后的位移驱动步态；被阻挡时不能原地迈腿。
       entry.mesh.userData.setGroundTravel?.(
@@ -3609,7 +3761,10 @@ export function createEncounters(
         );
       }
       if (
-        (inTerritory || state.phase === "return") &&
+        (inTerritory ||
+          (state.phase === "return" &&
+            (state.species.kind !== "rootjaw" ||
+              distance <= (state.species.wakeRange ?? 220)))) &&
         (!giant || state.phase !== "dormant")
       )
         if (!active || distance < active.distance)
@@ -3620,32 +3775,34 @@ export function createEncounters(
             homeDistance,
             tip: state.locked
               ? "四象护阵未解 · 先击败四神兽"
-              : state.phase === "disoriented"
-                ? "墨汁迷失中 · 趁机离开领地"
-                : state.phase === "hunt" && state.species.pursuitOnUnlock
-                  ? "全域追猎 · 冲刺转向，借山石争取反击机会"
-                  : recoveryGuard === "warning"
-                    ? "收势戒备 · 正面将有反击，绕到侧背"
-                    : recoveryGuard === "strike"
-                      ? "正面反击 · 侧背仍有破绽"
-                      : recover
-                        ? state.openingSpent
-                          ? "护甲重整 · 先躲下一轮技能"
-                          : state.species.damageTarget === "eye"
-                            ? "收势破绽 · 唯一弱点是独眼，瞄准眼睛"
-                            : "收势绕位 · 追准身体反击，每轮一次"
-                        : entry.grapple.escapeCost > 0
-                          ? message`向外冲刺挣脱需${entry.grapple.escapeCost}体力 · 越近越贵，可借掩体`
-                          : giant &&
-                              windup &&
-                              state.timer >=
-                                state.phaseDuration - state.species.lockWindow
-                            ? "目标已锁定 · 立刻横移或上下闪避"
-                            : (state.species.habitatSkillTips?.[
-                                state.habitat
-                              ] ??
-                              state.species.skillTips?.[state.ability] ??
-                              TIPS[state.ability]),
+              : state.species.kind === "rootjaw" && state.phase === "return"
+                ? "正在返回巡游区 · 回到领地内继续交战"
+                : state.phase === "disoriented"
+                  ? "墨汁迷失中 · 趁机离开领地"
+                  : state.phase === "hunt" && state.species.pursuitOnUnlock
+                    ? "全域追猎 · 冲刺转向，借山石争取反击机会"
+                    : recoveryGuard === "warning"
+                      ? "收势戒备 · 正面将有反击，绕到侧背"
+                      : recoveryGuard === "strike"
+                        ? "正面反击 · 侧背仍有破绽"
+                        : recover
+                          ? state.openingSpent
+                            ? "护甲重整 · 先躲下一轮技能"
+                            : state.species.damageTarget === "eye"
+                              ? "收势破绽 · 唯一弱点是独眼，瞄准眼睛"
+                              : "收势绕位 · 追准身体反击，每轮一次"
+                          : entry.grapple.escapeCost > 0
+                            ? message`向外冲刺挣脱需${entry.grapple.escapeCost}体力 · 越近越贵，可借掩体`
+                            : giant &&
+                                windup &&
+                                state.timer >=
+                                  state.phaseDuration - state.species.lockWindow
+                              ? "目标已锁定 · 立刻横移或上下闪避"
+                              : (state.species.habitatSkillTips?.[
+                                  state.habitat
+                                ] ??
+                                state.species.skillTips?.[state.ability] ??
+                                TIPS[state.ability]),
           };
     }
     for (let i = projectiles.length - 1; i >= 0; i--) {

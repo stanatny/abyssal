@@ -753,6 +753,12 @@ add(
   "马平瓜里是亚马逊森林传说中的怪物。关于它的形貌有多种讲法，这片淹没林中出现的是长爪、腹部生有巨口的形象。",
   "Mapinguari is a creature of Amazonian forest folklore. Its appearance varies across tellings. The guardian in this flooded forest follows the image of a long-clawed creature with a mouth in its belly.",
 );
+add(
+  "ipupiara",
+  "神话传说",
+  "伊皮乌拉是巴西民间故事中的凶恶水怪。不同版本的外形并不一致：有的把人形上身与鱼尾结合，长着海牛般宽大的头颅、突出的尖齿和带刺的尾巴。",
+  "Ipupiara is a fearsome water monster in Brazilian folklore. Its appearance varies between tellings: some combine a human upper body with a fish tail, a head as broad as a manatee's, projecting teeth and a spiny tail.",
+);
 for (const [kind, zh, en] of CREATURE_LORE) {
   const previous = records.get(kind);
   add(

@@ -26,7 +26,7 @@ const renderObjective = new Function(
   `const { $, player, ocean, position, objectiveState, surface, expedition,
     nursery, elapsed, surfaceWildlifeHintUntil, isNursery, t, tr, message,
     expeditionObjectiveHint, prioritizeTitanEscapeHint, rescueNavigationUI,
-    forward, activeWorld } = environment;
+    forward, activeWorld, amazonSeedHud } = environment;
    ${actualCallback("titanHazardAdvice")}
    ${actualCallback("activeObjectiveHint")}
    ${hud.slice(objectiveStart, objectiveEnd)}
@@ -54,7 +54,8 @@ function actualHud({
     localize = (value) => t(value, [], locale),
     position = { x: 0, y: -20, z: 0 },
     forward = { x: 0, y: 0, z: -1 };
-  let inactiveUpdates = 0;
+  let inactiveUpdates = 0,
+    inactiveSeedUpdates = 0;
   const result = renderObjective({
     $: (id) => {
       if (id === "europa-rescue-status") return { hidden: true };
@@ -69,6 +70,14 @@ function actualHud({
     position,
     forward,
     activeWorld: () => WORLD,
+    amazonSeedHud: {
+      update(run, current, world) {
+        assert.equal(run, undefined);
+        assert.equal(current, position);
+        assert.equal(world, WORLD);
+        inactiveSeedUpdates++;
+      },
+    },
     // 百慕大没有营救实例；真实导航面板的显示/隐藏已在木卫二测试中验证。
     // 此边界适配器必须只收到空快照，不能让新增任务覆盖原有巨兽撤离目标。
     rescueNavigationUI: {
@@ -98,6 +107,7 @@ function actualHud({
     prioritizeTitanEscapeHint,
   });
   assert.equal(inactiveUpdates, 1);
+  assert.equal(inactiveSeedUpdates, 1);
   return result;
 }
 

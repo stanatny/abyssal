@@ -614,3 +614,44 @@ test("停顿期正面实体命中生效，仍保留资格、遮挡确认、冷�
     );
   }
 });
+
+test("A returning lord waits for physical arrival without refreshing its spent opening", () => {
+  const boss = createBossState(BOSS_SPECIES.find((s) => s.kind === "rootjaw"));
+  const player = grownPlayer();
+  tickBoss(boss, 0.1, CLOSE);
+  assert.equal(hitBoss(player, boss, FLANK).hit, true);
+  const health = boss.health;
+  const away = { inTerritory: false, returnComplete: false };
+  tickBoss(boss, 0.1, away);
+  assert.equal(boss.phase, "return");
+  tickBoss(boss, 20, away);
+  assert.equal(boss.phase, "return");
+  assert.equal(boss.openingSpent, true);
+  assert.equal(boss.health, health);
+  const timer = boss.timer;
+  tickBoss(boss, 0, away);
+  assert.equal(boss.timer, timer);
+  tickBoss(boss, 5, { ...CLOSE, lineOfSight: false, returnComplete: false });
+  assert.equal(
+    boss.phase,
+    "return",
+    "Arrival also gates return completion while sight is blocked inside the arena",
+  );
+  tickBoss(boss, 0.1, { ...away, returnComplete: true });
+  assert.equal(boss.phase, "dormant");
+  assert.equal(boss.openingSpent, true);
+  tickBoss(boss, 0.1, { ...CLOSE, returnComplete: false });
+  assert.equal(boss.phase, "hunt");
+  tickBoss(boss, 0.1, away);
+  tickBoss(boss, 5, away);
+  tickBoss(boss, 0.1, { ...CLOSE, returnComplete: false });
+  assert.equal(
+    boss.phase,
+    "hunt",
+    "Re-entering the arena can resume combat before arrival",
+  );
+  assert.equal(boss.openingSpent, true);
+  finishNextBossAttack(boss);
+  assert.equal(boss.phase, "recover");
+  assert.equal(boss.openingSpent, false);
+});

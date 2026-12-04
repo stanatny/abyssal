@@ -81,6 +81,7 @@ npm run build
 
 ## 项目资料
 
+- [亚马逊单只全域游荡巨兽、隐蔽与生物停滞检查——未发布候选（英文）](docs/amazon_roaming_horror_20261203.md)
 - [八图运行性能：验证与限制](docs/runtime_performance_20261202.md)
 - [领主分布与交通缓冲：问题与修正](docs/lord_distribution_20261202.md)
 

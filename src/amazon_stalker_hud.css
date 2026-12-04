@@ -1,0 +1,76 @@
+#amazon-stalker-hud[hidden] {
+  display: none !important;
+}
+#amazon-stalker-hud {
+  --stalker-tone: #e0b47b;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ab876b88;
+  border-left: 3px solid var(--stalker-tone);
+  border-radius: 5px;
+  background: linear-gradient(105deg, #231c19ed, #0e181bea);
+  color: #f1e3d3;
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+#amazon-stalker-hud .stalker-hud-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-width: 0;
+}
+#amazon-stalker-hud .stalker-hud-name {
+  color: #f4e5d4;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+#amazon-stalker-hud .stalker-hud-phase {
+  color: var(--stalker-tone);
+  font-size: 11px;
+  font-weight: 600;
+}
+#amazon-stalker-hud .stalker-hud-cover {
+  color: #b3c8bc;
+  font-size: 10px;
+}
+#amazon-stalker-hud .stalker-hud-resistance {
+  color: #c1ada0;
+  font-size: 10px;
+}
+#amazon-stalker-hud[data-phase="chase"] {
+  --stalker-tone: #efa18b;
+  border-color: #bf746b99;
+}
+#amazon-stalker-hud:is([data-phase="safe"], [data-concealed="true"]) {
+  --stalker-tone: #a6d0ac;
+  border-color: #77aa8c88;
+}
+#amazon-stalker-hud[data-concealed="true"] .stalker-hud-cover {
+  color: #b5e1b9;
+}
+@media (max-width: 700px), (max-height: 500px) {
+  #amazon-stalker-hud {
+    gap: 3px;
+    padding: 7px 9px;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  #amazon-stalker-hud .stalker-hud-name {
+    font-size: 11px;
+  }
+  #amazon-stalker-hud .stalker-hud-phase {
+    font-size: 10px;
+  }
+  #amazon-stalker-hud .stalker-hud-resistance {
+    font-size: 9px;
+  }
+}

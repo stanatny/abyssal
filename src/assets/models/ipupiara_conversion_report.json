@@ -1,0 +1,34 @@
+{
+  "sourceSha256": "8c3b1ab9fd61d93d0bdd6eee808c8aa251808ed7289248ee3e006d5f1c36e3ba",
+  "sourceTriangles": 97091,
+  "runtimeTriangles": 31984,
+  "runtimeVertices": 28399,
+  "simplificationError": 0.0012206541141495109,
+  "min": [
+    -0.345801442861557,
+    -0.20083032548427582,
+    -0.5
+  ],
+  "max": [
+    0.345801442861557,
+    0.20083032548427582,
+    0.5
+  ],
+  "normalization": {
+    "center": [
+      0.0016484621325600912,
+      0.002140432596206665,
+      -0.0006799247990425528
+    ],
+    "scale": 0.9999276449281328,
+    "yaw": 3.141592653589793,
+    "finalReferencedVertexNormalization": true
+  },
+  "neutralShapeCorrection": null,
+  "texturePadding": {
+    "covered": 871800,
+    "preserved": 871800,
+    "changed": 164570
+  },
+  "materialPolicy": "Original continuous indigo-violet and copper-orange atlas retained; matte nonmetallic skin, no added emission or normal map"
+}

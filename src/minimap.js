@@ -49,6 +49,8 @@ export function createMinimap(container) {
   let previousContourWorld = null;
   let previousContourDepth = null;
   let rescueMarkers = false;
+  let seedMemoryState = null,
+    seedSitesDiscovered = false;
   container.classList.add("minimap");
   container.setAttribute("role", "img");
   container.setAttribute(
@@ -80,7 +82,7 @@ export function createMinimap(container) {
     <path class="minimap-rescue-route"/><path class="minimap-home-route"/><path class="minimap-boundary"/>
     <g class="minimap-rivers"></g><g class="minimap-currents"></g>
     <circle class="minimap-rare-area" visibility="hidden"/>
-    <g class="minimap-waypoints"></g><g class="minimap-contacts"></g><g class="minimap-lords"></g>
+    <g class="minimap-waypoints"></g><g class="minimap-seed-beds"></g><g class="minimap-contacts"></g><g class="minimap-lords"></g>
     <path class="minimap-key-marker" visibility="hidden" d="M -2 -3 a 2 2 0 1 0 0 4 a 2 2 0 1 0 0 -4 M -.6 .5 L 3.4 4.5 M 2 3.1 L 3.5 1.6 M 3.3 4.4 L 4.8 2.9"/>
     <path class="minimap-home" d="M 0 -2.7 L 2.7 0 L 0 2.7 L -2.7 0 Z"/>
     <g class="minimap-player"><circle r="4.8"/><path d="M 0 -4.5 L 3 3.5 L 0 2 L -3 3.5 Z"/></g>
@@ -113,12 +115,35 @@ export function createMinimap(container) {
   const homeMarker = container.querySelector(".minimap-home");
   const contactLayer = container.querySelector(".minimap-contacts");
   const lordLayer = container.querySelector(".minimap-lords");
+  const seedLayer = container.querySelector(".minimap-seed-beds");
+  const seedSites = [0, 1].map((index) => {
+    const group = document.createElementNS(SVG_NAMESPACE, "g");
+    group.setAttribute("class", "minimap-seed-site");
+    const offset = index ? 5 : -5;
+    const link = document.createElementNS(SVG_NAMESPACE, "path");
+    link.setAttribute("d", `M0 0H${offset * 0.36}`);
+    const ring = document.createElementNS(SVG_NAMESPACE, "circle");
+    ring.setAttribute("cx", String(offset));
+    ring.setAttribute("r", "3.2");
+    const label = document.createElementNS(SVG_NAMESPACE, "text");
+    label.setAttribute("x", String(offset));
+    label.setAttribute("text-anchor", "middle");
+    label.setAttribute("y", "1.5");
+    const title = document.createElementNS(SVG_NAMESPACE, "title");
+    group.append(ring, label, title, link);
+    seedLayer.append(group);
+    return { group, label, title, index };
+  });
   const homeLabel = container.querySelector(".minimap-home-label");
   const depthLabel = container.querySelector(".minimap-depth-label");
   const pitchMarker = container.querySelector(".minimap-pitch-marker");
   const pitchLabel = container.querySelector(".minimap-pitch-label");
 
   function reset() {
+    seedMemoryState = null;
+    seedSitesDiscovered = false;
+    seedLayer.setAttribute("visibility", "hidden");
+    delete container.dataset.seedPlanted;
     lordMemory.reset();
     lordMarkers.clear();
     lordLayer.replaceChildren();
@@ -439,6 +464,48 @@ export function createMinimap(container) {
         fallbackHeading: snapshot?.heading,
         world,
       });
+      // 泥床标记固定在真实目的地；完成后保留对勾，不随朝向旋转或连出穿岛路线。
+      const seedState = seedRun?.state;
+      if (seedMemoryState !== seedState) {
+        seedMemoryState = seedState;
+        seedSitesDiscovered = false;
+      }
+      if (
+        seedState &&
+        (seedState.phase === "plant" ||
+          seedState.phase === "complete" ||
+          seedState.planted > 0)
+      )
+        seedSitesDiscovered = true;
+      const seedSitesKnown = !rescueGuide && seedSitesDiscovered;
+      seedLayer.setAttribute(
+        "visibility",
+        seedSitesKnown ? "visible" : "hidden",
+      );
+      container.dataset.seedPlanted = seedState
+        ? String(seedState.planted)
+        : "";
+      if (seedSitesKnown)
+        for (const site of seedSites) {
+          const bed = seedState.beds[site.index];
+          const point = projectMinimapPosition(bed, world);
+          const planted = site.index < seedState.planted;
+          const active = !planted && site.index === seedState.planted;
+          site.group.setAttribute(
+            "transform",
+            `translate(${point.x} ${point.y})`,
+          );
+          site.group.dataset.status = planted
+            ? "complete"
+            : active
+              ? "active"
+              : "pending";
+          site.label.textContent = planted ? "✓" : String(site.index + 1);
+          site.title.textContent = t(
+            planted ? "泥床 {0} · 已播种" : "泥床 {0} · 待播种",
+            [site.index + 1],
+          );
+        }
       const seekingLeafPlug =
         seedRun?.state?.phase === "plant" && !seedRun.state.plugCleared;
       const recoveringSeed =
@@ -507,7 +574,12 @@ export function createMinimap(container) {
         "transform",
         tr`translate(${player.x} ${player.y}) rotate(${degrees(heading)})`,
       );
-      homeMarker.setAttribute("visibility", "visible");
+      homeMarker.setAttribute(
+        "visibility",
+        seedSitesKnown && seedState.phase === "plant" && seedState.plugCleared
+          ? "hidden"
+          : "visible",
+      );
       homeMarker.classList.toggle("is-dropped-seed", recoveringSeed);
       homeMarker.setAttribute(
         "d",

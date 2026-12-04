@@ -26,6 +26,7 @@ test("every living creature has an individual bilingual introduction with qualif
       "squid",
       "zombie_shark",
       "mechanical_shark",
+      "ipupiara",
       "swimmer",
       "diver",
     ].map((kind) => ({ kind })),

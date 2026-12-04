@@ -38,8 +38,8 @@ export const REGIONS_REVISION_EN = {
   "圣珠 · 同层": "Pearl · same depth",
   四大海域: "Four destinations",
   "探索 · 生存 · 独立结局": "Explore · survive · distinct endings",
-  "选择一个海域，查看它的独有生物、食物层级与胜利条件。所有深渊领主击败后本局不再刷新。":
-    "Select a region to discover its exclusive creatures, feeding layers and completion rule. Defeated Abyss Lords never respawn during the round.",
+  "选择一个海域，查看它的独有生物、食物层级与胜利条件。可击败的深渊领主击败后本局不再刷新；不死游荡领主不计入通关目标。":
+    "Select a region to discover its exclusive creatures, feeding layers and completion rule. Defeatable Abyss Lords never respawn after defeat during the round; unkillable roaming lords are not required for victory.",
   "本海域必须击败全部四位深渊领主；各领主只出现一次。":
     "Defeat all four local Abyss Lords to complete this region. Each appears only once per round.",
   "每局击败后不再复活。夏威夷成长至30米并击败任意一位即可胜利。":

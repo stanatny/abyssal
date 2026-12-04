@@ -361,3 +361,35 @@
     bottom: calc(100% - 7px);
   }
 }
+
+/* 两处真实泥床的编号与已播对勾保持静止，和当前目的地/掉落种子分开。 */
+.minimap-seed-site circle {
+  fill: #16352c;
+  stroke: #e9c77f;
+  stroke-width: 0.8;
+}
+.minimap-seed-site text {
+  fill: #fff0bd;
+  font-size: 4.8px;
+  font-weight: 700;
+  font-family: system-ui, sans-serif;
+}
+.minimap-seed-site[data-status="pending"] {
+  opacity: 0.6;
+}
+.minimap-seed-site[data-status="active"] circle {
+  stroke-width: 1.5;
+}
+.minimap-seed-site[data-status="complete"] circle {
+  fill: #153e31;
+  stroke: #9dddb3;
+}
+.minimap-seed-site[data-status="complete"] text {
+  fill: #cff4d7;
+}
+
+.minimap-seed-site > path {
+  fill: none;
+  stroke: #e9c77f;
+  stroke-width: 0.6;
+}

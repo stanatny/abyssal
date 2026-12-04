@@ -194,3 +194,58 @@ test("Bermuda cave follows real presence, escape overrides it, and other regions
   player.update({ cave: true, escaping: true });
   assert.equal(player.state, "explore");
 });
+
+test("renamed optional Ipupiara cue preserves the delivered v2 recording bytes and loop timing", () => {
+  const recording = REGIONAL_RECORDINGS.amazon.stalker;
+  assert.match(new URL(recording.url).pathname, /amazon_ipupiara_stalk\.m4a$/);
+  assert.equal(recording.optional, true);
+  assert.deepEqual(
+    [recording.entry, recording.loopStart, recording.loopEnd],
+    [0, 0, 57.6],
+  );
+  assert.equal(
+    crypto
+      .createHash("sha256")
+      .update(fs.readFileSync(new URL(recording.url)))
+      .digest("hex"),
+    "37e91ed81e579e9af67a35d763cb20e32fc435805f99f074bc665fff944e0764",
+  );
+});
+
+test("Ipupiara has a dedicated Amazon-only cue that releases on actual loss/safety", async () => {
+  const { player, context } = fixture();
+  await player.setRegion("amazon");
+  assert.equal(player.buffers.size, 4);
+  player.update();
+  context.currentTime = 2;
+  player.update({ stalker: true, pursuing: true });
+  assert.equal(player.state, "stalker");
+  assert.equal(player.tracks.get("stalker").envelope.duration, 0.3);
+  context.currentTime = 4;
+  player.update({ stalker: false });
+  assert.equal(player.state, "chase");
+  assert.equal(player.tracks.get("stalker").envelope.to, 0);
+  context.currentTime = 12;
+  player.update();
+  assert.equal(player.state, "explore");
+  assert.equal(player.tracks.has("stalker"), false);
+  player.stop();
+  assert.equal(player.snapshot().voices, 0);
+  await player.setRegion("atlantis");
+  player.update({ stalker: true });
+  assert.equal(player.state, "explore");
+});
+
+test("missing optional Ipupiara recording keeps the three accepted Amazon cues playable", async () => {
+  const { player } = fixture();
+  const normal = player.fetcher;
+  player.fetcher = (url) =>
+    String(url).includes("ipupiara")
+      ? Promise.resolve({ ok: false, status: 404 })
+      : normal(url);
+  assert.equal(await player.setRegion("amazon"), true);
+  assert.equal(player.buffers.size, 3);
+  player.update({ stalker: true, pursuing: true });
+  assert.equal(player.state, "chase");
+  assert.equal(player.ready, true);
+});
