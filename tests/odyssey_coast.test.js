@@ -50,7 +50,10 @@ test("Troy buildings occupy the west bay inside world bounds and use bounded sha
       assert.match(packed.sourceSha256, /^[a-f0-9]{64}$/);
       assert.ok(geometry.index.count / 3 < 39000);
       assert.ok(
-        Math.max(...geometry.index.array) < geometry.attributes.position.count,
+        geometry.index.array.reduce(
+          (maximum, index) => Math.max(maximum, index),
+          -Infinity,
+        ) < geometry.attributes.position.count,
       );
       assert.ok(geometry.attributes.position.array.every(Number.isFinite));
       assert.ok(new Set(geometry.attributes.color.array).size > 30);
