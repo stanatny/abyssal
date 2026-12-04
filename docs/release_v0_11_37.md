@@ -35,3 +35,7 @@ The pre-release comparison checks all 1,783 runtime/script inputs against review
 The detailed reviews preserve original failures, staging, source identities and unverified limits. Controlled recovery, attack, cover and weapon checks do not establish eight unaided natural survival playthroughs or physical-device performance.
 
 The exact main commit is built and deployed by the [Pages workflow](https://github.com/stanatny/abyssal/actions/workflows/pages.yml). The release owner verifies its artifact and normal bilingual play flows at the [official game](https://stanatny.github.io/abyssal/); temporary preview checks alone do not establish publication.
+
+## Node 22 publication follow-up
+
+The first main workflow stopped before deployment because Node 22 produced exact collider signatures absent from the packaged navigation cache. Actual Linux and Mac Node 22 generation adds their own validated variants while preserving every historical graph and all gameplay code. Local Node 22/24 and actual isolated Linux affected checks each pass 19/19. The original generator passage audit remains20/22 with two invalid bank-start baselines; separate legal adjacent-node checks preserve the full player/giant dimensions. [Portability evidence and verification limits](node_navigation_portability_20261205.md).
