@@ -159,6 +159,7 @@ try {
   report.githubRunID = process.env.GITHUB_RUN_ID ?? null;
   report.githubRunAttempt = process.env.GITHUB_RUN_ATTEMPT ?? null;
   report.githubRef = process.env.GITHUB_REF ?? null;
+  git("fetch", "--no-tags", "--deepen=16", "origin", report.headSHA);
   report.changedFromMain = git("diff", "--name-only", mainSHA, "HEAD").split("\n").filter(Boolean);
   git("merge-base", "--is-ancestor", mainSHA, "HEAD");
   assert.ok(report.changedFromMain.every((path) => !path.startsWith("src/")), "Diagnostic branch preserves every main gameplay source before generation");
