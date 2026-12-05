@@ -1,6 +1,8 @@
+import { createBermudaTitanGuideModel } from "./bermuda_titan_guide_model.js";
 import { guideLandmarkIconMarkup } from "./guide_landmark_icons.js";
 import { oceanCurrentGuideEntry } from "./ocean_current_catalog.js";
 import { bermudaCaveGuideEntries } from "./bermuda_cave_guide.js";
+import { BERMUDA_TITAN_RULES } from "./bermuda_titan_rules.js";
 import {
   createGraphicsRecovery,
   createEnvironmentCache,
@@ -92,6 +94,8 @@ function compareCatalogEntries(a, b) {
     (a.category === "lord" && b.category === "lord"
       ? Number(Boolean(a.unkillable)) - Number(Boolean(b.unkillable))
       : 0) ||
+    Number(Boolean(a.closesLordArchive)) -
+      Number(Boolean(b.closesLordArchive)) ||
     (a.length || 0) - (b.length || 0) ||
     a.id.localeCompare(b.id)
   );
@@ -218,6 +222,7 @@ const DESCRIPTIONS = {
  * @returns {object[]} 带实际海域归属、营养和双语检索词的档案。
  */
 export function buildOceanCatalog(regionId) {
+  const titanLength = 432; // 游戏中沉睡姿态的首尾长度，单位为米。
   const startingLength = (entry) =>
     regionId
       ? getExpedition(regionId, entry.id).startLength
@@ -460,6 +465,30 @@ export function buildOceanCatalog(regionId) {
     })),
     ...HUMAN_CATALOG,
     ...bermudaGuideEntries(),
+    {
+      id: "bermuda_caldera_titan",
+      kind: "bermuda_caldera_titan",
+      name: "沉眠巨兽",
+      latin: "BERMUDA CALDERA TITAN",
+      keywords: "Sleeping Titan",
+      category: "lord",
+      role: "晶核守护者 · 不可击败",
+      regionIds: ["bermuda"],
+      color: "#d98958",
+      unkillable: true,
+      modelPreview: true,
+      length: titanLength,
+      listSize: `${titanLength} m`,
+      size: t("约{0}米（幻想尺度）", [titanLength]),
+      habitat: "百慕大南部 · 沉眠巢穴深处",
+      ability: "鼾息火球与苏醒喷发",
+      text: "巨兽把前爪覆在晶核上，合眼时仍会循着你的方向连吐两到三枚火球。你一取走晶核，它便睁眼抬头，张口喷出宽阔的熔流。熔岩沿洞底向上漫，头顶的落石也越来越密。",
+      counter: t(
+        "嘴边泛光时准备横游，也可躲到岩柱后。依次触碰波纹、骨纹、火纹三枚封印，等它松爪再取核。顺着上升水流避开落石标记，在{0}秒内让全身游出北洞口。",
+        [BERMUDA_TITAN_RULES.escapeDuration],
+      ),
+      combat: "夺取晶核并逃生。四位可击败的领主另行计数。",
+    },
     ...marianaGuideEntries(),
     SEED_RUN_GUIDE,
     {
@@ -470,6 +499,7 @@ export function buildOceanCatalog(regionId) {
       category: "lord",
       unkillable: true,
       modelPreview: true,
+      closesLordArchive: true,
       regionIds: ["amazon"],
       role: "终极领主 · 不可击败",
       color: "#bb8156",
@@ -485,6 +515,8 @@ export function buildOceanCatalog(regionId) {
         [AMAZON_STALKER.cruiseSpeed, AMAZON_STALKER.chaseSpeed],
       ),
       combat: "不可击败 · 不计入通关目标",
+      trackingNote:
+        "声呐可以标出伊皮乌拉，但它不能被吞噬或击败。目击、声呐或追击时会在小地图定位它；失去信号后，空心标记停留在最后发现位置，并显示经过时间。",
       skills: [
         {
           id: "ipupiara_outpaced",
@@ -1026,7 +1058,7 @@ export function createOceanGuide(trigger) {
         button.style.setProperty("--specimen", entry.color);
         setMarkup(
           button,
-          tr`<i></i><span><b>${entry.name}</b><small>${entry.role}</small></span><em>${entry.size}</em>`,
+          tr`<i></i><span><b>${entry.name}</b><small>${entry.role}</small></span><em>${entry.listSize || entry.size}</em>`,
         );
         const landmarkIcon =
           entry.category === "hazard" ? guideLandmarkIconMarkup(entry.id) : "";
@@ -1225,8 +1257,8 @@ export function createOceanGuide(trigger) {
     const victoryReward =
       entry.category === "lord" && !entry.unkillable
         ? tr`<p class="guide-recovery">击败领主后生命立即补满，原有印记与成长奖励保留。</p>`
-        : entry.unkillable
-          ? tr`<p class="guide-recovery">声呐可以标出伊皮乌拉，但它不能被吞噬或击败。目击、声呐或追击时会在小地图定位它；失去信号后，空心标记停留在最后发现位置，并显示经过时间。</p>`
+        : entry.trackingNote
+          ? tr`<p class="guide-recovery">${entry.trackingNote}</p>`
           : "";
     const survival =
       entry.category === "player"
@@ -1255,9 +1287,16 @@ export function createOceanGuide(trigger) {
     if (!model) {
       // 每种标本只创建一次，避免重复选择时累积非共享的GPU几何缓冲。
       model =
-        entry.category === "human"
-          ? createHumanModel(entry.kind, 1, humanSex)
-          : createCreature(entry.kind, 1, 24);
+        entry.kind === "bermuda_caldera_titan"
+          ? createBermudaTitanGuideModel({
+              reducedMotion: reduceMotion,
+              onGeometry(owner) {
+                if (model === owner) resize();
+              },
+            })
+          : entry.category === "human"
+            ? createHumanModel(entry.kind, 1, humanSex)
+            : createCreature(entry.kind, 1, 24);
       model.rotation.y = rotation;
       const box = new THREE.Box3().setFromObject(model);
       model.position.sub(box.getCenter(new THREE.Vector3()));
@@ -1287,13 +1326,16 @@ export function createOceanGuide(trigger) {
     const size = new THREE.Box3()
       .setFromObject(model)
       .getSize(new THREE.Vector3());
-    const half = Math.max(
-      0.33,
-      size.y * 0.75,
-      size.length() * 0.23,
-      0.6 / aspect,
-      (model.userData.guideRadius || 0) / Math.min(1, aspect),
-    );
+    const fit = model.userData.guideFit;
+    const half = fit
+      ? Math.max(fit.halfHeight, fit.halfWidth / aspect)
+      : Math.max(
+          0.33,
+          size.y * 0.75,
+          size.length() * 0.23,
+          0.6 / aspect,
+          (model.userData.guideRadius || 0) / Math.min(1, aspect),
+        );
     camera.left = -half * aspect;
     camera.right = half * aspect;
     camera.top = half;

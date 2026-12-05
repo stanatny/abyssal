@@ -1,18 +1,57 @@
 /** 百慕大资料、风暴提示与独有生物的完整英文文案。 */
 export const BERMUDA_EN = Object.freeze({
-  "从泰坦尼克号继续向南部深海前进，沿海床微光寻找层叠岩壁中的北洞口。巢穴只有这一个出口；穿过曲折下潜的岩廊，岔道尽头有鱼群补给。巨兽伏在深处，一只前爪压护石台上的琥珀晶核，身躯隐入更暗的巢室。按波纹、骨纹、火纹顺序解除封印，再等前爪在睡梦中卸重、轻翻掌露出空间时进入取宝；前爪压回会封住通路并造成挤压。嘴部蓄热和扇面预警后，熔流从嘴向落点推进；停喷后余流继续落下，地面熔池仍会烫伤，待它冷却消退再穿过。利用岩屏、侧路避开，并留意坠石和巢穴猎手。取宝后巨兽苏醒，岩浆与落石更加频繁，必须在60秒内沿原路完整游出北洞口。超时会被喷涌和崩塌吞没；安全带出晶核并击败四位领主才能获胜。":
-    "Continue south of the Titanic into deep water. Follow seabed glimmers to the north entrance among layered cliffs. It is the lair's only exit. Descend through winding rock corridors; dead-end branches hold food. The titan rests deep in the lair, one grounded forepaw covering the amber heart on a stone dais while its body recedes into the dark den. Unlock wave, bone and flame seals in order. Enter when the sleeping titan eases its weight and slightly tilts that paw, revealing an opening. The paw blocks entry and can crush intruders as it settles back. After mouth heat and a fan warning, lava travels from the mouth toward the marked landing. When the source stops, the tail continues downward and a hot pool remains. Wait for it to cool and fade before crossing. Use solid rock cover or move outside the flow; watch for roof rocks and the lair hunter. Taking the heart wakes the titan and intensifies hazards. Retrace your route and get your entire body through the north entrance within 60 seconds. Eruption and collapse are fatal at expiry. Secure the heart and defeat all four lords to win.",
-  "不要贴地穿过喷流：先看扇面预警，再绕到实心岩屏后或喷流侧外；停喷后仍要避开炽热熔池。晶核藏在伏地前爪下的石台上，等前爪卸重、轻翻掌时进入，取宝后立即退到爪外；不要停留在即将压回的前爪下。岔道不通向外海，取宝前吃饱并记住北口原路。":
-    "Do not skim beneath the flow. Watch the fan warning, then shelter behind solid rock or move outside the molten sheet. Avoid hot ground pools even after emission stops. The heart rests on a stone dais beneath a grounded forepaw. Enter when the paw eases its weight and tilts slightly; take the heart and immediately retreat beyond it. Stay clear before the paw settles back. Branches do not reach the sea. Feed first and remember the route back to the north entrance.",
+  亚成体切齿鱼龙: "Subadult Temnodontosaurus",
+  "本作8米亚成体重建；不是化石确定的生长阶段与精确体长。":
+    "An 8 m subadult reconstruction for this game; fossils do not establish this exact length or growth stage.",
+  "已灭绝；本作8米亚成体、百慕大复苏水层与主动追猎是幻想设定。":
+    "Extinct. The 8 m subadult, revival in Bermuda waters and pursuit behavior are fictional gameplay adaptations.",
+  "长到8米以上后可从侧翼接近，是通往大型远古生物的中层补给。":
+    "Once you are longer than 8 m, approach from the flank. It bridges the midwater food chain toward larger prehistoric animals.",
+  "已灭绝，现实化石来自北美古海；本作百慕大复苏、慢游与非追猎行为为玩法设定。":
+    "Extinct, with fossils from ancient North American seas. Its revival in Bermuda, slow swimming and non-hunting behavior are game adaptations.",
+  "长到4.5米以上后，沿浅滩外缘和中层上部寻找慢游的古巨龟。":
+    "Once you are longer than 4.5 m, look for slow-swimming Archelon beyond the shallows and in the upper midwater.",
+
+  沉眠巨兽: "Slumbering Titan",
+  "晶核守护者 · 不可击败": "Heart guardian · Undefeatable",
+  "百慕大南部 · 沉眠巢穴深处": "Southern Bermuda · Inside the Slumber Lair",
+  鼾息火球与苏醒喷发: "Sleeping embers and waking eruptions",
+  "巨兽把前爪覆在晶核上，合眼时仍会循着你的方向连吐两到三枚火球。你一取走晶核，它便睁眼抬头，张口喷出宽阔的熔流。熔岩沿洞底向上漫，头顶的落石也越来越密。":
+    "The titan sleeps with one forepaw over the amber heart. Even with its eyes closed it spits bursts of two or three fireballs in your direction. Take the heart and its eyes open. It lifts its head and sends a broad stream of lava across the cavern. Lava climbs the slope and rocks fall more and more often.",
+  "嘴边泛光时准备横游，也可躲到岩柱后。依次触碰波纹、骨纹、火纹三枚封印，等它松爪再取核。顺着上升水流避开落石标记，在{0}秒内让全身游出北洞口。":
+    "When its mouth glows, swim sideways or take cover behind a rock pillar. Touch the wave, bone and flame seals in order, then take the heart when the forepaw relaxes. Ride the current uphill, dodge the marked rockfalls and get your whole body through the north exit within {0} seconds.",
+  "夺取晶核并逃生。四位可击败的领主另行计数。":
+    "Escape with the heart. The four lords you can defeat count toward a separate objective.",
+  "巨兽正在瞄准 · 留意嘴边火光": "The titan is aiming · Watch its mouth",
+  "火球将至 · 立即向侧面游开":
+    "Fireball incoming · Swim sideways out of its path",
+  "熔岩正在封路 · 向上绕行，游向北洞口":
+    "Lava is closing in · Swim up toward the north exit",
+  "晶核已取出 · 顺流上坡，30秒内游出北洞口！":
+    "Heart taken · Ride the current uphill. Clear the north exit in 30 seconds!",
+  "巨兽仍在沉睡 · 读石碑，寻找三枚封印":
+    "The titan sleeps · Read the tablet and find the three seals",
+  "依次触碰波纹、骨纹、火纹，解开晶核封印":
+    "Touch wave, bone, then flame to unseal the heart",
+  "巢穴封印 {0}/3 · 波纹 → 骨纹 → 火纹":
+    "Lair seals {0}/3 · Wave → Bone → Flame",
+  "从泰坦尼克号向南，沿海床微光找到北洞口。巨兽打鼾时会朝你连吐火球。嘴边亮起时准备侧游，岩柱也能挡住火球。依次触碰波纹、骨纹、火纹三枚封印，等前爪卸重、轻翻掌，再游到爪下取走晶核。巨兽惊醒后，熔岩会从低处漫上山腰，沿途的落石越来越密。顺流向上冲刺，30秒内穿过北洞口。全身游出北洞口，安全带出晶核并击败四位领主即可获胜。":
+    "South of the Titanic, follow the seabed glimmers to the north entrance. The sleeping titan aims bursts of fireballs at you. When its mouth glows, prepare to swim sideways or take cover behind rock. Touch the wave, bone and flame seals, then slip underneath when the grounded forepaw eases its weight to take the amber heart. When the titan wakes, lava rises up the slope and rocks fall more often. Sprint uphill with the current. Clear the north entrance with your whole body within 30 seconds, secure the heart and defeat all four lords to win.",
+  "取宝前先补食，记住北洞口的位置。等前爪卸重、轻翻掌时取核。听到吸气声就留心嘴边火光，侧游躲开接连飞来的火球。取核后顺流向北洞口冲刺，绕开地上的落石标记，从熔岩上方通过。":
+    "Feed first and locate the north entrance. Reach for the heart as the grounded forepaw eases its weight. Watch for the glow at its mouth and swim sideways to dodge successive fireballs. After taking the heart, sprint north with the current, clear the marked rockfalls and stay above the lava.",
   "前爪即将压回 · 立即退到爪外": "Forepaw lowering · Retreat beyond the paw",
   "前爪压迫 · 退到爪外": "Forepaw pressure · Retreat beyond the paw",
-  "沉眠巨兽 · 熔岩守宝": "Sleeping titan · Lava-guarded heart",
+  "沉眠巨兽 · 夺宝惊醒": "Sleeping titan · The stolen heart",
   "岩浆即将喷发 · 离开预警扇面": "Lava charging · Leave the warned fan",
+  "熔岩即将封洞，立即游出北洞口":
+    "Lava is about to seal the lair. Clear the north exit now",
+  "积聚的熔岩淹没了巢穴，你和晶核都被困在里面。下次先记住北洞口的位置，取宝后立即撤离，30秒内让全身游出洞口。":
+    "Rising lava trapped you inside the lair with the heart. Locate the north exit before taking the heart. Once you take it, get your whole body outside within 30 seconds.",
   "岩浆喷涌中 · 绕开熔流扇面": "Lava pouring · Move outside the molten fan",
   "坠石正在落下 · 侧向游开": "Rocks falling · Swim sideways",
   "落石预警 · 离开地面标记": "Rockfall warning · Leave the ground markers",
   "巨兽正在苏醒，向洞口冲刺": "The titan is waking; sprint toward the entrance",
-  "撤离 {0}秒 · {1}": "Escape in {0}s · {1}",
+  "北洞口 · 剩 {0}秒 · {1}": "North exit · {0}s left · {1}",
   吐息间歇: "Breath pause",
   "地面熔池仍炽热 · 绕开余温区域":
     "Ground pool still hot · Go around the cooling lava",
@@ -20,8 +59,8 @@ export const BERMUDA_EN = Object.freeze({
   岩浆喷发: "Lava eruption",
   "熔岩与落石淹没洞穴 · 未能及时逃离":
     "Lava and rockfalls engulf the cave · Escape failed",
-  "巨兽苏醒后的熔岩与落石吞没了洞穴。取宝前补足食物，记住出口，务必在60秒内完整游出。":
-    "The waking titan's lava and rockfalls engulfed the cave. Feed before taking the heart, learn the return route and get your entire body outside within 60 seconds.",
+  "巨兽苏醒后的熔岩与落石吞没了洞穴。取宝前补足食物，记住出口，务必在30秒内完整游出。":
+    "The waking titan's lava and rockfalls engulfed the cave. Feed before taking the heart, learn the return route and get your entire body outside within 30 seconds.",
   "巨兽仍在沉睡 · 先读石碑，避开岩浆落点和坠石":
     "The titan sleeps · Read the tablet; avoid lava landings and rockfalls",
   "封印顺序：波纹 → 骨纹 → 火纹 · 冷却时接触，喷发时避让":
@@ -40,18 +79,19 @@ export const BERMUDA_EN = Object.freeze({
     "The falling rock sealed your last exit. Feed before taking the heart, remember the exit and escape as soon as the titan stirs.",
   "前爪仍压护晶核 · 等松掌再进入":
     "Forepaw still guards the heart · Wait for it to relax",
-  "巨兽开始苏醒 · 60秒内沿原路返回北洞口！":
-    "The titan is stirring · Retrace the route to the north entrance within 60 seconds!",
+  "巨兽开始苏醒 · 30秒内沿原路返回北洞口！":
+    "The titan is stirring · Retrace the route to the north entrance within 30 seconds!",
   "已游出洞口 · 保持在外，岩门即将封闭":
     "You are outside · Stay clear while the rock doors seal",
   "你又进入了洞穴 · 立即游出出口":
     "You re-entered the cave · Swim out immediately",
   "晶核已安全带出 · 巢穴封闭，夺宝目标完成":
     "Heart secured · Lair sealed; relic objective complete",
+  "北洞口位置 · 沿巢道上坡": "North exit location · Follow the passage uphill",
   "撤离路线 · 前往洞口": "Escape route · Head for the exit",
   "沉眠巢穴 · 洞口": "Slumber lair · Entrance",
-  "击败四位深渊领主，解开沉眠巢穴封印，夺取晶核，并在惊动巨兽后60秒内逃出洞穴。":
-    "Defeat all four Abyss Lords, unlock the slumber lair, take the amber heart, then escape within 60 seconds as the titan stirs.",
+  "击败四位深渊领主，解开沉眠巢穴封印，夺取晶核，并在惊动巨兽后30秒内逃出洞穴。":
+    "Defeat all four Abyss Lords, unlock the slumber lair, take the amber heart, then escape within 30 seconds as the titan stirs.",
   "四位领主已征服，晶核已安全带出，沉眠巢穴已封闭。":
     "All four lords are defeated, the amber heart is secured and the slumber lair is sealed.",
   "领主 {0}/4 · 晶核已安全带出": "Lords {0}/4 · Amber heart secured",
@@ -77,7 +117,7 @@ export const BERMUDA_EN = Object.freeze({
     "Relic is sealed · Unlock three glyphs in the tablet order",
   "深渊宝物已取得 · 征服四位领主即可完成远征":
     "Abyssal relic claimed · Defeat all four lords to complete the expedition",
-  "巢穴宝物 · 避开吐息水道": "Lair relic · Avoid the breath lane",
+  "晶核 · 等巨兽松掌": "Amber heart · Wait for the paw to lift",
   "巢穴封印 {0}/3": "Lair seal {0}/3",
   "斜下吐息将至 · 离开前方扇区":
     "Downward breath charging · Leave the forward fan",

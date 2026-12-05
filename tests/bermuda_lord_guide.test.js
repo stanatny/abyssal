@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { BERMUDA_TITAN_RULES } from "../src/bermuda_titan_rules.js";
+import { BOSS_SPECIES } from "../src/boss_rules.js";
 import { getExpedition } from "../src/expedition_config.js";
 import { BERMUDA_LORD_SITES } from "../src/bermuda_lord_sites.js";
 import { setLanguage, t } from "../src/i18n.js";
@@ -13,9 +15,8 @@ const cssHook = registerHooks({
     return nextLoad(url, context);
   },
 });
-const { buildOceanCatalog, filterOceanCatalog } = await import(
-  "../src/ocean_guide.js"
-);
+const { buildOceanCatalog, filterOceanCatalog, guideUsesStaticPreview } =
+  await import("../src/ocean_guide.js");
 cssHook.deregister();
 
 const englishHabitats = new Map([
@@ -42,7 +43,11 @@ test("Bermuda Guide lord habitats follow the authoritative encounter sites in bo
         regionId: "bermuda",
         category: "lord",
       });
-      assert.equal(lords.length, configured.length);
+      assert.equal(
+        lords.filter((entry) => !entry.unkillable).length,
+        configured.length,
+      );
+      assert.equal(lords.length, configured.length + 1);
       for (const site of configured) {
         const record = lords.find(({ kind }) => kind === site.kind);
         assert.ok(record, site.kind);
@@ -77,6 +82,80 @@ test("Bermuda landmark habitats do not replace shared lord habitats in another r
           ),
           record.kind,
         );
+      }
+    }
+  } finally {
+    setLanguage("zh-CN");
+  }
+});
+
+test("the Bermuda guardian has a searchable bilingual creature record distinct from the lair and the four fights", () => {
+  const kind = "bermuda_caldera_titan";
+  try {
+    for (const language of ["zh-CN", "en"]) {
+      setLanguage(language);
+      const catalog = buildOceanCatalog("bermuda");
+      const lords = filterOceanCatalog(catalog, {
+        regionId: "bermuda",
+        category: "lord",
+      });
+      const titan = lords.at(-1);
+      assert.equal(titan.kind, kind);
+      assert.equal(catalog.filter((row) => row.kind === kind).length, 1);
+      assert.deepEqual(titan.regionIds, ["bermuda"]);
+      assert.deepEqual(
+        lords
+          .filter((row) => !row.unkillable)
+          .map((row) => row.kind)
+          .sort(),
+        BERMUDA_LORD_SITES.map((site) => site.kind).sort(),
+      );
+      assert.equal(
+        BOSS_SPECIES.some((row) => row.kind === kind),
+        false,
+      );
+      assert.equal(titan.requiredHits, undefined);
+      assert.equal(titan.trackingNote, undefined);
+      assert.ok(catalog.find((row) => row.kind === "ipupiara").trackingNote);
+      assert.equal(titan.unkillable, true);
+      assert.equal(titan.modelPreview, true);
+      assert.equal(guideUsesStaticPreview(titan), false);
+      assert.equal(
+        guideUsesStaticPreview(catalog.find((row) => row.id === "kaiju_lair")),
+        true,
+      );
+      for (const search of ["沉眠巨兽", "Slumbering Titan", "Caldera Titan"]) {
+        assert.deepEqual(
+          filterOceanCatalog(lords, { search }).map((row) => row.id),
+          [kind],
+        );
+      }
+      assert.equal(titan.listSize, "432 m");
+      assert.match(titan.size, /432/);
+      assert.ok(titan.background.split("\n\n").length >= 2);
+      assert.ok(
+        titan.counter.includes(String(BERMUDA_TITAN_RULES.escapeDuration)),
+      );
+      if (language === "en") {
+        for (const field of [
+          "name",
+          "role",
+          "size",
+          "habitat",
+          "ability",
+          "text",
+          "counter",
+          "combat",
+          "background",
+          "backgroundType",
+        ]) {
+          assert.doesNotMatch(titan[field], /[\u3400-\u9fff]/u);
+        }
+        assert.match(titan.counter, /north exit/);
+        assert.match(titan.combat, /four lords/);
+      } else {
+        assert.match(titan.counter, /北洞口/);
+        assert.match(titan.combat, /四位/);
       }
     }
   } finally {

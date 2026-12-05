@@ -28,30 +28,13 @@ function solve(state) {
 }
 const point = (x, y, z) => ({ x, y, z });
 
-test("The sleeping environmental titan retains full visible windup, breath and recovery on active time", () => {
+test("A sleeping titan never charges, sprays or hurts a player waiting at its mouth", () => {
   const state = createBermudaTitanState();
-  assert.equal(state.sleeping, true);
+  assert.deepEqual(advance(state, 90, { beamContact: true }), []);
   assert.equal(state.phase, "cooldown");
-  assert.equal(state.remaining, 5);
-  assert.deepEqual(advance(state, 4.95), []);
-  assert.equal(state.phase, "cooldown");
-  assert.deepEqual(advance(state, 0.05), [
-    { kind: "phase", phase: "charging" },
-  ]);
-  assert.equal(state.remaining, R.charging);
-  assert.deepEqual(advance(state, 2.45), []);
-  assert.equal(state.phase, "charging");
-  assert.deepEqual(advance(state, 0.05), [
-    { kind: "phase", phase: "breath" },
-    { kind: "breath_pulse", patternId: "low_fan" },
-  ]);
-  assert.deepEqual(advance(state, 3), [{ kind: "phase", phase: "cooldown" }]);
-  assert.equal(state.remaining, 6.4);
-  assert.equal(state.phaseDuration, 6.4);
-  assert.equal(state.cycles, 1);
   assert.equal(state.sleeping, true);
-  assert.equal("hp" in state, false);
-  assert.equal("defeated" in state, false);
+  assert.equal(state.wakeElapsed, 0);
+  assert.equal(state.cycles, 0);
 });
 
 test("Pause/death/win gating freezes all clocks, attempts, contact locks and rewards", () => {
@@ -119,64 +102,50 @@ test("Held wrong contacts and rapid retriggers cannot bill damage each frame", (
   assert.equal(enter(state, "wave")[0].kind, "seal");
 });
 
-test("Charging or active breath rejects a seal without penalty; the next safe-window re-entry succeeds", () => {
+test("The three seals accept correctly ordered touches at any point in the sleeping cycle", () => {
   const state = createBermudaTitanState();
-  advance(state, 5);
-  assert.deepEqual(enter(state, "wave"), [{ kind: "seal_wait", seal: "wave" }]);
-  advance(state, 5.5, { seal: "wave" });
-  assert.equal(state.phase, "cooldown");
-  assert.equal(state.completed, 0);
-  assert.deepEqual(stepBermudaTitan(state, 0, { seal: "wave" }), []);
-  assert.equal(enter(state, "wave")[0].kind, "seal");
-  assert.equal(state.completed, 1);
+  for (const seal of BERMUDA_TITAN_SEALS) {
+    advance(state, 5.4);
+    assert.equal(enter(state, seal)[0].kind, "seal");
+  }
+  assert.equal(state.barrierOpen, true);
+  assert.equal(state.sleeping, true);
 });
 
-test("The relic needs all seals and its own safe-window entry, and settles exactly once", () => {
+test("The first actual accessible crystal contact wakes the titan exactly once", () => {
   const state = createBermudaTitanState();
   assert.deepEqual(stepBermudaTitan(state, 0, { relic: true }), [
     { kind: "relic_locked" },
   ]);
   solve(state);
-  advance(state, state.remaining);
-  assert.equal(state.phase, "charging");
-  assert.deepEqual(stepBermudaTitan(state, 0, { relic: true }), [
-    { kind: "relic_wait" },
+  assert.equal(state.relicHeld, false);
+  const events = advance(state, 2, { relic: true });
+  assert.deepEqual(events, [
+    { kind: "relic_guarded", reason: "guard_closed" },
+    { kind: "relic_held", remaining: 30 },
   ]);
-  assert.equal(state.relicCollected, false);
-  advance(state, 5.5, { relic: true });
-  assert.equal(state.relicCollected, false);
-  advance(state, 2.5);
-  stepBermudaTitan(state, 0, { relic: false });
-  assert.deepEqual(stepBermudaTitan(state, 0, { relic: true }), [
-    { kind: "relic_held", remaining: 60 },
-  ]);
-  assert.deepEqual(advance(state, 1, { relic: true }), []);
-  stepBermudaTitan(state, 0, { relic: false });
-  assert.deepEqual(stepBermudaTitan(state, 0, { relic: true }), []);
   assert.equal(state.relicHeld, true);
-  assert.equal(state.relicCollected, false);
+  assert.equal(state.phase, "awakening");
+  assert.ok(state.wakeElapsed < 1);
   assert.equal(state.sleeping, false);
+  assert.equal(state.relicCollected, false);
 });
 
-test("Only actual active-beam contact produces bounded damage; recovery and pause cannot hurt", () => {
-  const state = createBermudaTitanState();
-  const events = advance(state, 10.5, { beamContact: true }),
-    hits = events.filter((e) => e.kind === "breath_hit");
-  assert.equal(hits.length, 3);
-  assert.ok(hits.every((h) => h.damage === 40));
+test("Wake-up and the full first aim warning precede contact damage", () => {
+  const state = takeRelic();
+  const options = { beamContact: true };
+  assert.deepEqual(advance(state, R.awakening - 0.05, options), []);
+  assert.deepEqual(advance(state, 0.05, options), [
+    { kind: "phase", phase: "charging" },
+  ]);
+  assert.ok(state.remaining >= 2.4);
+  assert.deepEqual(advance(state, 2.35, options), []);
+  const hits = advance(state, 2.6, options).filter(
+    (e) => e.kind === "breath_hit",
+  );
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((e) => e.damage === R.breathDamage));
   assert.equal(state.phase, "cooldown");
-  assert.equal(advance(state, 4.9, { beamContact: true }).length, 0);
-  const before = structuredClone(state);
-  assert.deepEqual(
-    stepBermudaTitan(state, 100, { active: false, beamContact: true }),
-    [],
-  );
-  assert.deepEqual(state, before);
-  const noContact = createBermudaTitanState();
-  assert.equal(
-    advance(noContact, 50).some((e) => e.kind === "breath_hit"),
-    false,
-  );
 });
 
 test("Fixed-mouth beam respects real walls, finite reach, rear safety and whole-body swept crossing", () => {
@@ -287,33 +256,17 @@ test("Real guard has a short 1.6s opening, visible preclosure and smooth indepen
   });
   assert.deepEqual(state, before);
   advance(state, 1.4);
-  assert.equal(state.phase, "charging");
+  assert.equal(state.phase, "cooldown");
   assert.equal(state.guardAmount, 1);
   assert.equal(state.guardClosing, false);
 });
 
-test("Closing arms damage only actual contact, once per close, including after taking the heart", () => {
-  const state = createBermudaTitanState();
-  solve(state);
-  advance(state, 1.75);
-  stepBermudaTitan(state, 0, { relic: true });
-  assert.equal(state.relicHeld, true);
-  const events = advance(state, 7.8, { guardContact: () => true });
-  assert.deepEqual(
-    events.filter((e) => e.kind === "guard_crush"),
-    [{ kind: "guard_crush", damage: 30 }],
-  );
-  assert.equal(state.guardOpen, false);
-  assert.ok(state.guardAmount > 0);
-  assert.deepEqual(
-    advance(state, 0.1, { guardContact: true }).filter(
-      (e) => e.kind === "guard_crush",
-    ),
-    [],
-  );
-  resetBermudaTitanState(state);
-  advance(state, 3.5, { guardContact: false });
-  assert.equal(state.crushCooldown, 0);
+test("The claw bears weight after pickup and keeps the player's departure channel open", () => {
+  const state = takeRelic();
+  const events = advance(state, 12, { guardContact: true });
+  assert.ok(!events.some((e) => e.kind === "guard_crush"));
+  assert.equal(state.guardOpen, true);
+  assert.equal(state.guardAmount, 0);
 });
 
 test("Unlocking grants an adult-sized breathing opening with advance closure warning", () => {
@@ -333,9 +286,9 @@ test("Unlocking grants an adult-sized breathing opening with advance closure war
   assert.ok(Math.abs(openTime - R.collectionWindow) < 0.02);
   assert.ok(Math.abs(warningDuringOpening - R.collectionWarning) < 0.02);
   assert.equal(state.guardAmount, 1);
-  assert.equal(state.phase, "charging");
+  assert.equal(state.phase, "cooldown");
   assert.equal(state.relicHeld, false);
-  assert.equal(state.escapeRemaining, 60);
+  assert.equal(state.escapeRemaining, 30);
 });
 
 test("The final seal promotes recovery without snapping a partially open or closing body", () => {
@@ -351,7 +304,7 @@ test("The final seal promotes recovery without snapping a partially open or clos
       Math.abs(before - state.guardAmount) < 1e-9,
       `pose at ${elapsed}s`,
     );
-    assert.equal(state.escapeRemaining, 60);
+    assert.equal(state.escapeRemaining, 30);
   }
 });
 
@@ -374,7 +327,7 @@ test("Pose-blocked relic attempts notify only on proximity entry; a newly clear 
   );
   assert.deepEqual(
     stepBermudaTitan(state, 0, { relic: true, relicAccessible: true }),
-    [{ kind: "relic_held", remaining: 60 }],
+    [{ kind: "relic_held", remaining: 30 }],
   );
   assert.equal(state.relicHeld, true);
   assert.equal(state.relicCollected, false);
@@ -409,9 +362,9 @@ test("Pickup is held, never won; formal full-body exit plus three active seconds
   const state = takeRelic();
   assert.equal(state.relicHeld, true);
   assert.equal(state.escaping, true);
-  assert.equal(state.escapeRemaining, 60);
+  assert.equal(state.escapeRemaining, 30);
   assert.equal(state.relicCollected, false);
-  advance(state, 59);
+  advance(state, 29);
   assert.ok(Math.abs(state.escapeRemaining - 1) < 1e-7);
   assert.deepEqual(
     stepBermudaTitan(state, 0.1, {
@@ -470,7 +423,7 @@ test("Sealing animation without physical contacts cannot award victory, and retu
 
 test("Escape countdown freezes on pause/death/menu; expiry is one fatal event and reset reopens a fresh round", () => {
   const state = takeRelic();
-  advance(state, 59.9);
+  advance(state, 29.9);
   const before = structuredClone(state);
   advance(state, 20, {
     active: false,
@@ -527,7 +480,7 @@ test("Only the formal north exit can produce an escape, not annex gaps or outsid
       events.some((e) => e.kind === "escaped"),
       false,
     );
-    assert.ok(state.escapeRemaining < 60);
+    assert.ok(state.escapeRemaining < 30);
   }
 });
 
@@ -535,7 +488,7 @@ test("Slow active frames charge the full escape and sealing time but cannot skip
   const state = takeRelic(),
     phaseRemaining = state.remaining;
   stepBermudaTitan(state, 0.04, { activeTimeDt: 12 });
-  assert.equal(state.escapeRemaining, 48);
+  assert.equal(state.escapeRemaining, 18);
   assert.equal(state.phase, "charging");
   assert.equal(state.remaining, state.phaseDuration);
   assert.ok(
@@ -546,12 +499,12 @@ test("Slow active frames charge the full escape and sealing time but cannot skip
   stepBermudaTitan(state, 0.04, { active: false, activeTimeDt: 90 });
   assert.deepEqual(state, before);
   stepBermudaTitan(state, 0.04, {
-    activeTimeDt: 47,
+    activeTimeDt: 17,
     escapeContact: { id: "north", crossing: 0.5 },
     escapeSafe: true,
   });
   assert.equal(state.escaped, true);
-  assert.ok(Math.abs(state.escapeRemaining - 24.5) < 1e-8);
+  assert.ok(Math.abs(state.escapeRemaining - 9.5) < 1e-8);
   const event = stepBermudaTitan(state, 0.04, {
     activeTimeDt: 3,
     escapeSafe: true,
@@ -560,7 +513,7 @@ test("Slow active frames charge the full escape and sealing time but cannot skip
   assert.ok(event.some((e) => e.kind === "secured"));
   const trapped = takeRelic();
   assert.ok(
-    stepBermudaTitan(trapped, 0.04, { activeTimeDt: 60 }).some(
+    stepBermudaTitan(trapped, 0.04, { activeTimeDt: 30 }).some(
       (e) => e.kind === "entombed",
     ),
   );

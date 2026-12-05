@@ -1,3 +1,5 @@
+import { restoreBermudaGrowthBaseline } from "./helpers/bermuda_growth_baseline.js";
+import { beforeBermudaCaldera } from "./helpers/bermuda_caldera_ecology_baseline.js";
 import { restoreBermudaLordDistributionBaseline } from "./helpers/bermuda_lord_distribution_baseline.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +18,7 @@ import { restoreBermudaShoalDensityBaseline } from "./helpers/bermuda_shoal_dens
 import otherRegionReference from "./fixtures/bermuda_other_regions_reference.json" with { type: "json" };
 import { assertNumericReference } from "./helpers/bermuda_numeric_reference.js";
 
-const roster = getRegionSpecies("bermuda"),
+const roster = restoreBermudaGrowthBaseline(getRegionSpecies("bermuda")),
   baseline = restoreBermudaShoalDensityBaseline(roster),
   digest = (value) =>
     createHash("sha256").update(JSON.stringify(value)).digest("hex"),
@@ -33,7 +35,7 @@ const roster = getRegionSpecies("bermuda"),
     ["eastern_deep_route", [325, -310, -1080]],
     ["southwestern_midwater", [-300, -240, -1360]],
     ["southeastern_midwater", [300, -240, -1360]],
-    ["southern_west_approach", [-240, -380, -1580]],
+    ["southern_west_approach", [-240, -372, -1580]],
     ["southern_east_approach", [240, -380, -1580]],
   ],
   surfaceEntries = [
@@ -44,7 +46,9 @@ const roster = getRegionSpecies("bermuda"),
 test("Bermuda adds exactly 266 animals in four route species and ten appended schools", () => {
   // 摘要来自增密前独立捕获的完整注册表；测试不依赖被忽略的工作文件。
   assert.equal(
-    digest(restoreBermudaLordDistributionBaseline(baseline)),
+    digest(
+      restoreBermudaLordDistributionBaseline(beforeBermudaCaldera(baseline)),
+    ),
     "7573c1f40e12d7c3161ec9497f84517d8c85c982a75d7a0877d9d6a01a851ef9",
   );
   assert.equal(
@@ -125,16 +129,17 @@ test("Bermuda adds exactly 266 animals in four route species and ten appended sc
 });
 
 test("Exact nursery, liner, cave meals and residents retain their historical bytes after removing the approved transit migration", () => {
-  const protectedRecords = restoreBermudaLordDistributionBaseline(roster).map(
-    (species) =>
-      species.schoolProfiles
-        ? {
-            kind: species.kind,
-            profiles: species.schoolProfiles.filter(
-              (profile) => !profile.bermudaRouteSchool || profile.bermudaCaveId,
-            ),
-          }
-        : species,
+  const protectedRecords = restoreBermudaLordDistributionBaseline(
+    beforeBermudaCaldera(roster),
+  ).map((species) =>
+    species.schoolProfiles
+      ? {
+          kind: species.kind,
+          profiles: species.schoolProfiles.filter(
+            (profile) => !profile.bermudaRouteSchool || profile.bermudaCaveId,
+          ),
+        }
+      : species,
   );
   assert.equal(
     digest(protectedRecords),

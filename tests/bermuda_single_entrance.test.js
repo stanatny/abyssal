@@ -5,7 +5,10 @@ import * as T from "three";
 import { createBermudaOcean } from "../src/bermuda_ocean.js";
 import { BERMUDA_WORLD } from "../src/bermuda_config.js";
 import { BERMUDA_TITAN_NAVIGATION } from "../src/bermuda_cave_config.js";
-import { bermudaSeabedHeight } from "../src/bermuda_terrain.js";
+import {
+  bermudaSeabedHeight,
+  bermudaTitanJawHollow,
+} from "../src/bermuda_terrain.js";
 import { bodyRadius, isPositionBlocked } from "../src/collision.js";
 import { bodyTerrainFloor } from "../src/terrain_contact.js";
 import {
@@ -109,7 +112,7 @@ test("The lair now has one true northern aperture and a monotone descending wind
       BERMUDA_WORLD.minZ,
       BERMUDA_WORLD.maxZ,
     ],
-    [-500, 500, -1760, 140],
+    [-640, 500, -1760, 140],
   );
   const inward = BERMUDA_TITAN_NAVIGATION.route.map(vec).reverse();
   assert.ok(inward[0].y - inward.at(-1).y >= 100);
@@ -138,9 +141,21 @@ test("South and rear ends remain actual solid rock before sealing and after rese
     caves = w.caves,
     southInside = new T.Vector3(-145, -580, -1675),
     southOutside = new T.Vector3(-145, -580, -1720),
-    rearY = w.contactSurface(-465, -1620) + 50,
-    rearInside = new T.Vector3(-440, rearY, -1620),
-    rearOutside = new T.Vector3(-485, rearY, -1620);
+    rearY =
+      w.contactSurface(
+        w.caves.records[0].annex.westX,
+        w.caves.records[0].annex.westAxisZ,
+      ) + 50,
+    rearInside = new T.Vector3(
+      w.caves.records[0].annex.westX + 25,
+      rearY,
+      w.caves.records[0].annex.westAxisZ,
+    ),
+    rearOutside = new T.Vector3(
+      w.caves.records[0].annex.westX - 20,
+      rearY,
+      w.caves.records[0].annex.westAxisZ,
+    );
   for (let reset = 0; reset < 2; reset++) {
     const south = castIndexedSegment(southInside, southOutside, {
       staticColliders: caves.colliders,
@@ -253,7 +268,11 @@ test("The layered entrance shares a single rock mesh, retains the two accepted o
     [-125, -1518, -641.543982195291],
     [-110, -1590, -621.7274230743118],
   ])
-    assert.equal(bermudaSeabedHeight(x, z), y);
+    assert.ok(
+      Math.abs(
+        bermudaSeabedHeight(x, z) - (y - 15 * bermudaTitanJawHollow(x, z)),
+      ) < 1e-8,
+    );
   for (const [x, , z] of BERMUDA_TITAN_NAVIGATION.route)
     assert.ok(
       Math.abs(w.contactSurface(x, z) - bermudaSeabedHeight(x, z)) < 0.3,
@@ -383,7 +402,7 @@ test("The added HF rocks intersect their actual carved hosts in both distance me
   }
 });
 
-test("The rear shadow is real roof rock, clears exposed whole-body skin and opaquely hides the allowed posterior continuation", () => {
+test("The rear shadow is solid roof rock above the visible tail of the full-size guardian", () => {
   const w = world(),
     overhang = w.caves.records[0].partitions.find(
       (p) => p.id === "rear_shadow_overhang",
@@ -454,96 +473,54 @@ test("The rear shadow is real roof rock, clears exposed whole-body skin and opaq
     let measured = 0,
       highest = -Infinity,
       exposedBelowRock = 0,
-      hiddenPosterior = 0,
       minimumExposedGap = Infinity;
-    const views = [
-      new T.Vector3(-97, -583, -1648),
-      new T.Vector3(-60, -485, -1528),
-      new T.Vector3(-85, -548, -1530),
-    ];
-    // 当前模型是一个完整蒙皮身体；同一后躯空间按真实岩体分类，不能再读取旧bust的后段别名或套用其整体高度。
-    for (const body of [w.titan.near, w.titan.far])
+    const roofBounds = new T.Box3().setFromObject(wall);
+    const visibleTailSpans = [];
+    // 新尾段横贯后腔，必须位于岩顶下方，留出真实的水层。
+    for (const body of [w.titan.near, w.titan.far]) {
+      const coveredSkin = new T.Box3();
       for (const id of new Set(body.geometry.index.array)) {
         body.getVertexPosition(id, point).applyMatrix4(body.matrixWorld);
         if (
-          point.x < -385 ||
-          point.x > -355 ||
-          point.z < -1675 ||
-          point.z > -1565
+          point.x < roofBounds.min.x ||
+          point.x > roofBounds.max.x ||
+          point.z < roofBounds.min.z ||
+          point.z > roofBounds.max.z
         )
           continue;
-        measured++;
+        ray.set(point, new T.Vector3(0, 1, 0));
+        ray.far = 400;
+        const hit = ray.intersectObject(wall, false)[0];
+        if (!hit) continue;
+        assert.ok(
+          hit.face.normal.y < 0,
+          "Rear skin may only see the underside of the opaque rock",
+        );
+        assert.ok(
+          hit.distance > 0.1,
+          "The tail needs water above its armored dorsal edge",
+        );
         highest = Math.max(highest, point.y);
-        ray.set(new T.Vector3(point.x, 100, point.z), new T.Vector3(0, -1, 0));
-        ray.far = 1200;
-        const hits = ray.intersectObject(wall, false),
-          levels = [];
-        for (const hit of hits)
-          if (!levels.some((y) => Math.abs(y - hit.point.y) < 1e-5))
-            levels.push(hit.point.y);
-        if (levels.length < 2) continue;
-        const underside = Math.min(...levels),
-          top = Math.max(...levels);
-        if (point.y < underside) {
-          const gap = underside - point.y;
-          assert.ok(
-            gap > 0.1,
-            `Exposed whole skin must clear the actual lower rock face: ${gap}`,
-          );
-          minimumExposedGap = Math.min(minimumExposedGap, gap);
-          exposedBelowRock++;
-          continue;
-        }
-        assert.ok(
-          point.y < top - 0.1,
-          "The hidden posterior cannot protrude above its opaque host",
-        );
-        assert.ok(
-          isPositionBlocked(point, {
-            radius: 0.001,
-            colliders: overhang.contacts,
-          }),
-          "Every buried posterior point remains inside the same real solid contacts",
-        );
-        for (const eye of views) {
-          const delta = point.clone().sub(eye),
-            distance = delta.length();
-          ray.set(eye, delta.normalize());
-          ray.far = distance;
-          const cover = ray.intersectObject(wall, false)[0];
-          assert.ok(
-            cover && cover.distance < distance - 0.0001,
-            "The allowed rear continuation must be opaquely covered from actual near/far cave views",
-          );
-        }
-        hiddenPosterior++;
+        minimumExposedGap = Math.min(minimumExposedGap, hit.distance);
+        measured++;
+        exposedBelowRock++;
+        coveredSkin.expandByPoint(point);
       }
-    assert.ok(measured > 100);
-    assert.ok(
-      exposedBelowRock > 20,
-      "Actual visible body remains below the rock underside",
-    );
-    assert.ok(
-      hiddenPosterior > 100,
-      "The whole posterior intentionally continues into the opaque rear den",
-    );
-    ray.far = Infinity;
-    camera.position.set(-97, -583, -1648);
-    camera.lookAt(-198, -603, -1590);
-    camera.updateMatrixWorld(true);
-    for (const [x, y] of [
-      [900, 150],
-      [920, 300],
-    ]) {
-      ray.setFromCamera(
-        new T.Vector2((x / 1280) * 2 - 1, 1 - ((y - 76) / 724) * 2),
-        camera,
-      );
+      const size = coveredSkin.getSize(new T.Vector3());
+      visibleTailSpans.push(size.toArray());
       assert.ok(
-        ray.intersectObject(wall).length,
-        `${x}/${y}: the old blue wedge must meet a real rock surface`,
+        Math.max(size.x, size.z) >= 15 && Math.min(size.x, size.z) >= 6,
+        `Each LOD must shelter a section of the tail in both dimensions: ${size.toArray()}`,
       );
     }
+    ray.far = Infinity;
+    const roofCenter = roofBounds.getCenter(new T.Vector3());
+    const caveView = new T.Vector3(-280, -555, -1606);
+    ray.set(caveView, roofCenter.clone().sub(caveView).normalize());
+    assert.ok(
+      ray.intersectObject(wall).length,
+      "Looking back into the expanded den reaches real opaque rock",
+    );
     camera.aspect = 1280 / 800;
     camera.updateProjectionMatrix();
     camera.position.set(-85, -435, -1220);
@@ -646,8 +623,8 @@ test("The rear shadow is real roof rock, clears exposed whole-body skin and opaq
           measuredWholeVertices: measured,
           highestWholeVertex: highest,
           exposedBelowRock,
-          hiddenPosterior,
           minimumExposedGap,
+          visibleTailSpans,
         },
       }),
     );

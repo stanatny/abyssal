@@ -68,7 +68,7 @@ test("Only the existing sixth Bermuda hunter is opted in; intent snapshots and p
   assert.equal(species.swimClearance, 0.55);
   assert.equal(
     getRegionSpecies("bermuda").reduce((n, s) => n + s.population, 0),
-    1082,
+    1168,
   );
 });
 
@@ -317,7 +317,7 @@ test("The guarded western paw pocket stays outside pursuit permission while its 
   );
   assert.equal(intent.returning, true);
   c.reset();
-  const forwardRim = new T.Vector3(-130, -600, -1590);
+  const forwardRim = new T.Vector3(-135, -600, -1590);
   assert.equal(
     actualTraverse(threshold, forwardRim),
     false,

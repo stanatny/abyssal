@@ -86,7 +86,7 @@ test("五海域保留独特种类与固定栖地，马里亚纳每层有两只�
   for (const [region, expected, kinds, giantCount] of [
     ["hawaii", 565, 29, 2],
     ["atlantis", 567, 21, 3],
-    ["bermuda", 1082, 25, 6],
+    ["bermuda", 1168, 27, 6],
     ["mariana", 464, 23, 8],
     ["europa", 352, 16, 5],
   ]) {
@@ -138,7 +138,7 @@ test("五海域保留独特种类与固定栖地，马里亚纳每层有两只�
     triggerfish: 32,
     needlefish: 136,
     sunfish: 76,
-    tuna: 344,
+    tuna: 368,
     ray: 132,
     sperm_whale: 16,
     pliosaur: 12,

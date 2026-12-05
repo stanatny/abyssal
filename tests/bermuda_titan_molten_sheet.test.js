@@ -30,7 +30,7 @@ const state = (phase = "charging") => ({
   clock: 12,
   cycles: 0,
   hazardSeed: 81,
-  relicHeld: false,
+  relicHeld: true,
   remaining: 4,
   phaseDuration: 4,
   guardAmount: 0,
@@ -64,7 +64,26 @@ function centroid(v) {
   );
 }
 
-test("A continuous closed broad sheet and four-metre sloped apron share 840 real tetrahedra without degenerate cells or ray gaps", () => {
+test("A lowered firing mouth gives the live jet one continuous descent to the warned bed", () => {
+  const mouthAtWarning = p(0, 42, 0),
+    firingMouth = p(-4, 27, 0);
+  const axis = p(1, -0.08, 0),
+    warning = createTitanLavaSheet(mouthAtWarning, axis, site);
+  const shot = createTitanLavaSheet(firingMouth, axis, site, {
+    lockedFlight: warning.points,
+  });
+  assert.deepEqual(shot.points[0], firingMouth);
+  assert.deepEqual(shot.impact, warning.impact);
+  for (let i = 1; i < shot.points.length; i++) {
+    assert.ok(shot.points[i].x > shot.points[i - 1].x);
+    assert.ok(
+      shot.points[i].y <= shot.points[i - 1].y,
+      "jet folds upward at row " + i,
+    );
+  }
+});
+
+test("A compact arched jet opens into a ground-hugging surge with a four-metre crest and continuous thin edges", () => {
   const s = sheet(),
     edges = new Map();
   assert.equal(s.vertices.length, 330);
@@ -87,7 +106,7 @@ test("A continuous closed broad sheet and four-metre sloped apron share 840 real
   assert.ok([...edges.values()].every((x) => x === 2));
   for (const z of [-20, -13, -5, 0, 7, 17, 22])
     assert.equal(
-      titanLavaContact([s], p(64, 2, z), p(64, 2, z), { radius: 0.1 }),
+      titanLavaContact([s], p(64, 0.7, z), p(64, 0.7, z), { radius: 0.1 }),
       true,
       `filled lateral point z=${z}`,
     );
@@ -104,6 +123,23 @@ test("A continuous closed broad sheet and four-metre sloped apron share 840 real
     true,
     "fast sweep hits between old separate rays",
   );
+  const top = s.rows * s.columns;
+  for (const row of [4, 6, 8, 9]) {
+    const left = s.vertices[row * s.columns],
+      right = s.vertices[row * s.columns + 10];
+    const middle = s.vertices[row * s.columns + 5],
+      crest = s.vertices[top + row * s.columns + 5];
+    assert.ok(right.z - left.z < 12, "jet stays bundled until the falling end");
+    assert.ok(crest.y - middle.y > 5, "thick core in the water column");
+    assert.ok(crest.y > left.y + 3 && crest.y > right.y + 3);
+  }
+  const groundWidth = (row) =>
+    s.vertices[row * s.columns + 10].z - s.vertices[row * s.columns].z;
+  assert.ok(groundWidth(12) <= 28.01 && groundWidth(13) > groundWidth(12));
+  assert.ok(
+    groundWidth(14) > 45,
+    "the surge reaches full width along the floor",
+  );
   const sloped = createTitanLavaSheet(
     mouth,
     direction,
@@ -115,7 +151,10 @@ test("A continuous closed broad sheet and four-metre sloped apron share 840 real
       const low = sloped.vertices[row * 11 + col],
         high = sloped.vertices[165 + row * 11 + col];
       assert.ok(Math.abs(low.y - (low.z * 0.2 + 0.12)) < 1e-9);
-      assert.ok(Math.abs(high.y - low.y - 4) < 1e-9);
+      const depth = high.y - low.y;
+      assert.ok(depth >= 0.58 - 1e-9 && depth <= 4 + 1e-9);
+      if (col === 0 || col === 10) assert.ok(depth < 0.6);
+      if (row === 12 && col === 5) assert.ok(depth > 3.99);
     }
 });
 
@@ -236,6 +275,9 @@ test("One seeded fan locks its preview, memoizes true cover, follows the mouth a
   assert.equal(c.snapshot.lava.phase, "cooling");
   assert.equal(c.snapshot.lava.pools.length, 1);
   advance(c, s, 3.5);
+  assert.equal(c.snapshot.lava.pools[0].harmful, false);
+  assert.equal(c.snapshot.lava.pools[0].stage, "crusting");
+  advance(c, s, 18.6);
   assert.equal(c.snapshot.lava.pools.length, 0);
   assert.equal(c.snapshot.lava.phase, "off");
   c.reset();
@@ -415,7 +457,11 @@ test("Impossible worlds use a deterministic hard search budget and stable active
   const result = c.snapshot.lava.validation;
   assert.equal(result.candidates, 8);
   assert.equal(result.attempts, 48);
-  assert.equal(result.preflightChecks, 48);
+  assert.equal(
+    result.preflightChecks,
+    16,
+    "Each of the two centre arcs per candidate is checked once across all three widths",
+  );
   assert.equal(cells, 48);
   assert.equal(c.snapshot.lava.warningSheets.length, 0);
   assert.equal(c.snapshot.lava.sheets.length, 0);

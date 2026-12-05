@@ -1,3 +1,5 @@
+import { restoreBermudaGrowthBaseline } from "./helpers/bermuda_growth_baseline.js";
+import { beforeBermudaCaldera } from "./helpers/bermuda_caldera_ecology_baseline.js";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -46,7 +48,9 @@ const species = getRegionSpecies("bermuda"),
 
 // 老788名册只排除明确批准的六处洞内补给、两处新顶避让两处新后腔顶避让及追加的两守卫、24金枪鱼和两成年补给；其余数据精确匹配。
 test("Approved cave meals, four roof corrections, one cargo clearance and explicit additions retain the exact remaining pre-cave roster", () => {
-  const normalized = restoreBermudaLordHomeBaseline(species).map((s) => {
+  const normalized = restoreBermudaLordHomeBaseline(
+    beforeBermudaCaldera(restoreBermudaGrowthBaseline(species)),
+  ).map((s) => {
     const entry = { ...s };
     delete entry.bermudaCaveFoodRevision;
     delete entry.bermudaTitanGuardRevision;
@@ -122,7 +126,7 @@ test("Approved cave meals, four roof corrections, one cargo clearance and explic
   );
   assert.equal(
     species.reduce((n, s) => n + s.population, 0),
-    1082,
+    1168,
   );
   assert.deepEqual(fitBermudaExpansionEcology(species), species);
   assert.deepEqual(
@@ -229,9 +233,9 @@ test("Bermuda exposes its actual cave and world solids to the ordinary swimming 
   );
 });
 
-test("Every one of the 1082 animals still spawns legally against the final cave walls, roofs and real floor", () => {
+test("Every one of the 1168 animals still spawns legally against the final cave walls, roofs and real floor", () => {
   const { ocean, population } = world();
-  assert.equal(population.length, 1082);
+  assert.equal(population.length, 1168);
   assert.equal(ocean.caves.records.length, 3);
   for (const { s, habitat, index, home } of population) {
     const point = habitatPosition(habitat, {
@@ -502,6 +506,41 @@ test("Cave food replenishes at its original bounded home after normal retreat wi
   }
 });
 
+// A fully embedded centre can be several metres from every collision patch. Independently
+// cast onto the rendered triangle skin from open water above the whale's home.
+test("The resident sperm whale starts above the actual dorsal armor at rest and during the roar", () => {
+  const { ocean, population } = world(),
+    whale = population.find((m) => m.s.kind === "sperm_whale" && m.index === 9);
+  const direction = new THREE.Vector3(0, -1, 0),
+    ray = new THREE.Raycaster();
+  try {
+    for (const pose of [
+      { guardAmount: 1 },
+      {
+        guardAmount: 0,
+        relicHeld: true,
+        sleeping: false,
+        phase: "awakening",
+        wakeElapsed: 1.65,
+      },
+    ]) {
+      ocean.titan.setPose(pose);
+      ray.set(whale.home.clone().setY(-200), direction);
+      const back = ray.intersectObject(ocean.titan.near, false)[0];
+      assert.ok(
+        back,
+        "The whale remains in the water directly above the colossus",
+      );
+      const radius = whale.s.length * (whale.s.swimClearance ?? 0.18);
+      assert.ok(
+        whale.home.y - back.point.y > radius + 4,
+        "The whale has room to start swimming above the actual armor",
+      );
+    }
+  } finally {
+    ocean.titan.setPose(ocean.titanQuest.state);
+  }
+});
 test("Every animal remains whole-body clear at both protective-arm extremes and the awake environmental pose", () => {
   const { ocean, population } = world(),
     state = ocean.titanQuest.state,
@@ -523,6 +562,10 @@ test("Every animal remains whole-body clear at both protective-arm extremes and 
         guardAmount,
         guardOpen: guardAmount === 0,
         awareness,
+        relicHeld: Boolean(awareness),
+        sleeping: !awareness,
+        phase: awareness ? "awakening" : "cooldown",
+        wakeElapsed: awareness ? 1.65 : 0,
       });
       ocean.titan.setPose(state);
       for (const { s, index, home } of population)

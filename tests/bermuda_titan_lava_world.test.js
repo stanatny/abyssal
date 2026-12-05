@@ -25,12 +25,14 @@ function world() {
 const wait = new T.Vector3(-131.131368891, -607.393985305, -1604.682573228),
   forward = new T.Vector3(-0.623879596709, 0, 0.781520472419),
   safeAway = new T.Vector3(-20, -450, -1250);
-function set(q, phase, awake = false) {
+function set(q, phase, awake = true) {
   Object.assign(q.state, {
     phase,
     phaseDuration: phase === "charging" ? 2.5 : 3,
     remaining: phase === "charging" ? 1 : 3,
     relicHeld: awake,
+    sleeping: !awake,
+    wakeElapsed: awake ? 4 : 0,
     awareness: awake ? 0.5 : 0,
   });
 }
@@ -54,17 +56,25 @@ function clear(w, point, direction, length = 30) {
   });
 }
 
-test("Real sleeping/aware cave salvos select complete accessible arcs, keep locked warning targets, and never clip into partial beams", (t) => {
+test("The real cave sleeps quietly; awakened salvos select complete accessible arcs, keep locked warning targets, and never clip into partial beams", (t) => {
   const w = world(),
     q = w.titanQuest,
     sectors = new Set(),
-    landingSites = new Set();
+    landingSites = new Set(),
+    coverage = [];
   for (const seed of [1, 7, 23, 81])
     for (const awake of [false, true]) {
       q.reset({ seed });
       set(q, "charging", awake);
       step(q);
       const warning = structuredClone(q.hazards.lava.warningSheets);
+      if (!awake) {
+        assert.equal(warning.length, 0);
+        set(q, "breath", false);
+        step(q);
+        assert.equal(q.hazards.lava.phase, "off");
+        continue;
+      }
       assert.equal(
         warning.length,
         1,
@@ -114,10 +124,14 @@ test("Real sleeping/aware cave salvos select complete accessible arcs, keep lock
           if (w.caves.records[0].contains(sample, 0)) samples.push(offset);
         }
         const chamberSpan = samples.at(-1) - samples[0];
-        assert.ok(chamberSpan > 220, "Actual main chamber cross-section");
         assert.ok(
-          path.width >= chamberSpan * 0.6,
-          `Spray covers most of the real chamber width: ${path.width}/${chamberSpan}`,
+          chamberSpan >= path.width * 0.9,
+          "A full surge fits the local chamber cross-section, including distant bays",
+        );
+        coverage.push(path.width / chamberSpan);
+        assert.ok(
+          path.width >= 32,
+          "Even at the tightest tested landing the floor surge spans an adult body length",
         );
         assert.equal(path.tetrahedra.length, path.cells.length * 6);
         assert.equal(path.flow.to, 1);
@@ -152,6 +166,25 @@ test("Real sleeping/aware cave salvos select complete accessible arcs, keep lock
         }
       }
 
+      // The wave travels further across the floor after its first impact.
+      // Keep the mouth animating throughout and witness the last warned row.
+      for (let i = 0; i < 13; i++)
+        q.step(0.1, {
+          activeTimeDt: 0.1,
+          position: safeAway,
+          previous: safeAway,
+          forward,
+          playerLength: 30,
+        });
+      assert.deepEqual(
+        q.hazards.lava.sheets.map((s) => s.siteId),
+        warning.map((s) => s.siteId),
+      );
+      assert.equal(
+        q.hazards.lava.sheets[0].rowParameters.at(-1),
+        14,
+        `Seed ${seed}: actual pressure wave reaches its full announced margin`,
+      );
       const exits = new Set(
         q.hazards.lava.paths
           .map((p) => p.sector)
@@ -171,7 +204,13 @@ test("Real sleeping/aware cave salvos select complete accessible arcs, keep lock
           playerLength: 30,
         });
       assert.equal(q.hazards.lava.paths.length, 0);
-      assert.equal(q.hazards.lava.pools.length, 0);
+      assert.ok(
+        q.hazards.lava.pools.length > 0 &&
+          q.hazards.lava.pools.every(
+            (pool) =>
+              pool.stage === "crusting" && !pool.harmful && pool.opacity > 0,
+          ),
+      );
     }
   assert.ok(
     landingSites.size >= 2,
@@ -179,6 +218,7 @@ test("Real sleeping/aware cave salvos select complete accessible arcs, keep lock
   );
   t.diagnostic(
     JSON.stringify({
+      coverage,
       landingSectors: [...sectors],
       landingSites: [...landingSites],
     }),

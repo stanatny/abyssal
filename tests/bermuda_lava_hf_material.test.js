@@ -198,8 +198,8 @@ test("Fresh closed cuts share the HF material but receive bounded warm exposure 
     lease.material.onBeforeCompile(shader);
     assert.match(shader.vertexShader, /attribute float aLavaExposure/);
     assert.match(shader.vertexShader, /vLavaExposure=clamp\(aLavaExposure/);
-    assert.match(shader.fragmentShader, /fresh\*\.43/);
-    assert.match(shader.fragmentShader, /vec3\(\.18,\.027,\.003\)/);
+    assert.match(shader.fragmentShader, /clamp\(folds\+fresh\*\.12,0\.,1\.\)/);
+    assert.match(shader.fragmentShader, /mix\(quenched,liquid/);
     assert.equal(lease.material.side, T.DoubleSide);
     assert.equal(lease.material.transparent, false);
     assert.deepEqual(lease.material.defaultAttributeValues.aLavaExposure, [0]);

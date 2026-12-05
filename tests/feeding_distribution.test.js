@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spreadFeedingSchools } from "../src/feeding_distribution.js";
 import { getRegionSpecies } from "../src/region_ecology.js";
+import { WRECK_BED } from "../src/bermuda_sites.js";
 import {
   schoolHabitat,
   schoolPopulationGroups,
@@ -65,7 +66,7 @@ test("五海域实际分群库存完整，出生深度与每一群的固定水�
   const counts = {
     hawaii: 565,
     atlantis: 567,
-    bermuda: 1082,
+    bermuda: 1168,
     mariana: 464,
     europa: 352,
   };
@@ -108,7 +109,14 @@ test("沉船内部补给保留实际锚点与库存，不能被外海分群搬�
     );
   const fixed = fixedProfiles(species),
     oldCore = (p) => Math.abs(p.anchor[0]) <= 300 && p.anchor[2] >= -1150,
-    interior = fixed.filter((p) => !p.bermudaRouteSchool),
+    interior = fixed.filter(
+      (p) =>
+        !p.bermudaRouteSchool &&
+        p.anchor[0] >= WRECK_BED.minX &&
+        p.anchor[0] <= WRECK_BED.maxX &&
+        p.anchor[2] >= WRECK_BED.minZ &&
+        p.anchor[2] <= WRECK_BED.maxZ,
+    ),
     routes = fixed.filter((p) => p.bermudaRouteSchool);
   assert.deepEqual(interior, [
     {

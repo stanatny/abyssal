@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { createBermudaTitanHazardVisuals } from "../src/bermuda_titan_hazard_visuals.js";
+import {
+  createTitanLavaSheet,
+  createTitanLavaPool,
+} from "../src/bermuda_titan_hazards.js";
 const p = (x, y, z) => ({ x, y, z }),
   boundary = [
     0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0,
@@ -234,7 +238,7 @@ test("Two residual pools share the bounded impact batch and terminal geometry re
     assert.equal(v.stats.pools, 2);
     assert.equal(v.stats.impactTriangles, 24);
     assert.equal(poolMesh(v).userData.poolRanges[1].firstVertex, 18);
-    assert.equal(v.stats.bufferBytes, 186519);
+    assert.equal(v.stats.bufferBytes, 193817);
     assert.ok(v.stats.bufferBytes < 192 * 1024);
     assert.equal(v.root.children.length, 6);
     assert.ok(v.stats.visibleDrawCalls <= 6);
@@ -261,4 +265,79 @@ test("Two residual pools share the bounded impact batch and terminal geometry re
     });
     v.reset();
     assert.ok(v.root.children.every((m) => !m.visible));
+  }));
+
+test("Four full-size landed deposits share a mesh and retain rock and embers after contact heat expires", () =>
+  withVisual((v) => {
+    const rows = Array.from({ length: 4 }, (_, i) => {
+      const center = p(i * 45, 0.12, 80);
+      const sheet = createTitanLavaSheet(p(i * 45, 20, 0), p(0, 0, 1), {
+        id: String(i),
+        sector: i,
+        impact: center,
+        floorAt: () => 0,
+      });
+      return {
+        id: String(i),
+        geometry: createTitanLavaPool(sheet, { temperature: 0 }),
+        temperature: 0,
+        incandescence: i === 0 ? 0.32 : 0,
+        opacity: 0.8,
+        harmful: false,
+      };
+    });
+    v.update(snapshot({ phase: "cooling", pools: rows }));
+    const mesh = poolMesh(v),
+      ranges = mesh.userData.poolRanges;
+    assert.equal(v.stats.pools, 4);
+    assert.equal(v.stats.steam, 0);
+    assert.equal(
+      mesh.geometry.drawRange.count,
+      rows.reduce((n, row) => n + row.geometry.boundary.length, 0),
+    );
+    assert.equal(ranges.filter((r) => r.active && !r.harmful).length, 4);
+    assert.ok(
+      mesh.geometry.attributes.aLavaThermal.getX(ranges[0].firstVertex) > 0.3,
+    );
+    assert.equal(
+      mesh.geometry.attributes.aLavaThermal.getX(ranges[3].firstVertex),
+      0,
+    );
+    assert.ok(
+      mesh.geometry.attributes.aLavaThermal.getY(ranges[3].firstVertex) > 0.79,
+    );
+  }));
+
+test("The articulated gullet feeds the actual mouth, drains with its jet and withdraws during the next warning", () =>
+  withVisual((v) => {
+    const sheet = field({ end: 4 }),
+      throat = new T.Vector3(1, 3, -23);
+    v.update(snapshot({ sheets: [sheet] }), { throat });
+    const mesh = muzzle(v),
+      att = mesh.geometry.attributes.position,
+      at = new T.Vector3();
+    const ringCenter = (offset) => {
+      const center = new T.Vector3();
+      const n = mesh.geometry.parameters.radialSegments;
+      for (let i = 0; i < n; i++)
+        center.add(at.fromBufferAttribute(att, offset + i));
+      return center.divideScalar(n).add(mesh.position);
+    };
+    assert.equal(mesh.visible, true);
+    assert.ok(ringCenter(0).distanceTo(throat) < 1e-5);
+    const end = ringCenter(
+      att.count - mesh.geometry.parameters.radialSegments - 1,
+    );
+    assert.ok(end.z > 0 && end.z < 1 && Math.abs(end.y) < 0.1);
+    const tube = mesh.geometry;
+    v.update(
+      snapshot({ sheets: [field({ end: 9, start: 4, connected: false })] }),
+      { throat },
+    );
+    assert.equal(mesh.visible, false);
+    v.update(snapshot({ phase: "warning", warningSheets: [sheet] }), {
+      throat,
+    });
+    assert.notEqual(mesh.geometry, tube);
+    assert.ok(mesh.position.z > throat.z && mesh.position.z < 0);
   }));

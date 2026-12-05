@@ -16,8 +16,6 @@ test("Bermuda geology preserves every non-geology solid and all original placeme
     "kaiju_lair_",
     "luminous_grotto_",
     "fossil_passage_",
-    "sleeping_titan_whole_",
-    "sleeping_titan_rear_",
     "titan_paw_rock_",
   ];
   for (const prefix of caveAdditions)
@@ -25,6 +23,15 @@ test("Bermuda geology preserves every non-geology solid and all original placeme
       ocean.colliders.some((c) => c.id?.startsWith(prefix)),
       `${prefix}: explicit added contact scope`,
     );
+  const at = ocean.titan.near
+    .getVertexPosition(0, new T.Vector3())
+    .applyMatrix4(ocean.titan.near.matrixWorld);
+  assert.ok(
+    ocean
+      .dynamicContacts(at, at, { radius: 1 })
+      .some((c) => c.id.startsWith("bermuda_caldera_skin_")),
+    "The posed colossus uses its full visible skin as a separate moving contact source",
+  );
   const unchanged = ocean.colliders.filter(
     (c) =>
       // 烟囱补充实体另有真实网格回归；这里仍验证其余旧实体的原始完整指纹。

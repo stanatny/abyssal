@@ -26,9 +26,9 @@ test("Current cave guide describes one real grounded forepaw in both languages",
     assert.doesNotMatch(english, /head and arms|loosens the arms|toe bones/);
   }
   assert.match(entry.text, /波纹、骨纹、火纹/);
-  assert.match(entry.text, /60秒/);
+  assert.match(entry.text, /30秒/);
   assert.match(entry.text, /四位领主/);
-  assert.match(t(entry.text, [], "en"), /within 60 seconds/);
+  assert.match(t(entry.text, [], "en"), /within 30 seconds/);
   assert.match(t(entry.text, [], "en"), /all four lords/);
 });
 

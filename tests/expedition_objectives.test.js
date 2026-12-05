@@ -114,7 +114,7 @@ test("Mariana retains the bottom-arrival exception and rejects premature growth 
   }
 });
 
-test("All destinations have substantial and exclusive content in each ecological category", () => {
+test("Destinations retain substantial ecological categories and their recorded regional memberships", () => {
   for (const region of REGIONS) {
     const species = getRegionSpecies(region.id);
     if (region.ecologyKind === "alien") {
@@ -134,13 +134,24 @@ test("All destinations have substantial and exclusive content in each ecological
           category,
       );
       assert.ok(entries.length >= 3, `${region.id}: ${category}`);
-      assert.ok(
-        entries.some(
-          (s) =>
-            REGIONS.filter((r) => r.speciesKinds.includes(s.kind)).length === 1,
-        ),
-        `${region.id}: exclusive ${category}`,
-      );
+      if (region.id === "hawaii" && category === "ancient") {
+        // 古巨龟现为夏威夷与百慕大共用的成长猎物，其余类别继续保留独有物种。
+        assert.deepEqual(
+          REGIONS.filter((r) => r.speciesKinds.includes("archelon")).map(
+            (r) => r.id,
+          ),
+          ["hawaii", "bermuda"],
+        );
+      } else {
+        assert.ok(
+          entries.some(
+            (s) =>
+              REGIONS.filter((r) => r.speciesKinds.includes(s.kind)).length ===
+              1,
+          ),
+          `${region.id}: exclusive ${category}`,
+        );
+      }
     }
     for (const length of [3, 6, 10, 16, 20, 25, 30].filter(
       (l) => l >= (region.startLength || 3),

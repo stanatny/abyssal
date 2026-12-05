@@ -13,6 +13,7 @@ import { EUROPA_ESCORT_BODY } from "./europa_rescue_config.js";
 import { createEuropaRescueNavigation } from "./europa_rescue_navigation.js";
 import { europaEscortRamNose } from "./europa_rescue_encounters.js";
 import { createTitanPickupTremor } from "./bermuda_titan_camera.js";
+import { titanCurrentTravel } from "./bermuda_titan_escape_current.js";
 import { prioritizeTitanEscapeHint } from "./bermuda_titan_hud.js";
 import {
   creaturePitchLimit,
@@ -1940,7 +1941,20 @@ function titanWaypoints() {
     body = { length: player.length, forward };
   if (state.relicHeld) {
     const point = ocean.caves.escapeWaypoint?.(position, body);
-    return point ? [{ ...point, titan: true, escape: true, open: false }] : [];
+    const destination = point || ocean.escapeExit;
+    return destination
+      ? [
+          {
+            x: destination.x,
+            y: destination.y,
+            z: destination.z,
+            titan: true,
+            escape: true,
+            exitOnly: !point,
+            open: false,
+          },
+        ]
+      : [];
   }
   if (!ocean.caves.records[0].contains(position, 0)) {
     const point = ocean.caves.entranceWaypoint?.(position, body);
@@ -1966,8 +1980,19 @@ function titanHazardAdvice(quest) {
   if (!hazards) return null;
   if (quest.state.guardClosing && quest.records.relic.distanceTo(position) < 45)
     return "前爪即将压回 · 立即退到爪外";
-  if (hazards.rocks.some((rock) => rock.phase === "falling"))
+  if (quest.sleepingBreath?.phase === "warning")
+    return quest.sleepingBreath.locked
+      ? "火球将至 · 立即向侧面游开"
+      : "巨兽正在瞄准 · 留意嘴边火光";
+  const nearRock = (rock) =>
+    Math.hypot(
+      rock.warningPoint.x - position.x,
+      rock.warningPoint.z - position.z,
+    ) < 36;
+  if (hazards.rocks.some((rock) => rock.phase === "falling" && nearRock(rock)))
     return "坠石正在落下 · 侧向游开";
+  if (hazards.rocks.some((rock) => rock.phase === "warning" && nearRock(rock)))
+    return "落石预警 · 离开地面标记";
   if (
     hazards.lava.phase === "warning" &&
     (hazards.lava.warningSheets?.length || hazards.lava.paths.length)
@@ -1975,10 +2000,11 @@ function titanHazardAdvice(quest) {
     return "岩浆即将喷发 · 离开预警扇面";
   if (hazards.lava.phase === "active" && hazards.lava.paths.length)
     return "岩浆喷涌中 · 绕开熔流扇面";
+  if (hazards.lava.flood?.wetArea > 0 && quest.state.escapeRemaining <= 20)
+    return "熔岩正在封路 · 向上绕行，游向北洞口";
   if (hazards.lava.pools?.some((pool) => pool.harmful))
     return "地面熔池仍炽热 · 绕开余温区域";
-  if (hazards.rocks.some((rock) => rock.phase === "warning"))
-    return "落石预警 · 离开地面标记";
+
   return null;
 }
 function activeObjectiveHint() {
@@ -1996,19 +2022,11 @@ function activeObjectiveHint() {
   ) {
     const danger = titanHazardAdvice(quest);
     if (danger) return danger;
-    const phase =
-      quest.state.phase === "cooldown"
-        ? "吐息间歇"
-        : quest.state.phase === "charging"
-          ? "岩浆蓄热"
-          : "岩浆喷发";
-    if (quest.state.phase === "charging") return "岩浆即将喷发 · 离开预警扇面";
-    if (quest.state.phase === "breath") return "岩浆喷涌中 · 绕开熔流扇面";
     return quest.state.barrierOpen
       ? quest.state.guardOpen
         ? "前爪已卸重 · 取走晶核后退开"
         : "前爪压护晶核 · 等待睡梦松掌"
-      : message`巢穴封印 ${quest.state.completed}/3 · ${phase} ${Math.ceil(quest.state.remaining)}秒`;
+      : message`巢穴封印 ${quest.state.completed}/3 · 波纹 → 骨纹 → 火纹`;
   }
   return (
     ocean.seedRun?.hint(position) ||
@@ -2331,7 +2349,7 @@ function renderOverlay(kind) {
       ? expedition.region.objective.completed
       : dead
         ? player.titanEntombed
-          ? "巨兽苏醒后的熔岩与落石吞没了洞穴。取宝前补足食物，记住出口，务必在60秒内完整游出。"
+          ? "积聚的熔岩淹没了巢穴，你和晶核都被困在里面。下次先记住北洞口的位置，取宝后立即撤离，30秒内让全身游出洞口。"
           : player.hunger <= 0
             ? "饥饿夺走了你的生命。长大后需要更大的猎物。"
             : activeBoss
@@ -2692,7 +2710,15 @@ function updatePlayer(dt, roundDt) {
   speed = THREE.MathUtils.damp(speed, targetSpeed, jet ? 18 : 3, dt);
   const previousPosition = position.clone();
   // 离水后由弹道积分负责全部位移，空格不再产生额外向上推力。
-  if (!wasAirborne) position.addScaledVector(forward, speed * dt);
+  if (!wasAirborne) {
+    let travel = speed * dt;
+    const escape = ocean.titanQuest?.state;
+    if (escape?.escaping && !jet && !keys.has("KeyK") && !touchSlow) {
+      const strength = ocean.escapeCurrent(previousPosition, forward);
+      travel += titanCurrentTravel(strength, speed, dt, roundDt);
+    }
+    position.addScaledVector(forward, travel);
+  }
   const localWind =
     !wasAirborne && !jet ? ocean.windTrial?.current(previousPosition) : null;
   if (localWind) position.addScaledVector(localWind, dt);
@@ -4277,7 +4303,18 @@ function updateCamera(dt) {
   camera.position.lerp(desired.position, 1 - Math.exp(-3.5 * dt));
   shortenCamera(camera.position);
   lookTarget.lerp(desired.target, 1 - Math.exp(-5 * dt));
-  camera.fov = THREE.MathUtils.damp(camera.fov, speed > 18 ? 69 : 60, 2.5, dt);
+  const titanState = ocean.titanQuest?.state;
+  // 起身时稍稍打开视野，角色仍由玩家操控，瞄准方向也由玩家决定。
+  const awakeningFov =
+    titanState?.relicHeld && !titanState.escaped && !reducedMotionQuery.matches
+      ? 9 * Math.max(0, 1 - titanState.wakeElapsed / 5)
+      : 0;
+  camera.fov = THREE.MathUtils.damp(
+    camera.fov,
+    (speed > 18 ? 69 : 60) + awakeningFov,
+    2.5,
+    dt,
+  );
   const aimContext = mechanicalAimContext();
   if (isMechanicalAirAim(aimContext)) {
     cameraAimPoint.copy(position);
@@ -4322,6 +4359,7 @@ function cameraAboveWater() {
 }
 
 const amazonAtmosphereSample = {};
+const titanMoltenHaze = new THREE.Color(0x713a28);
 function atmosphere(dt) {
   const aether = expedition.region.surfaceMode === "aether";
   const odyssey = expedition.region.id === "odyssey";
@@ -4337,6 +4375,16 @@ function atmosphere(dt) {
   const blend = Clamp((depth - 25) / 350, 0, 1);
   const night = expedition.region.id === "atlantis";
   const storm = expedition.region.id === "bermuda";
+  // 洞中稍清的冷水勾出远处的肩背，墨汁仍能遮蔽视线。
+  const titanLair =
+    storm && ocean.titan
+      ? 1 -
+        THREE.MathUtils.smoothstep(
+          position.distanceTo(ocean.titan.pose.position),
+          175,
+          340,
+        )
+      : 0;
   const trench = expedition.region.id === "mariana";
   const refugeGlow =
     trench && depth > 2500
@@ -4369,6 +4417,13 @@ function atmosphere(dt) {
       new THREE.Color("#91afbd"),
       ocean.weather.flash * (aboveWater ? 0.55 : 0.14),
     );
+  const lavaDepth =
+    storm && !aboveWater && ocean.titanQuest?.hazards?.lava?.flood?.wetArea > 0
+      ? ocean.titanQuest.floodDepthAt(camera.position)
+      : null;
+  const lavaHeat =
+    lavaDepth == null ? 0 : THREE.MathUtils.smoothstep(lavaDepth, -12, 2);
+  if (lavaHeat > 0) color.lerp(titanMoltenHaze, lavaHeat * 0.58);
   document.body.classList.toggle("above-water", aboveWater);
   scene.background.lerp(color, Math.min(1, dt * (aboveWater ? 10 : 3)));
   scene.fog.color.copy(scene.background);
@@ -4382,8 +4437,9 @@ function atmosphere(dt) {
         : 0.008 + blend * 0.003) + (aboveWater ? 0 : effects.ink * 0.115);
   if (storm)
     scene.fog.density =
-      (aboveWater ? 0.0028 : 0.0065 - blend * 0.0023) +
-      (aboveWater ? 0 : effects.ink * 0.115);
+      (aboveWater ? 0.0028 : 0.0065 - blend * 0.0023 - titanLair * 0.00145) +
+      (aboveWater ? 0 : effects.ink * 0.115) +
+      lavaHeat * 0.009;
   if (trench) {
     const deep = Clamp(depth / 2200, 0, 1);
     color
@@ -4459,10 +4515,12 @@ function atmosphere(dt) {
   if (storm) {
     ambient.color.set(0xa1bdc5);
     ambient.groundColor.set(0x334850);
-    ambient.intensity = aboveWater ? 1.05 : 1.3 - blend * 0.35;
+    ambient.intensity = aboveWater
+      ? 1.05
+      : 1.3 - blend * 0.35 + titanLair * 0.24;
     sun.color.set(0xb8ced7);
     sun.intensity =
-      (aboveWater ? 1.25 : 1.5 - blend * 0.9) +
+      (aboveWater ? 1.25 : 1.5 - blend * 0.9 + titanLair * 0.57) +
       (ocean.weather?.flash || 0) * 0.7;
   }
   if (trench && aboveWater) {
@@ -5463,19 +5521,18 @@ function frame(now) {
             strength: 0.7,
           });
       }
+      if (event.kind === "sleep_snore") audio.titanSnore(event.strength);
       if (event.damage && takeDamage(player, event.damage)) {
         hitFlash = 0.8;
         effects.hurt(position, player.length);
         audio.hit();
       }
       if (event.kind === "discovered")
-        notify("巨兽仍在沉睡 · 先读石碑，避开岩浆落点和坠石", 5);
+        notify("巨兽仍在沉睡 · 读石碑，寻找三枚封印", 5);
       else if (event.kind === "tablet")
-        notify("封印顺序：波纹 → 骨纹 → 火纹 · 冷却时接触，喷发时避让", 7);
+        notify("依次触碰波纹、骨纹、火纹，解开晶核封印", 7);
       else if (event.kind === "seal_wrong")
         notify("封印顺序错误 · 已受惩罚，先前进度保留", 3);
-      else if (event.kind === "seal_wait" || event.kind === "relic_wait")
-        notify("吐息尚未冷却 · 离开后等冷却再靠近", 3);
       else if (event.kind === "seal")
         notify(message`巢穴封印 ${event.completed}/3 · 进度已保存`, 3);
       else if (event.kind === "barrier_open") {
@@ -5486,17 +5543,22 @@ function frame(now) {
       else if (event.kind === "relic_guarded")
         notify("前爪仍压护晶核 · 等松掌再进入", 3);
       else if (event.kind === "relic_held") {
+        ocean.titanQuest.heartAsset.showCarriedBy(
+          avatar,
+          preyCaptureOffsets(player.characterId)[0],
+        );
         audio.titanAwaken();
         titanPickupTremor.trigger();
         effects.flash(position, 0xe6b76a, 12);
-        notify("巨兽开始苏醒 · 60秒内沿原路返回北洞口！", 5);
+        notify("晶核已取出 · 顺流上坡，30秒内游出北洞口！", 5);
       } else if (event.kind === "escaped")
         notify("已游出洞口 · 保持在外，岩门即将封闭", 3);
       else if (event.kind === "escape_returned")
         notify("你又进入了洞穴 · 立即游出出口", 3);
-      else if (event.kind === "secured")
+      else if (event.kind === "secured") {
+        ocean.titanQuest.heartAsset.clearCarrier();
         notify("晶核已安全带出 · 巢穴封闭，夺宝目标完成", 5);
-      else if (event.kind === "entombed") {
+      } else if (event.kind === "entombed") {
         // 封洞是任务失败，不能被普通受击无敌、护甲或临时增益抵消。
         player.health = 0;
         player.dead = true;

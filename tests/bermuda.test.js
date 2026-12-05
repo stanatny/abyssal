@@ -48,9 +48,9 @@ test("Bermuda roster, protected nursery and regional inhabitants remain isolated
   assert.equal(region.available, true);
   assert.equal(
     getRegionSpecies("bermuda").reduce((n, s) => n + s.population, 0),
-    1082,
+    1168,
   );
-  assert.equal(new Set(region.speciesKinds).size, 25);
+  assert.equal(new Set(region.speciesKinds).size, 27);
   for (const line of [
     "风暴遮蔽航路，幽灵炮声穿透浓雾。",
     "探索失落沉船，挑战各水层的深渊领主。",
@@ -509,9 +509,14 @@ test("Rendered seabed follows the authoritative height at triangle interiors and
   const geometry = createBermudaTerrainMesh(),
     p = geometry.attributes.position,
     index = geometry.index;
-  let maximumError = 0;
+  let maximumError = 0,
+    originalTriangles = 0;
   for (let i = 0; i < index.count; i += 3) {
     const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const cx = ids.reduce((sum, id) => sum + p.getX(id), 0) / 3,
+      cz = ids.reduce((sum, id) => sum + p.getZ(id), 0) / 3;
+    if (cx >= -500 && (cx > -309 || cz > -1457 || cz < -1723))
+      originalTriangles++;
     for (const weights of [
       [1 / 3, 1 / 3, 1 / 3],
       [0.6, 0.2, 0.2],
@@ -531,8 +536,13 @@ test("Rendered seabed follows the authoritative height at triangle interiors and
     }
   }
   assert.ok(maximumError < 0.3, `Terrain interpolation error ${maximumError}`);
+  // 保留旧范围的面数上限，新增西侧巢室按原密度计入总预算。
   assert.ok(
-    index.count / 3 < 270000,
+    originalTriangles < 270000,
+    `Original terrain triangles ${originalTriangles}`,
+  );
+  assert.ok(
+    index.count / 3 < (WORLD.maxX - WORLD.minX) * 270,
     `Expanded terrain triangles ${index.count / 3}`,
   );
   for (const x of [WRECK_BED.minX, -65, WRECK_BED.maxX])

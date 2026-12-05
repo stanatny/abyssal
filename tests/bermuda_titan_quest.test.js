@@ -112,6 +112,8 @@ test("Whole-sheet dynamic cover requests the actual cell AABB and unchanged quar
       },
     });
   Object.assign(quest.state, {
+    relicHeld: true,
+    sleeping: false,
     phase: "charging",
     phaseDuration: 2.5,
     remaining: 1,
@@ -222,8 +224,6 @@ test("Actual closing-arm body contacts feed normal damage without repeated notic
     phase: "cooldown",
     phaseDuration: 5,
     remaining: 1.5,
-    relicHeld: true,
-    escaping: true,
   });
   const frozen = structuredClone(quest.state);
   quest.step(5, { active: false, position: p });
@@ -291,6 +291,8 @@ test("Actual cover rejects a whole lava path, while a clear path renders and hur
   quest.step(0, { position: new T.Vector3(-40, -100, 34), playerLength: 3 });
   assert.equal(quest.state.completed, 0);
   Object.assign(quest.state, {
+    relicHeld: true,
+    sleeping: false,
     phase: "breath",
     remaining: 2,
     phaseDuration: 3,
@@ -305,6 +307,8 @@ test("Actual cover rejects a whole lava path, while a clear path renders and hur
   const clear = create(t),
     point = new T.Vector3(0, -166, -65);
   Object.assign(clear.quest.state, {
+    relicHeld: true,
+    sleeping: false,
     phase: "breath",
     remaining: 2,
     phaseDuration: 3,
@@ -418,6 +422,8 @@ test("Lava propagates from the mouth, drains after source-off and cools in the s
     geometry = stream.geometry,
     data = geometry.attributes.position.array;
   Object.assign(quest.state, {
+    relicHeld: true,
+    sleeping: false,
     phase: "charging",
     remaining: 2,
     phaseDuration: 2.5,
@@ -432,6 +438,8 @@ test("Lava propagates from the mouth, drains after source-off and cools in the s
   const targets = quest.hazards.lava.warningSheets.map((p) => p.impact);
   assert.ok(targets.length > 0);
   Object.assign(quest.state, {
+    relicHeld: true,
+    sleeping: false,
     phase: "breath",
     remaining: 2.9,
     phaseDuration: 3,
@@ -479,7 +487,8 @@ test("Lava propagates from the mouth, drains after source-off and cools in the s
   assert.equal(JSON.stringify(quest.hazards), paused);
   tick(quest, point, 3.6);
   quest.update(9, point);
-  assert.equal(quest.hazards.lava.pools.length, 0);
+  assert.equal(quest.hazards.lava.pools[0].stage, "crusting");
+  assert.equal(quest.hazards.lava.pools[0].harmful, false);
   quest.reset();
   assert.equal(quest.hazards.lava.sheets.length, 0);
   assert.equal(quest.hazards.lava.pools.length, 0);
@@ -506,14 +515,14 @@ test("A relic cradled behind and below the mouth keeps the same seal/cooldown ga
   quest.setRelicPoint([12, -116, 30]);
   const cradle = quest.records.relic.clone();
   assert.deepEqual(quest.segment, originalBeam);
-  tick(quest, far, quest.state.remaining + 2.5);
-  assert.equal(quest.state.phase, "breath");
+  tick(quest, far, quest.state.remaining);
+  assert.equal(quest.state.guardOpen, false);
   const blocked = quest.step(0, {
     position: cradle,
     previous: cradle,
     playerLength: 25,
   });
-  assert.ok(blocked.some((e) => e.kind === "relic_wait"));
+  assert.ok(blocked.some((e) => e.kind === "relic_guarded"));
   assert.equal(
     blocked.some((e) => e.kind === "breath_hit"),
     false,
@@ -794,7 +803,7 @@ test("Scene shares real active-time scheduling with escape, preserves full warni
     position: quest.records.relic,
     playerLength: 25,
   });
-  assert.equal(quest.state.escapeRemaining, 40);
+  assert.equal(quest.state.escapeRemaining, 10);
   assert.equal(quest.state.phase, "charging");
   assert.equal(quest.state.remaining, quest.state.phaseDuration);
   assert.ok(quest.state.remaining >= 2.4);
@@ -883,4 +892,43 @@ test("Portal queries receive actual previous facing and discard that orientation
   });
   assert.equal(pairs[1].previousForward, forward);
   assert.ok(pairs[1].a.equals(pairs[1].b));
+});
+
+test("sleeping volleys deliver individual warned hits without lava or repeated quest notices", (t) => {
+  const { quest, damages, notices } = create(t, { inLair: () => true });
+  const ahead = new T.Vector3(0, -100, -25);
+  const events = tick(quest, ahead, 36);
+  assert.ok(events.some((e) => e.kind === "sleep_snore"));
+  const filtered = events.filter((e) =>
+    [
+      "sleep_fireball_warning",
+      "sleep_fireball_launched",
+      "sleep_fireball_hit",
+    ].includes(e.kind),
+  );
+  const hits = filtered.filter((e) => e.kind === "sleep_fireball_hit");
+  assert.ok(hits.length >= 2);
+  let last = -1;
+  for (const phase of [
+    "sleep_fireball_warning",
+    "sleep_fireball_launched",
+    "sleep_fireball_hit",
+  ]) {
+    const index = filtered.findIndex((e) => e.kind === phase);
+    assert.ok(index > last);
+    last = index;
+  }
+  assert.deepEqual(
+    damages,
+    hits.map(() => [20, "sleep_fireball_hit"]),
+  );
+  assert.equal(quest.hazards.lava.pools.length, 0);
+  assert.equal(quest.state.relicHeld, false);
+  assert.ok(notices.every((e) => !e.kind.startsWith("sleep_")));
+  quest.reset({ seed: 1 });
+  assert.equal(quest.sleepingBreath.phase, "idle");
+  assert.equal(
+    quest.root.getObjectByName("titan_sleeping_breath").visible,
+    false,
+  );
 });

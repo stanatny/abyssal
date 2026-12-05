@@ -94,7 +94,7 @@ test("the guide's full and regional catalogs agree with actual species and lord 
   const catalog = buildOceanCatalog();
   assert.equal(
     catalog.length,
-    191 + REGIONAL_RARES.length + PENGLAI_TRANSFORMATION_FORMS.length,
+    192 + REGIONAL_RARES.length + PENGLAI_TRANSFORMATION_FORMS.length,
   );
   assert.equal(
     catalog.filter((e) =>
@@ -102,7 +102,7 @@ test("the guide's full and regional catalogs agree with actual species and lord 
         (id) => id !== "europa" && id !== "penglai" && id !== "odyssey",
       ),
     ).length,
-    113 +
+    114 +
       REGIONAL_RARES.filter(
         (s) => !["europa", "penglai", "odyssey"].includes(s.regionId),
       ).length,
@@ -134,6 +134,7 @@ test("the guide's full and regional catalogs agree with actual species and lord 
       [
         ...region.bossKinds,
         ...(region.id === "amazon" ? ["ipupiara"] : []),
+        ...(region.id === "bermuda" ? ["bermuda_caldera_titan"] : []),
       ].sort(),
     );
     for (const kind of [
@@ -164,7 +165,10 @@ test("the guide's full and regional catalogs agree with actual species and lord 
   for (const entry of catalog.filter((entry) =>
     ATLANTIS_SPECIES.some((species) => species.kind === entry.kind),
   ))
-    assert.deepEqual(entry.regionIds, ["atlantis"]);
+    assert.deepEqual(
+      entry.regionIds,
+      entry.kind === "ichthyosaur" ? ["atlantis", "bermuda"] : ["atlantis"],
+    );
   assert.deepEqual(catalog.find((entry) => entry.kind === "kraken").regionIds, [
     "hawaii",
     "atlantis",
@@ -282,7 +286,7 @@ test("region, category, and bilingual searches compose without hiding the full a
       );
       assert.equal(
         filterOceanCatalog(catalog, { category: "lord" }).length,
-        BOSS_SPECIES.length + 1,
+        BOSS_SPECIES.length + 2,
       );
     }
   } finally {

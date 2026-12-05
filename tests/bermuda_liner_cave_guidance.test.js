@@ -124,9 +124,10 @@ test("Every actual film triangle stays on the rendered floor and outside the lin
   console.log(JSON.stringify({ filmTriangles: checked, minimum, maximum }));
 });
 
-test("The accepted single-entrance and joined-den cave retains its exact solids and shell snapshot", () => {
+test("The guide film contributes no solid surface and the two untouched caves retain their precise solids and shell", () => {
   // 当前已验收的单入口、接枝巢室与洞口照明基线；贴膜仍不得生成实体或海床。
-  assert.equal(ocean.caves.colliders.length, 34956);
+  const unaffected = (row) =>
+    row.id.startsWith("luminous_grotto") || row.id.startsWith("fossil_passage");
   assert.ok(
     ocean.caves.colliders.every(
       (contact) => !contact.id.includes("approach_film"),
@@ -134,24 +135,26 @@ test("The accepted single-entrance and joined-den cave retains its exact solids 
   );
   assert.notEqual(merged.userData.terrainContact, true);
   assertNumericReference(
-    normalizeColliderReference(ocean.caves.colliders),
-    reference.caves.contacts,
+    normalizeColliderReference(ocean.caves.colliders).filter(unaffected),
+    reference.caves.contacts.filter(unaffected),
     {
       label: "Every accepted cave collider, identity, order and full transform",
       toleranceFor: bermudaGeometryTolerance,
     },
   );
-  const shells = ocean.caves.records.map((row) => ({
+  const shells = ocean.caves.records.filter(unaffected).map((row) => ({
     id: row.id,
     positions: Array.from(row.shell.geometry.attributes.position.array),
     index: Array.from(row.shell.geometry.index.array),
   }));
   assert.deepEqual(
     shells.map(({ id, index }) => ({ id, index })),
-    reference.caves.shells.map(({ id, index }) => ({ id, index })),
+    reference.caves.shells
+      .filter(unaffected)
+      .map(({ id, index }) => ({ id, index })),
     "Every shell identity, order and triangle index remains exact",
   );
-  assertNumericReference(shells, reference.caves.shells, {
+  assertNumericReference(shells, reference.caves.shells.filter(unaffected), {
     label: "Every accepted cave shell vertex and face",
     toleranceFor: bermudaGeometryTolerance,
   });

@@ -64,3 +64,30 @@ test("The six pickup candidates are actual crystal tips and per-crystal closest 
   }
   assert.equal(asset.getPickupSurfacePoints(intake, reuse).length, 0);
 });
+
+test("The carried heart follows the avatar after pickup and leaves it on reset or disposal", () => {
+  const heart = createBermudaTitanRelic();
+  const avatar = new T.Group();
+  const world = new T.Group();
+  world.add(avatar, heart.root);
+  heart.showCarriedBy(avatar, 0.36);
+  const carried = avatar.getObjectByName("carried_amber_heart");
+  assert.equal(carried.geometry, heart.root.children[0].geometry);
+  avatar.scale.setScalar(25);
+  world.updateMatrixWorld(true);
+  const carriedSize = new T.Box3()
+    .setFromObject(carried)
+    .getSize(new T.Vector3());
+  assert.ok(carriedSize.x > 0.5 && carriedSize.x < 25 * 0.05);
+  avatar.position.set(8, 4, 12);
+  avatar.rotation.y = Math.PI;
+  const tip = carried.getWorldPosition(new T.Vector3());
+  assert.ok(tip.z < avatar.position.z);
+  assert.equal(heart.root.position.length(), 0);
+  heart.clearCarrier();
+  assert.equal(carried.parent, null);
+  heart.showCarriedBy(avatar, -0.36);
+  assert.ok(carried.getWorldPosition(tip).z > avatar.position.z);
+  heart.dispose();
+  assert.equal(carried.parent, null);
+});

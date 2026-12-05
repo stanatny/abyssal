@@ -1,19 +1,23 @@
 import * as THREE from "three";
+import { createTitanFloodVisual } from "./bermuda_titan_flood_visual.js";
 import { acquireBermudaGeologyAsset } from "./bermuda_geology_asset.js";
+import { BERMUDA_TITAN_HAZARDS } from "./bermuda_titan_hazards.js";
 import { acquireBermudaLavaHfMaterial } from "./bermuda_lava_hf_material.js";
 
 /** 任务提供经过完整实体检查的世界熔流；画面不再另算几根独立射线。 */
 export const BERMUDA_TITAN_HAZARD_LIMITS = Object.freeze({
   paths: 3,
   segments: 12,
-  rocks: 6,
+  rocks: BERMUDA_TITAN_HAZARDS.maxRocks,
+  terminalRocks: 6,
   radialSegments: 12,
   drawCalls: 6,
 });
 
 const L = BERMUDA_TITAN_HAZARD_LIMITS,
   MAX_POINTS = L.segments + 1,
-  MAX_VISUAL_POINTS = MAX_POINTS * 7,
+  // A rounded path uses one first point, seven per interior elbow and three at the last span.
+  MAX_VISUAL_POINTS = 1 + (MAX_POINTS - 2) * 7 + 3,
   MAX_RINGS = MAX_VISUAL_POINTS + 4,
   STRIDE = L.radialSegments + 1,
   MAX_VERTICES = L.paths * (MAX_RINGS * STRIDE + 2),
@@ -24,7 +28,20 @@ const L = BERMUDA_TITAN_HAZARD_LIMITS,
   IMPACT_INDICES = IMPACT_RADIAL * 6 + 4 * IMPACT_RADIAL * 6,
   IMPACT_RING_RADII = [0.28, 0.6, 0.88, 1, 1, 1],
   TERMINAL_RING_RADII = [0.28, 0.5, 0.78, 0.96, 0.96, 1],
-  STEAM_INSTANCES = L.paths * 3 + L.rocks,
+  POOL_ROWS = 7,
+  POOL_COLUMNS = BERMUDA_TITAN_HAZARDS.sheetColumns,
+  POOL_PERIMETER = 2 * (POOL_ROWS + POOL_COLUMNS) - 4,
+  poolLimit = BERMUDA_TITAN_HAZARDS.maxPools,
+  impactVertexCapacity = Math.max(
+    L.paths * IMPACT_VERTICES,
+    poolLimit * (2 * POOL_ROWS * POOL_COLUMNS + 2 * (POOL_PERIMETER + 1)),
+  ),
+  impactIndexCapacity = Math.max(
+    L.paths * IMPACT_INDICES,
+    poolLimit *
+      (12 * (POOL_ROWS - 1) * (POOL_COLUMNS - 1) + 6 * POOL_PERIMETER),
+  ),
+  STEAM_INSTANCES = L.paths * 12 + poolLimit * 7 + L.rocks,
   UP = new THREE.Vector3(0, 1, 0),
   FRONT = new THREE.Vector3(0, 0, 1);
 
@@ -68,7 +85,9 @@ const instanceVertex = `
     }
     vec4 mvPosition=viewMatrix*world;
     vHazardUv=uv;vLife=aLife;vKind=aKind;vSeed=aSeed;vHazardWorld=world.xyz;
-    vHazardNormal=normalize(normalMatrix*mat3(instanceMatrix)*normal);vHazardView=-mvPosition.xyz;
+    mat3 basis=mat3(instanceMatrix);
+    vec3 scaleSq=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+    vHazardNormal=normalize(normalMatrix*basis*(normal/max(scaleSq,vec3(.0001))));vHazardView=-mvPosition.xyz;
     gl_Position=projectionMatrix*mvPosition;
     #include <fog_vertex>
   }`;
@@ -103,6 +122,23 @@ function instanceMaterial(clock, motion, steam = false) {
           float density=hotNoise(vHazardWorld*.24+vec3(0.,-uClock*.7*uMotion,0.));
           color=mix(vec3(.13,.17,.17),vec3(.42,.40,.32),vKind*.3);
           alpha=pow(facing,1.7)*(.07+.09*density)*vLife;
+          if(vKind>2.5 && vKind<3.5){
+            float curl=hotNoise(vHazardWorld*.52+vec3(vSeed*12.,-uClock*.9*uMotion,0.));
+            float tendrils=hotNoise(vHazardWorld*1.15+vec3(curl*2.,-uClock*.32*uMotion,vSeed*7.));
+            float vapor=smoothstep(.31,.81,.43*density+.4*curl+.17*tendrils);
+            color=mix(vec3(.18,.30,.32),vec3(.78,.84,.79),vapor);
+            alpha=pow(facing,1.45)*vapor*(.17+.35*curl)*vLife;
+          }else if(vKind>4.5){
+            float rim=pow(1.-facing,2.7);
+            float glint=pow(max(0.,dot(normalize(vHazardNormal),normalize(vec3(-.4,.7,.55)))),10.);
+            color=mix(vec3(.26,.45,.45),vec3(.83,.89,.81),glint);
+            alpha=(.02+.57*rim+.33*glint)*vLife;
+          }else if(vKind>3.5){
+            float skin=hotNoise(vHazardWorld*.9+vec3(vSeed*13.,0.,vSeed*3.));
+            float crack=smoothstep(.32,.72,skin)*vLife;
+            color=mix(vec3(.12,.035,.01),vec3(1.22,.24,.014),crack);
+            alpha=smoothstep(.035,.28,vLife)*(.7+.27*facing);
+          }
         `
             : `
           float outer=(1.-smoothstep(.94,1.,r))*smoothstep(.82,.88,r);
@@ -186,12 +222,12 @@ export function createBermudaTitanHazardVisuals(parent) {
     molten = lavaStream.material,
     stream = new THREE.Mesh(streamGeometry, molten),
     impactGeometry = keep(new THREE.BufferGeometry()),
-    impactPositions = new Float32Array(L.paths * IMPACT_VERTICES * 3),
+    impactPositions = new Float32Array(impactVertexCapacity * 3),
     impactNormals = new Float32Array(impactPositions.length),
-    impactUvs = new Float32Array(L.paths * IMPACT_VERTICES * 2),
-    impactIndices = new Uint16Array(L.paths * IMPACT_INDICES),
-    impactThermals = new Float32Array(L.paths * IMPACT_VERTICES * 2),
-    impactExposure = new Uint8Array(L.paths * IMPACT_VERTICES),
+    impactUvs = new Float32Array(impactVertexCapacity * 2),
+    impactIndices = new Uint16Array(impactIndexCapacity),
+    impactThermals = new Float32Array(impactVertexCapacity * 2),
+    impactExposure = new Uint8Array(impactVertexCapacity),
     impacts = new THREE.Mesh(impactGeometry, lavaPool.material),
     discsGeometry = keep(
       instanceAttributes(new THREE.CircleGeometry(1, 52), L.paths + L.rocks),
@@ -216,6 +252,9 @@ export function createBermudaTitanHazardVisuals(parent) {
       L.rocks,
     ),
     chargeGeometry = keep(new THREE.SphereGeometry(1, 20, 12)),
+    gulletGeometry = keep(new THREE.CylinderGeometry(1, 1, 1, 10, 8, true)),
+    gulletCurve = new THREE.CubicBezierCurve3(),
+    gulletCenter = new THREE.Vector3(),
     charge = new THREE.Mesh(chargeGeometry, molten);
   stream.name = "titan_complete_molten_salvo";
   stream.userData.pathRanges = Array.from({ length: L.paths }, () => ({
@@ -223,7 +262,7 @@ export function createBermudaTitanHazardVisuals(parent) {
     vertexCount: 0,
   }));
   impacts.name = "titan_four_metre_molten_impact_crowns";
-  impacts.userData.poolRanges = Array.from({ length: 2 }, () => ({
+  impacts.userData.poolRanges = Array.from({ length: poolLimit }, () => ({
     active: false,
     firstVertex: 0,
     vertexCount: 0,
@@ -374,7 +413,12 @@ export function createBermudaTitanHazardVisuals(parent) {
       impactIndices.byteLength +
       impactThermals.byteLength +
       streamExposure.byteLength +
-      impactExposure.byteLength,
+      impactExposure.byteLength +
+      gulletGeometry.index.array.byteLength +
+      Object.values(gulletGeometry.attributes).reduce(
+        (n, a) => n + a.array.byteLength,
+        0,
+      ),
     rockTriangles: rockAsset.geometry.index.count / 3,
   };
 
@@ -772,6 +816,7 @@ export function createBermudaTitanHazardVisuals(parent) {
     range.firstVertex = start;
     range.vertexCount = sheet.vertices.length;
     range.sheet = true;
+    let lateralSpan = 0;
     for (let i = 0; i < sheet.vertices.length; i++) {
       const p = sheet.vertices[i],
         row = Math.floor((i % (sheet.rows * sheet.columns)) / sheet.columns),
@@ -783,6 +828,13 @@ export function createBermudaTitanHazardVisuals(parent) {
             p.y - sheet.vertices[column].y,
             p.z - sheet.vertices[column].z,
           );
+      if (column === 0) {
+        const farEdge = sheet.vertices[i + sheet.columns - 1];
+        lateralSpan = Math.max(
+          0.35,
+          Math.hypot(farEdge.x - p.x, farEdge.y - p.y, farEdge.z - p.z) * 0.055,
+        );
+      }
       addVertex(
         p.x,
         p.y,
@@ -790,7 +842,7 @@ export function createBermudaTitanHazardVisuals(parent) {
         0,
         1,
         0,
-        (column / (sheet.columns - 1)) * Math.max(1, sheet.width * 0.035),
+        (column / (sheet.columns - 1) - 0.5) * lateralSpan,
         distance * 0.14,
       );
       // 下表皮是新鲜熔融截面，保留HF纹理但不成为背光的纯黑平板。
@@ -817,7 +869,112 @@ export function createBermudaTitanHazardVisuals(parent) {
     vertexCount = start + range.skinVertexCount;
     indexCount += sheet.boundary.length;
   }
-  function muzzleMesh(sheet) {
+  // Follow real, already discharged sections. Surface globules pinch off at
+  // the edges while vapor rises independently through the surrounding water.
+  function shedSurfaceDrops(sheet, count, reducedMotion) {
+    if (!sheet.flow || !sheet.rowParameters || sheet.columns < 3) return count;
+    const rows = sheet.rowParameters,
+      columns = sheet.columns;
+    const seed = seedOf(sheet.siteId ?? sheet.id);
+    const time = clock.value * (reducedMotion ? 0.14 : 0.9);
+    for (let i = 0; i < 9; i++) {
+      const cycle = (time * (0.69 + (i % 3) * 0.05) + seed + i * 0.618034) % 1;
+      const travel = 1.3 + cycle * 10.5;
+      if (travel <= rows[0] || travel >= rows[rows.length - 1]) continue;
+      const end = rows.findIndex((row) => row >= travel);
+      const mix = (travel - rows[end - 1]) / (rows[end] - rows[end - 1]);
+      const edge = (i % 2) * (columns - 1);
+      const index = (end - 1) * columns + edge;
+      const rowStart = sheet.vertices[index],
+        rowEnd = sheet.vertices[index + columns];
+      next.copy(rowStart).lerp(rowEnd, mix);
+      closest
+        .copy(sheet.vertices[index - edge + Math.floor(columns / 2)])
+        .lerp(
+          sheet.vertices[index - edge + Math.floor(columns / 2) + columns],
+          mix,
+        );
+      right.copy(next).sub(closest);
+      right.y = 0;
+      right.normalize();
+      const pulse = Math.sin(Math.PI * cycle);
+      const life =
+        Math.min(1, (travel - rows[0]) * 1.5, (rows.at(-1) - travel) * 1.5) *
+        pulse;
+      const vapor = i % 3 === 0;
+      next.addScaledVector(
+        right,
+        (vapor ? 0.8 : 0.32) + cycle * (vapor ? 3.7 : 1.5),
+      );
+      next.y += vapor ? 0.7 + cycle * 6 : -cycle * cycle * 1.8;
+      tangent.copy(rowEnd).sub(rowStart).normalize();
+      instance(
+        steam,
+        count++,
+        next,
+        vapor ? 0.9 + cycle * 2.8 : 0.32 + pulse * 0.67,
+        vapor ? UP : tangent,
+        vapor ? 3 : 4,
+        life,
+        seed + i * 0.17,
+        vapor ? 1.3 : 1.65 - 0.55 * cycle,
+      );
+    }
+    return count;
+  }
+  // Render the liquid inside the moving jaws up to the first collision-tested section.
+  // It only exists while that section is actually discharging.
+  function fillGullet(throat, exit, direction, halfWidth, halfHeight) {
+    const distance = exit.distanceTo(throat);
+    gulletCurve.v0.copy(throat);
+    gulletCurve.v1.copy(throat).lerp(exit, 0.4);
+    gulletCurve.v1.y += distance * 0.035;
+    gulletCurve.v2.copy(exit).addScaledVector(direction, -distance * 0.17);
+    gulletCurve.v3.copy(exit).addScaledVector(direction, 0.7);
+    const {
+      position: vertices,
+      normal: normals,
+      uv,
+    } = gulletGeometry.attributes;
+    const phase = clock.value * motion.value * 6;
+    let i = 0;
+    for (let row = 0; row <= 8; row++) {
+      const t = row / 8,
+        taper = 1 - t * t * (3 - 2 * t);
+      gulletCurve.getPoint(t, gulletCenter).sub(throat);
+      gulletCurve.getTangent(t, tangent);
+      right.crossVectors(UP, tangent).normalize();
+      up.crossVectors(tangent, right).normalize();
+      for (let column = 0; column <= 10; column++, i++) {
+        const turn = column / 10,
+          angle = turn * Math.PI * 2;
+        // The bolus fills the jaw opening sideways. Its pressure rolls travel
+        // towards the lips while the seam follows the real outlet ellipse.
+        const crest = 1 + taper * 0.09 * Math.sin(phase - 7 * t + 2 * angle);
+        const rx = halfWidth * (1 - 0.23 * taper) * crest;
+        const ry = (halfHeight + (0.65 + halfHeight * 0.18) * taper) * crest;
+        next
+          .copy(gulletCenter)
+          .addScaledVector(right, rx * Math.cos(angle))
+          .addScaledVector(up, -ry * Math.sin(angle));
+        normal
+          .copy(right)
+          .multiplyScalar(Math.cos(angle) / rx)
+          .addScaledVector(up, -Math.sin(angle) / ry)
+          .normalize();
+        vertices.setXYZ(i, next.x, next.y, next.z);
+        normals.setXYZ(i, normal.x, normal.y, normal.z);
+        uv.setXY(i, turn, (t - 1) * distance * 0.14);
+      }
+    }
+    vertices.needsUpdate = normals.needsUpdate = uv.needsUpdate = true;
+    charge.geometry = gulletGeometry;
+    charge.position.copy(throat);
+    charge.scale.setScalar(1);
+    charge.quaternion.identity();
+    charge.visible = true;
+  }
+  function muzzleMesh(sheet, throat) {
     if (!sheet.flow?.connectedToMouth || sheet.rows < 2) return;
     const n = sheet.rows * sheet.columns,
       middle = Math.floor((sheet.columns - 1) / 2),
@@ -836,6 +993,20 @@ export function createBermudaTitanHazardVisuals(parent) {
     const length = Math.min(3.5, tangent.length());
     if (length < 0.03) return;
     tangent.normalize();
+    if (throat && finite(throat) && position.distanceToSquared(throat) > 1) {
+      fillGullet(
+        throat,
+        position,
+        tangent,
+        Math.hypot(
+          sheet.vertices[0].x - sheet.vertices[sheet.columns - 1].x,
+          sheet.vertices[0].z - sheet.vertices[sheet.columns - 1].z,
+        ) * 0.5,
+        Math.abs(b.y - a.y) * 0.5,
+      );
+      return;
+    }
+    charge.geometry = chargeGeometry;
     right
       .crossVectors(Math.abs(tangent.y) > 0.94 ? FRONT : UP, tangent)
       .normalize();
@@ -859,8 +1030,7 @@ export function createBermudaTitanHazardVisuals(parent) {
       !field?.vertices?.length ||
       !field.vertices.every(finite) ||
       !field.boundary?.length ||
-      opacity <= 0 ||
-      temperature <= 0
+      opacity <= 0
     )
       return null;
     const added =
@@ -878,7 +1048,7 @@ export function createBermudaTitanHazardVisuals(parent) {
         impactPositions[index * 3 + 2] = p.z;
         impactUvs[index * 2] = u;
         impactUvs[index * 2 + 1] = v;
-        impactThermals[index * 2] = temperature;
+        impactThermals[index * 2] = clamp01(pool.incandescence ?? temperature);
         impactThermals[index * 2 + 1] = opacity;
         impactExposure[index] = cut;
       };
@@ -894,13 +1064,18 @@ export function createBermudaTitanHazardVisuals(parent) {
       harmful: pool.harmful === true,
     });
     for (let i = 0; i < field.vertices.length; i++) {
-      const p = field.vertices[i];
+      const p = field.vertices[i],
+        column = i % field.columns,
+        row = Math.floor(i / field.columns) % field.rows,
+        depth =
+          (1 - ((2 * column) / (field.columns - 1) - 1) ** 2) *
+          (1 - ((2 * row) / (field.rows - 1) - 1) ** 2);
       writeVertex(
         vertexStart + i,
         p,
         p.x * 0.1 + seed,
         p.z * 0.1 + seed * 0.7,
-        0,
+        Math.round(255 * Math.sqrt(depth)),
       );
     }
     range.skinVertexCount = fieldSkin(
@@ -911,7 +1086,7 @@ export function createBermudaTitanHazardVisuals(parent) {
       (index, value) => {
         impactIndices[index] = value;
       },
-      () => 90,
+      () => 0,
     );
     return { vertices: range.skinVertexCount, indices: field.boundary.length };
   }
@@ -1037,7 +1212,11 @@ export function createBermudaTitanHazardVisuals(parent) {
     for (const name of ["aKind", "aLife", "aSeed"])
       mesh.geometry.attributes[name].needsUpdate = true;
   }
+  const baseBufferBytes = stats.bufferBytes;
+  let floodVisual = null;
   function clear() {
+    if (floodVisual) floodVisual.mesh.visible = false;
+    stats.floodTriangles = 0;
     stream.visible = charge.visible = impacts.visible = false;
     streamGeometry.setDrawRange(0, 0);
     impactGeometry.setDrawRange(0, 0);
@@ -1073,7 +1252,7 @@ export function createBermudaTitanHazardVisuals(parent) {
             lavaResidue.prepare(options),
           ]).then((results) => results.every(Boolean));
     },
-    update(snapshot, { reducedMotion = false } = {}) {
+    update(snapshot, { reducedMotion = false, throat = null } = {}) {
       if (disposed) return;
       clear();
       restoreImpactIndices();
@@ -1093,6 +1272,15 @@ export function createBermudaTitanHazardVisuals(parent) {
             : (lava?.sheets ?? lava?.paths ?? []),
         poolRows = terminal ? [] : (lava?.pools ?? []),
         rockRows = snapshot?.rocks || [];
+      if (lava?.flood?.patches?.length) {
+        floodVisual ??= createTitanFloodVisual(root, lavaResidue.material);
+        floodVisual.update(lava.flood);
+        stats.bufferBytes = baseBufferBytes + (floodVisual.bufferBytes ?? 0);
+        stats.maxDrawCalls = L.drawCalls + 1;
+        stats.floodTriangles = floodVisual.mesh.visible
+          ? floodVisual.mesh.geometry.drawRange.count / 3
+          : 0;
+      }
       if (paths.length) {
         cachedPaths = 0;
         for (const path of paths.slice(0, L.paths)) {
@@ -1161,7 +1349,8 @@ export function createBermudaTitanHazardVisuals(parent) {
           const sheet = paths[i];
           if (active) {
             sheetMesh(sheet, i);
-            muzzleMesh(sheet);
+            muzzleMesh(sheet, throat);
+            steamCount = shedSurfaceDrops(sheet, steamCount, reducedMotion);
             for (const column of sheet.flow ? [] : [1, 5, 9]) {
               next.copy(
                 sheet.vertices[(sheet.rows - 1) * sheet.columns + column],
@@ -1233,32 +1422,41 @@ export function createBermudaTitanHazardVisuals(parent) {
           }
         }
       }
-      for (const pool of poolRows.slice(0, 2)) {
+      for (const pool of poolRows.slice(0, poolLimit)) {
         const added = poolMesh(pool, poolVertices, poolIndices, poolCount);
         if (!added) continue;
         poolVertices += added.vertices;
         poolIndices += added.indices;
         poolCount++;
+        if (pool.temperature < 0.09) continue;
         const field = pool.geometry;
-        for (const column of [
-          1,
-          Math.floor(field.columns / 2),
-          field.columns - 2,
-        ]) {
-          if (steamCount >= STEAM_INSTANCES) break;
-          const index = (field.rows - 1) * field.columns + column;
+        for (let i = 0; i < 7; i++) {
+          const vapor = i < 3;
+          const column = Math.round(
+            (0.12 + 0.76 * ((i * 0.527 + 0.2) % 1)) * (field.columns - 1),
+          );
+          const row = Math.round(
+            (0.18 + 0.62 * ((i * 0.365 + 0.1) % 1)) * (field.rows - 1),
+          );
+          const index = row * field.columns + column;
+          const seed = seedOf(pool.id) + i * 0.357;
+          const rise = reducedMotion
+            ? 0.4
+            : (clock.value * (vapor ? 0.42 : 0.77) + seed) % 1;
+          const exposure = Math.sin(Math.PI * rise);
           next.copy(field.vertices[index]);
-          next.y += Math.max(0.25, pool.temperature * 2);
+          next.x += Math.sin(seed * 8.2 + rise * 4) * rise * 1.7;
+          next.y += 0.65 + rise * (vapor ? 6.5 : 4.1);
           instance(
             steam,
             steamCount++,
             next,
-            2.2,
+            vapor ? 0.9 + (1.9 + pool.temperature) * rise : 0.16 + 0.36 * rise,
             UP,
-            1,
-            clamp01(pool.opacity) * clamp01(pool.temperature) * 0.38,
-            seedOf(pool.id) + column * 0.1,
-            1.3,
+            vapor ? 3 : 5,
+            clamp01(pool.opacity) * clamp01(pool.temperature) * exposure,
+            seed,
+            vapor ? 1.25 + 0.7 * rise : 0.85 + 0.28 * Math.sin(rise * 7 + seed),
           );
         }
       }
@@ -1267,7 +1465,9 @@ export function createBermudaTitanHazardVisuals(parent) {
         impacts.material = lavaResidue.material;
       }
       if (warning && count) {
+        charge.geometry = chargeGeometry;
         charge.position.copy(paths[0].points[0]);
+        if (throat && finite(throat)) charge.position.lerp(throat, 0.65);
         charge.scale.setScalar(
           Math.min(
             1.35,
@@ -1346,29 +1546,31 @@ export function createBermudaTitanHazardVisuals(parent) {
         finite(final.ground) &&
         finite(final.roof)
       ) {
-        terminalPool.impact.copy(final.ground);
-        terminalPool.progress = terminalProgress;
-        terminalPool.impactHeight =
-          Math.max(0.5, final.center.y - final.ground.y + 7) *
-          (0.05 + 0.95 * terminalProgress);
-        impactMesh(terminalPool, 0, reducedMotion);
-        impactCount = 1;
-        next.copy(final.ground);
-        next.y += terminalPool.impactHeight * 0.7;
-        instance(
-          steam,
-          steamCount++,
-          next,
-          10,
-          UP,
-          1,
-          1,
-          terminalPool.seed,
-          Math.max(1, terminalPool.impactHeight / 12),
-        );
-        for (let i = 0; i < L.rocks; i++) {
+        if (!lava?.flood) {
+          terminalPool.impact.copy(final.ground);
+          terminalPool.progress = terminalProgress;
+          terminalPool.impactHeight =
+            Math.max(0.5, final.center.y - final.ground.y + 7) *
+            (0.05 + 0.95 * terminalProgress);
+          impactMesh(terminalPool, 0, reducedMotion);
+          impactCount = 1;
+          next.copy(final.ground);
+          next.y += terminalPool.impactHeight * 0.7;
+          instance(
+            steam,
+            steamCount++,
+            next,
+            10,
+            UP,
+            1,
+            1,
+            terminalPool.seed,
+            Math.max(1, terminalPool.impactHeight / 12),
+          );
+        }
+        for (let i = 0; i < L.terminalRocks; i++) {
           const seed = (i * 0.61803398875 + 0.17) % 1,
-            angle = (i / L.rocks) * Math.PI * 2,
+            angle = (i / L.terminalRocks) * Math.PI * 2,
             radius = 2.3 + seed * 0.5,
             travel = clamp01(terminalProgress * (1.1 + seed * 0.25));
           position.set(
@@ -1450,6 +1652,7 @@ export function createBermudaTitanHazardVisuals(parent) {
       if (disposed) return;
       disposed = true;
       root.removeFromParent();
+      floodVisual?.dispose();
       for (const mesh of [discs, steam, rocks]) mesh.dispose();
       for (const resource of owned) resource.dispose();
       rockAsset.release();

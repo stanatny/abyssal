@@ -1,3 +1,5 @@
+import { restoreBermudaGrowthBaseline } from "./helpers/bermuda_growth_baseline.js";
+import { beforeBermudaCaldera } from "./helpers/bermuda_caldera_ecology_baseline.js";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { restoreBermudaLordHomeBaseline } from "./helpers/bermuda_lord_ecology_baseline.js";
@@ -38,11 +40,13 @@ function world() {
 test("Twenty-four tuna and two adult meals append to the exact original 790 animals", () => {
   assert.equal(
     roster.reduce((n, s) => n + s.population, 0),
-    1082,
+    1168,
   );
-  assert.equal(roster.find((s) => s.kind === "tuna").population, 344);
+  assert.equal(roster.find((s) => s.kind === "tuna").population, 368);
   assert.equal(roster.find((s) => s.kind === "megalodon").population, 16);
-  const normalized = restoreBermudaLordHomeBaseline(roster).map((s) => {
+  const normalized = restoreBermudaLordHomeBaseline(
+    beforeBermudaCaldera(restoreBermudaGrowthBaseline(roster)),
+  ).map((s) => {
     const copy = { ...s };
     delete copy.bermudaTitanEscapeFoodRevision;
     if (s.kind === "tuna") {

@@ -302,3 +302,33 @@ test("Failed shared decode keeps an immediate bounded fallback without deferred 
   assert.equal(created.length, 1);
   assert.equal(audio.titanAwaken(), false);
 });
+
+test("A sleeping snore is distance-scaled, non-overlapping and cut by pause, mute, region exit or the wake roar", () => {
+  const { audio, created } = fixture();
+  assert.equal(audio.titanSnore(0), false);
+  assert.equal(audio.titanSnore(0.5), true);
+  assert.equal(audio.titanSnore(1), false);
+  assert.equal(audio.titanSnoreAudio.gain.gain.value, 0.22);
+  const sound = audio.titanSnoreAudio.buffer;
+  audio.setPaused(true);
+  assert.ok(created[0].stops.includes(0.035));
+  assert.equal(audio.titanSnore(1), false);
+  audio.setPaused(false);
+  assert.equal(created.length, 1);
+  assert.equal(audio.titanSnore(0.7), true);
+  assert.equal(audio.titanSnoreAudio.buffer, sound);
+  audio.toggle();
+  assert.equal(audio.titanSnore(1), false);
+  audio.toggle();
+  assert.equal(audio.titanSnore(0.7), true);
+  audio.reset();
+  assert.equal(audio.titanSnoreAudio.source, null);
+  assert.equal(audio.titanSnore(1), true);
+  assert.equal(audio.titanAwaken(), true);
+  assert.equal(audio.titanSnoreAudio.source, null);
+  audio.reset();
+  assert.equal(audio.titanSnore(1), true);
+  audio.setRegion("hawaii");
+  assert.equal(audio.titanSnoreAudio.source, null);
+  assert.equal(audio.titanSnore(0.7), false);
+});

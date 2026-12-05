@@ -47,7 +47,7 @@ function world() {
 test("The titan quest retains four original guards and explicitly adds two Ichthyotitan lair guards", () => {
   assert.equal(
     roster.reduce((n, s) => n + s.population, 0),
-    1082,
+    1168,
   );
   assert.equal(guard.population, 6);
   assert.deepEqual(

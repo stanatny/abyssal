@@ -64,6 +64,8 @@ test("Bermuda retains three shader light slots while exact selected sources fade
         completed: 3,
         barrierOpen: true,
         phase,
+        relicHeld: true,
+        sleeping: false,
         phaseDuration: phase === "charging" ? 2.5 : 3,
         remaining: phase === "charging" ? 1.25 : 1.5,
       });

@@ -374,7 +374,11 @@ test("Actual cave shell contacts stop a 32 m full body at roofs and side walls a
             .clone()
             .addScaledVector(
               direction,
-              side === 0 ? frame.ceilingY - inside.y + 25 : record.width,
+              side === 0
+                ? frame.ceilingY - inside.y + 25
+                : record.annex && side < 0
+                  ? inside.x - record.annex.westX + 25
+                  : record.width,
             );
         // 用正常游动的小步首次触墙，不能把一次三百米请求沿整面斜墙滑到旧礁门后再直线返回。
         const steps = Math.ceil(inside.distanceTo(target));

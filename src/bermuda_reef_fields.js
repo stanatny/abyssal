@@ -145,7 +145,9 @@ export function createBermudaReefFields(parent, { heightAt }) {
             : i === 2
               ? [-155, -1450]
               : null
-          : null;
+          : field.id === "southern_cargo_garden" && i === 0
+            ? [-405, -1422]
+            : null;
       add({
         id: `${field.id}_${kind}_${i}`,
         fieldId: field.id,

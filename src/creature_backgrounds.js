@@ -754,6 +754,12 @@ add(
   "Mapinguari is a creature of Amazonian forest folklore. Its appearance varies across tellings. The guardian in this flooded forest follows the image of a long-clawed creature with a mouth in its belly.",
 );
 add(
+  "bermuda_caldera_titan",
+  "背景故事",
+  "探险队最初把洞底那排黑色尖峰画成了山脊。第二次测绘时，山脊比上一次高出了一截。测绘员熄了灯，等下一声闷响过去，才看清那些尖峰正随呼吸起伏。",
+  "The first survey marked a row of black peaks on the cavern floor as a ridge. On the next pass the ridge stood higher. The surveyor doused her lamp and waited through another low rumble. The peaks rose and fell with each breath.",
+);
+add(
   "ipupiara",
   "神话传说",
   "伊皮乌拉是巴西民间故事中的凶恶水怪。不同版本的外形并不一致：有的把人形上身与鱼尾结合，长着海牛般宽大的头颅、突出的尖齿和带刺的尾巴。",

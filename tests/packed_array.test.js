@@ -14,13 +14,33 @@ const types = {
   farIndex: Uint16Array,
   farNormal: Int16Array,
 };
+// 巨兽刚体部件采用独立的打包布局，不能沿用旧模型的法线类型。
+// 生成扫描部件使用 Uint16 UV，手工口腔骨架使用 Float32 UV。
+const rigidPartTypes = {
+  pos: Int16Array,
+  normal: Int8Array,
+  color: Uint8Array,
+  near: Uint16Array,
+  far: Uint16Array,
+  sourcePos: Uint16Array,
+  sourceNormal: Int8Array,
+  sourceColor: Uint8Array,
+  signals: Int8Array,
+};
 const folder = new URL("../src/assets/models/", import.meta.url);
 const inputs = [];
 function visit(value, path) {
   if (!value || typeof value !== "object") return;
+  const layout =
+    typeof value.pos === "string" && typeof value.near === "string"
+      ? {
+          ...rigidPartTypes,
+          uv: value.tag ? Uint16Array : Float32Array,
+        }
+      : types;
   for (const [key, item] of Object.entries(value)) {
-    if (types[key] && typeof item === "string")
-      inputs.push({ path: path + "/" + key, value: item, Type: types[key] });
+    if (layout[key] && typeof item === "string")
+      inputs.push({ path: path + "/" + key, value: item, Type: layout[key] });
     else if (typeof item === "object") visit(item, path + "/" + key);
   }
 }

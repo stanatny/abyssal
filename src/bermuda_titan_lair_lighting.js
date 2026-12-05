@@ -152,6 +152,14 @@ export function selectBermudaLairLights(
   if (local) {
     for (const source of [headSource, mouthSource])
       if (eligible(source) && !selected.includes(source)) selected.push(source);
+    const pool = ordered.find(
+      (source) =>
+        source.moltenBed &&
+        eligible(source) &&
+        source.position.distanceToSquared(position) <
+          source.distance * source.distance,
+    );
+    if (pool && selected.length < count) selected.push(pool);
     const backdrop = ordered.find(
       (source) => source.lairBackdrop && eligible(source),
     );

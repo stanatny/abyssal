@@ -18,6 +18,7 @@ import { acquireBermudaTitanBoneAsset } from "./bermuda_titan_bone_asset.js";
 import { sceneryFootSamples, seatUprightScenery } from "./scenery_grounding.js";
 import {
   bodyOffsets,
+  isPositionBlocked,
   castBodySegment,
   castSegment,
   bodyRadius,
@@ -151,7 +152,34 @@ function actualRockWaterSegments(geometry, heightAt) {
         first = candidate;
       }
     }
-    if (first && first.normal.dot(normal) > 0) continue;
+    // At the concave shoulder a second lip can face the first. Probe back
+    // from the far end as well to preserve the independently visible water
+    // on the opposite side of that lip.
+    if (first && distance < 12 && normal.y < -0.2) {
+      const inward = normal.clone().negate();
+      ray.set(end, inward);
+      let near = 12;
+      let nearest = null;
+      for (const candidate of candidates) {
+        if (!ray.intersectTriangle(...candidate.points, false, hitPoint))
+          continue;
+        const d = end.distanceTo(hitPoint);
+        if (d > 0.002 && d < near) {
+          near = d;
+          nearest = candidate;
+        }
+      }
+      if (nearest && nearest.normal.dot(inward) < 0 && near > 1.25) {
+        const accessible = end.clone();
+        accessible.cavityEnd = end.clone().addScaledVector(inward, near - 1.25);
+        accessible.waterMin = accessible.clone().min(accessible.cavityEnd);
+        accessible.waterMax = accessible.clone().max(accessible.cavityEnd);
+        samples.push(accessible);
+      }
+    }
+    // Broad-phase cells extend beyond the 12 m probe; a face behind its
+    // endpoint cannot invalidate water between the sampled skin and endpoint.
+    if (first && distance <= 12 && first.normal.dot(normal) > 0) continue;
     const length = Math.min(12, distance - 0.08 + 0.002);
     if (length <= 1.25) continue;
     const sample = centre.clone().addScaledVector(normal, 1.25);
@@ -592,7 +620,8 @@ function fillUncoveredRockFaces(
     const from = centre.clone().addScaledVector(normal, 0.04),
       to = centre.clone().addScaledVector(normal, -0.04),
       candidates = grid.query(from, to, { radius: 0.02 });
-    if (!castSegment(from, to, candidates, 0.02)) patch(points);
+    if (!isPositionBlocked(centre, { colliders: candidates, radius: 0.001 }))
+      patch(points);
   }
   return output;
 }
@@ -718,8 +747,14 @@ function makeRearAnnex(mainGrids, spec, heightAt, extraCavitySamples = []) {
           spec.westAxisZ,
           smooth((u - 0.25) / 0.75),
         );
+  const halfWidth =
+      Math.max(spec.outerWidth + spec.shoulderFlare, spec.farOuterWidth) * 0.5,
+    minZ =
+      Math.min(spec.eastAxisZ, spec.middleAxisZ, spec.westAxisZ) - halfWidth,
+    maxZ =
+      Math.max(spec.eastAxisZ, spec.middleAxisZ, spec.westAxisZ) + halfWidth;
   for (let x = spec.westX; x <= -195; x += 5)
-    for (let z = -1710; z <= -1505; z += 5) {
+    for (let z = minZ; z <= maxZ; z += 5) {
       const y = heightAt(x, z);
       floorMaximum = Math.max(floorMaximum, y);
       floorMinimum = Math.min(floorMinimum, y);
@@ -728,17 +763,22 @@ function makeRearAnnex(mainGrids, spec, heightAt, extraCavitySamples = []) {
     for (let r = 0; r <= rows; r++) {
       const ring = [],
         u = r / rows,
-        blend = smooth(u / 0.22);
+        blend = smooth(u / 0.036),
+        // Steeper flanks just inside the junction clear the colossal lateral ribs.
+        // Taper back to the original arch well before the tail and the rear ledge.
+        archExponent = 0.72 - 0.19 * (1 - smooth((u - 0.13) / 0.15));
       for (let c = 0; c <= columns; c++) {
         const v = c / columns,
           east = mainGrids[side][spec.portalStartRow + c][spec.portalColumn],
           p = east.clone(),
           // 只拓宽东侧接枝的成年通路；后段回到原岩壳宽度，保留北侧旧礁门水道。
-          width = THREE.MathUtils.lerp(
-            side ? spec.innerWidth : spec.outerWidth,
-            side ? spec.farInnerWidth : spec.farOuterWidth,
-            smooth((u - 0.22) / 0.25),
-          );
+          width =
+            THREE.MathUtils.lerp(
+              side ? spec.innerWidth : spec.outerWidth,
+              side ? spec.farInnerWidth : spec.farOuterWidth,
+              smooth((u - 0.22) / 0.25),
+            ) +
+            spec.shoulderFlare * (1 - smooth((u - 0.13) / 0.15));
         p.x = THREE.MathUtils.lerp(east.x, spec.westX, u);
         p.z = THREE.MathUtils.lerp(east.z, axisZ(u) + (v - 0.5) * width, blend);
         const floor = heightAt(p.x, p.z) - 0.9,
@@ -746,7 +786,9 @@ function makeRearAnnex(mainGrids, spec, heightAt, extraCavitySamples = []) {
             floorMaximum +
             spec.height * (0.92 + 0.04 * Math.sin(u * Math.PI)) -
             (side ? 10 : 0),
-          y = floor + (peak - floor) * Math.pow(Math.sin(v * Math.PI), 0.72);
+          y =
+            floor +
+            (peak - floor) * Math.pow(Math.sin(v * Math.PI), archExponent);
         p.y = r === 0 ? east.y : THREE.MathUtils.lerp(east.y, y, blend);
         if (c === 0 || c === columns) p.y = floor;
         const id = positions.length / 3;
@@ -2023,8 +2065,17 @@ export function createBermudaCaves(parent, { heightAt }) {
         };
       function surface(t, angle, inner = false) {
         const sine = Math.sin(angle),
+          // Bring the closed south-west corner inboard of the annex. This
+          // removes a folded rock tongue at the guardian’s southern shoulder.
+          westCorner =
+            site.theme === "kaiju_lair"
+              ? 27 *
+                (1 - smooth((t - 0.035) / 0.13)) *
+                smooth((-Math.cos(angle) - 0.58) / 0.35)
+              : 0,
           x =
             shift(t) +
+            westCorner +
             halfWidth(t, inner) *
               Math.cos(angle) *
               (1 + 0.018 * Math.sin(t * 13 + angle * 3) * sine),
@@ -2109,11 +2160,27 @@ export function createBermudaCaves(parent, { heightAt }) {
           const u =
               (j - annexSite.portalStartRow) /
               (annexSite.portalEndRow - annexSite.portalStartRow),
+            // At the two closed ends every cut column shares one rock vertex.
+            // Set the endpoint exactly: the fractional power amplifies sin(π)'s
+            // roundoff enough to split a welded seam in Float32.
             cut =
-              Math.PI -
-              annexSite.portalAngleDepth * Math.pow(Math.sin(u * Math.PI), 0.8);
+              u === 0 || u === 1
+                ? Math.PI
+                : Math.PI -
+                  annexSite.portalAngleDepth *
+                    Math.pow(Math.sin(u * Math.PI), 0.52);
+          // Keep the central roof and the east passage on their original grid.
+          // Only the last western columns connect to the side chamber.
+          const shoulderColumn = columns * 0.6;
+          if (i <= shoulderColumn) return (i * Math.PI) / columns;
+          const start = (shoulderColumn * Math.PI) / columns;
           return i <= annexSite.portalColumn
-            ? (cut * i) / annexSite.portalColumn
+            ? THREE.MathUtils.lerp(
+                start,
+                cut,
+                (i - shoulderColumn) /
+                  (annexSite.portalColumn - shoulderColumn),
+              )
             : cut +
                 ((Math.PI - cut) * (i - annexSite.portalColumn)) /
                   (columns - annexSite.portalColumn);

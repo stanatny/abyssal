@@ -1,3 +1,4 @@
+import { restoreBermudaGrowthBaseline } from "./helpers/bermuda_growth_baseline.js";
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -34,7 +35,7 @@ const protectedHome = (home) => isNursery({ y: home[1], z: home[2] });
 
 // 用户允许全图重排；真正的育幼栖地与三组船舱补给仍严格匹配发布版0.11.31。
 test("Whole-map Bermuda ecology retains the exact nursery and liner supplies, with bounded stock, four original lord guards and two explicit lair hunters", () => {
-  const records = species.map((s) => ({
+  const records = restoreBermudaGrowthBaseline(species).map((s) => ({
     kind: s.kind,
     profiles: s.schoolProfiles?.filter((p) => !p.bermudaRouteSchool) || null,
     homes: s.schoolProfiles
@@ -49,15 +50,15 @@ test("Whole-map Bermuda ecology retains the exact nursery and liner supplies, wi
   );
   assert.equal(
     species.reduce((n, s) => n + s.population, 0),
-    1082,
+    1168,
   );
   assert.equal(species.find((s) => s.kind === "ichthyotitan").population, 6);
-  assert.equal(species.find((s) => s.kind === "tuna").population, 344);
+  assert.equal(species.find((s) => s.kind === "tuna").population, 368);
   assert.equal(species.find((s) => s.kind === "ray").population, 132);
   assert.equal(species.find((s) => s.kind === "sunfish").population, 76);
   assert.ok(species.every((s) => s.worldBounds === BERMUDA_WORLD));
   assert.deepEqual(fitBermudaExpansionEcology(species), species);
-  for (const s of species) {
+  for (const s of restoreBermudaGrowthBaseline(species)) {
     const original = ALL_SPECIES.find((a) => a.kind === s.kind);
     for (const key of [
       "length",
@@ -133,7 +134,7 @@ function finalPopulation() {
 
 test("Every redistributed animal fits final terrain and solids, then replenishes in its own bounded habitat", () => {
   const { ocean, population } = finalPopulation();
-  assert.equal(population.length, 1082);
+  assert.equal(population.length, 1168);
   for (const { s, habitat, index, home, point } of population) {
     assert.ok(
       point.x > -480 && point.x < 480 && point.z > -1740 && point.z < 122,

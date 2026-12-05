@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  BERMUDA_TITAN_HAZARDS,
   createBermudaTitanHazards,
   createTitanLavaPath,
   titanLavaContact,
@@ -31,9 +32,10 @@ const p = (x, y, z) => ({ x, y, z }),
     body: { length: 3, radius: 0.5 },
     ...extra,
   });
-function state(phase = "charging", awake = false) {
+function state(phase = "charging", awake = true) {
   const s = createBermudaTitanState();
   s.relicHeld = awake;
+  s.sleeping = !awake;
   s.phase = phase;
   s.phaseDuration = bermudaTitanPhaseDuration(s, phase);
   s.remaining = s.phaseDuration;
@@ -105,6 +107,9 @@ test("A seeded continuous fan locks its warning, travels from the mouth, drains 
   assert.equal(a.snapshot.lava.phase, "cooling");
   assert.equal(a.snapshot.lava.pools[0].feeding, false);
   advance(a, s, 3.5);
+  assert.equal(a.snapshot.lava.pools[0].harmful, false);
+  assert.equal(a.snapshot.lava.pools[0].stage, "crusting");
+  advance(a, s, 18.6);
   assert.equal(a.snapshot.lava.phase, "off");
   assert.equal(a.snapshot.lava.pools.length, 0);
   a.reset(82);
@@ -209,13 +214,13 @@ test("Four-metre impact cylinders preserve tilt and sweeps, while actual landing
 test("Falling rocks have readable bounded warnings, real same-time swept spheres, impact-only visuals, and bounded populations", () => {
   const controller = createBermudaTitanHazards({ sites, seed: 5 }),
     s = state("cooldown", true);
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 20 && !controller.snapshot.rocks.length; i++) {
     s.clock += 0.1;
     controller.step(0.1, options(s));
   }
   assert.ok(
     controller.snapshot.rocks.length > 0 &&
-      controller.snapshot.rocks.length <= 6,
+      controller.snapshot.rocks.length <= BERMUDA_TITAN_HAZARDS.maxRocks,
   );
   const first = controller.snapshot.rocks[0];
   assert.equal(first.phase, "warning");
@@ -235,7 +240,9 @@ test("Falling rocks have readable bounded warnings, real same-time swept spheres
     controller.step(0.1, options(s));
     seenFall ||= controller.snapshot.rocks.some((r) => r.phase === "falling");
     seenImpact ||= controller.snapshot.rocks.some((r) => r.phase === "impact");
-    assert.ok(controller.snapshot.rocks.length <= 6);
+    assert.ok(
+      controller.snapshot.rocks.length <= BERMUDA_TITAN_HAZARDS.maxRocks,
+    );
   }
   assert.ok(seenFall && seenImpact);
   assert.equal(
@@ -262,6 +269,8 @@ test("Falling rocks have readable bounded warnings, real same-time swept spheres
 test("Authoritative lava phases accelerate after pickup, warnings survive huge frames, pause freezes all and expiry cannot grant extra escape time", () => {
   const s = createBermudaTitanState(),
     controller = createBermudaTitanHazards({ sites, seed: 7 });
+  s.relicHeld = true;
+  s.sleeping = false;
   s.phase = "charging";
   s.phaseDuration = s.remaining = 2.5;
   stepBermudaTitan(s, 0.01, { activeTimeDt: 15 });
@@ -299,6 +308,7 @@ test("Extinguished lava releases its route sector for later random volleys while
   const controller = createBermudaTitanHazards({ sites, seed: 81 }),
     s = state(),
     seen = new Set();
+  let previousLanding = null;
   for (let cycle = 0; cycle < 20; cycle++) {
     s.cycles = cycle;
     s.phase = "charging";
@@ -310,6 +320,16 @@ test("Extinguished lava releases its route sector for later random volleys while
       controller.snapshot.lava.warningSheets.map((p) => p.sector),
     );
     assert.ok(sectors.size <= 1);
+    const impact = controller.snapshot.lava.warningSheets[0].impact;
+    if (previousLanding)
+      assert.ok(
+        Math.hypot(
+          impact.x - previousLanding.x,
+          impact.z - previousLanding.z,
+        ) >= 35,
+        "An open cave offers a different landing after each volley",
+      );
+    previousLanding = impact;
     for (const sector of sectors) seen.add(sector);
     s.phase = "cooldown";
     controller.step(0, options(s));
@@ -437,4 +457,41 @@ test("A neutral main-fan landing does not occupy either formal exit sector", () 
       "seeded fixture actually exercised the neutral-sector-first case",
     );
   }
+});
+
+test("waking the titan sends more warned rocks down the route as the escape clock runs out", () => {
+  const duration = createBermudaTitanState().escapeRemaining;
+  function sample(awake) {
+    const controller = createBermudaTitanHazards({ sites, seed: 81 });
+    const s = state("cooldown", awake);
+    const observed = new Map();
+    const waves = [];
+    for (let tick = 0; tick < duration * 20; tick++) {
+      const time = tick / 20;
+      s.clock = time;
+      s.escapeRemaining = duration - time;
+      controller.step(0.05, options(s, { position: p(90, 19, 12) }));
+      for (const rock of controller.snapshot.rocks) {
+        if (rock.phase === "falling")
+          assert.ok(time - observed.get(rock.id) >= 2);
+      }
+      const fresh = controller.snapshot.rocks.filter(
+        (r) => !observed.has(r.id),
+      );
+      if (!fresh.length) continue;
+      for (const r of fresh) {
+        assert.equal(r.phase, "warning");
+        observed.set(r.id, time);
+      }
+      waves.push(time);
+    }
+    return { waves, count: observed.size };
+  }
+  const awake = sample(true),
+    asleep = sample(false);
+  assert.ok(awake.count >= asleep.count * 2);
+  assert.ok(awake.waves[0] < 2);
+  const early = awake.waves.filter((t) => t < duration / 2);
+  const late = awake.waves.filter((t) => t >= duration / 2);
+  assert.ok(late.length > early.length);
 });

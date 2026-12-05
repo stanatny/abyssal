@@ -38,13 +38,14 @@ function state(overrides = {}) {
     secured: false,
     escaped: false,
     entombed: false,
-    escapeRemaining: 59.2,
+    escapeRemaining: 29.2,
     sealingRemaining: 2.1,
     ...overrides,
   };
 }
 function actualHud({
   questState = state(),
+  questFeedback = {},
   length = 10,
   wildlife = false,
   nursery = false,
@@ -64,7 +65,7 @@ function actualHud({
     },
     player: { length },
     ocean: {
-      titanQuest: questState ? { state: questState } : null,
+      titanQuest: questState ? { state: questState, ...questFeedback } : null,
       caves: { records: [{ contains: () => false }] },
     },
     position,
@@ -125,8 +126,8 @@ for (const locale of ["zh-CN", "en"]) {
         assert.equal(
           text,
           locale === "en"
-            ? "Escape in 60s · The titan is waking; sprint toward the entrance"
-            : "撤离 60秒 · 巨兽正在苏醒，向洞口冲刺",
+            ? "North exit · 30s left · The titan is waking; sprint toward the entrance"
+            : "北洞口 · 剩 30秒 · 巨兽正在苏醒，向洞口冲刺",
           `length=${length}, wildlife=${wildlife}`,
         );
       }
@@ -186,10 +187,10 @@ test("urgent resolver retains hazard advice, ceils only presentation time and ne
       fallback,
       "落石预警 · 离开地面标记",
     );
-  assert.equal(t(hint), "撤离 1秒 · 落石预警 · 离开地面标记");
+  assert.equal(t(hint), "北洞口 · 剩 1秒 · 落石预警 · 离开地面标记");
   assert.equal(
     t(hint, [], "en"),
-    "Escape in 1s · Rockfall warning · Leave the ground markers",
+    "North exit · 1s left · Rockfall warning · Leave the ground markers",
   );
   assert.deepEqual(quest, before);
   assert.equal(prioritizeTitanEscapeHint(null, fallback), fallback);
@@ -201,4 +202,46 @@ test("urgent resolver retains hazard advice, ceils only presentation time and ne
     ),
     fallback,
   );
+});
+
+test("late escape warns of the closing north exit in both languages and ends on safety", () => {
+  const quest = state({ relicHeld: true, escapeRemaining: 11.9 });
+  assert.match(
+    actualHud({ questState: quest }),
+    /北洞口 · 剩 12秒.*封洞.*北洞口/,
+  );
+  assert.match(
+    actualHud({ questState: quest, locale: "en" }),
+    /12s.*seal the lair.*north exit/,
+  );
+  quest.escaped = true;
+  assert.match(actualHud({ questState: quest }), /已逃出/);
+});
+
+test("a small swimmer sees the fireball warning above growth hints and the countdown survives rising lava", () => {
+  const questFeedback = {
+    sleepingBreath: { phase: "warning", locked: true },
+    hazards: { rocks: [], lava: { phase: "off", paths: [] } },
+  };
+  for (const locale of ["zh-CN", "en"]) {
+    const text = actualHud({
+      questState: state({ sleeping: true }),
+      questFeedback,
+      length: 3,
+      locale,
+    });
+    assert.match(
+      text,
+      locale === "en" ? /Fireball incoming.*sideways/ : /火球将至.*侧面/,
+    );
+  }
+  questFeedback.sleepingBreath.phase = "idle";
+  questFeedback.hazards.lava.flood = { wetArea: 500 };
+  const text = actualHud({
+    questState: state({ relicHeld: true, escapeRemaining: 8.4 }),
+    questFeedback,
+    locale: "en",
+    length: 3,
+  });
+  assert.match(text, /North exit · 9s left/);
 });

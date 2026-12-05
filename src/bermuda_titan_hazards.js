@@ -1,6 +1,14 @@
+import {
+  createTitanLavaDeposits,
+  TITAN_LAVA_DEPOSITS,
+} from "./bermuda_titan_lava_deposits.js";
 import { getTitanLavaSheetTopology } from "./bermuda_titan_sheet_topology.js";
 import { bodyOffsets } from "./collision.js";
-import { titanBreathContact } from "./bermuda_titan_rules.js";
+import { createTitanLavaFlood } from "./bermuda_titan_flood.js";
+import {
+  BERMUDA_TITAN_RULES,
+  titanBreathContact,
+} from "./bermuda_titan_rules.js";
 import * as THREE from "three";
 
 export const BERMUDA_TITAN_HAZARDS = Object.freeze({
@@ -11,28 +19,26 @@ export const BERMUDA_TITAN_HAZARDS = Object.freeze({
   rockDamage: 30,
   hitInterval: 1,
   maxPaths: 3,
-  maxRocks: 6,
+  maxRocks: 12,
   rockWarningSleeping: 2.8,
   rockWarningAwake: 2.3,
   rockImpactDuration: 0.3,
   terminalDuration: 1.2,
   sheetRows: 15,
   sheetColumns: 11,
-  sheetWidthSleeping: 48,
-  sheetWidthAwake: 64,
+  sheetWidthAwake: 88,
   sheetMinimumWidth: 18,
-  sheetRoomWidth: 180,
+  sheetRoomWidth: 215,
+  repeatLandingDistance: 35,
   maxRoomFitSites: 16,
   sheetExpansionFactors: Object.freeze([1.5, 1.25, 1.1]),
   maxSheetFitAttempts: 48,
   sheetThickness: 4,
   sheetGroundClearance: 0.12,
-  roomSheetGroundClearance: 0.5,
+  roomSheetGroundClearance: 0.8,
   lavaTravel: 1,
   lavaTail: 1,
-  poolCooling: 3.5,
-  poolHotThreshold: 0.25,
-  maxPools: 2,
+  ...TITAN_LAVA_DEPOSITS,
 });
 const copy = (p) => ({ x: p.x, y: p.y, z: p.z }),
   add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }),
@@ -404,11 +410,21 @@ export function createTitanLavaPath(
   const normal = unit(site.normal || { x: 0, y: 1, z: 0 }),
     from = add(mouth, scale(unit(direction), 4)),
     end = add(site.impact, scale(normal, radius + 0.25)),
-    control1 = add(
-      from,
-      add(scale(unit(direction), 12), { x: 0, y: lift, z: 0 }),
-    ),
-    control2 = add(end, { x: 0, y: lift, z: 0 }),
+    // Mouth pressure fixes the departure tangent. The heavy bolus retains
+    // horizontal momentum during descent and lands at a shallow angle.
+    run = sub(end, from),
+    reach = Math.min(32, Math.max(12, Math.hypot(run.x, run.z) * 0.3)),
+    control1 = add(from, scale(unit(direction), reach)),
+    control2 = {
+      x: end.x - run.x * 0.23,
+      y:
+        end.y +
+        Math.min(
+          lift,
+          Math.max(0, (2 * (from.y - end.y)) / 3 + control1.y - from.y),
+        ),
+      z: end.z - run.z * 0.23,
+    },
     points = [copy(mouth), from];
   for (let i = 1; i <= 11; i++) {
     const t = i / 11,
@@ -453,7 +469,14 @@ export function createTitanLavaSheet(
   mouth,
   direction,
   site,
-  { id = "molten_sheet", lift = 30, width = 48, seed = 1 } = {},
+  {
+    id = "molten_sheet",
+    lift = 30,
+    width = 48,
+    seed = 1,
+    lockedFlight = null,
+    aperture = null,
+  } = {},
 ) {
   if (!legalSheetTarget(mouth, direction, site))
     throw new RangeError(
@@ -462,13 +485,14 @@ export function createTitanLavaSheet(
   const rows = BERMUDA_TITAN_HAZARDS.sheetRows,
     columns = BERMUDA_TITAN_HAZARDS.sheetColumns,
     landingClearance =
-      width >= 150
+      width >= 150 && site.floorAt
         ? BERMUDA_TITAN_HAZARDS.roomSheetGroundClearance
         : BERMUDA_TITAN_HAZARDS.sheetGroundClearance,
+    launch = lockedFlight?.[0] ?? mouth,
     forward = unit({
-      x: site.impact.x - mouth.x,
+      x: site.impact.x - launch.x,
       y: 0,
-      z: site.impact.z - mouth.z,
+      z: site.impact.z - launch.z,
     }),
     across = { x: -forward.z, y: 0, z: forward.x },
     mouthAcross =
@@ -489,13 +513,23 @@ export function createTitanLavaSheet(
       radius: 1.75,
     }).points,
     vertices = [],
-    centers = [],
+    heights = [],
     ground = [],
     phase = (titanHazardSeed(seed) / 0x100000000) * Math.PI * 2,
     idx = (row, column, layer = 0) =>
       layer * rows * columns + row * columns + column;
   // 末端中心在四米厚熔池中部，最底层随真实坡面，而不是横跨斜床的平板。
   center[12] = add(site.impact, { x: 0, y: 2, z: 0 });
+  // Preserve the warned horizontal track and touchdown. Height follows the
+  // current lips across the whole airborne arc. Reattaching it to the older
+  // warning height would make a descending jet climb back up when the jaw opens.
+  if (lockedFlight)
+    for (let row = 2; row < center.length; row++) {
+      const t = clamp((row - 1) / 5),
+        weight = t * t * (3 - 2 * t);
+      center[row].x += (lockedFlight[row].x - center[row].x) * weight;
+      center[row].z += (lockedFlight[row].z - center[row].z) * weight;
+    }
   for (let row = 0; row < rows; row++) {
     const flight = Math.min(row, 12),
       t = flight / 12,
@@ -503,36 +537,78 @@ export function createTitanLavaSheet(
         row <= 12
           ? center[row]
           : add(center[12], scale(forward, (row - 12) * 6)),
-      expansion = Math.sin((t * Math.PI) / 2) ** 0.85,
-      // 前四米是真实唇口内的窄出口，先沿嘴向离开皮肤；之后仍用原扇面尺寸与落点。
-      halfWidth = row < 2 ? 1.2 : 3 + (width / 2 - 3) * expansion,
-      rowAcross = row < 2 ? mouthAcross : across;
+      // The pressure jet enters at one compact contact patch. The chamber-
+      // wide surge forms only as its momentum is redirected along the floor.
+      landing = clamp((t - 0.8) / 0.2),
+      groundRun = clamp((row - 12) / 2),
+      spread = groundRun * groundRun * (3 - 2 * groundRun),
+      swell = Math.sin(t * 9.6 + phase) * Math.sin(Math.PI * t),
+      pressure = 1 - 0.68 * t * t * (3 - 2 * t),
+      mouthWidth = aperture?.halfWidth ?? 1.2,
+      mouthHeight = aperture?.halfHeight ?? 1.15,
+      jetRadius =
+        (row < 2 ? 1.2 : 1.65 + 4.8 * t + 0.65 * swell) +
+        (mouthWidth - 1.2) * pressure,
+      touchdown = Math.min(14, width * 0.37),
+      flowingRadius = jetRadius + (touchdown - jetRadius) * landing,
+      halfWidth = flowingRadius + (width * 0.5 - flowingRadius) * spread,
+      bend = clamp((t - 0.1) / 0.65),
+      rowAcross = aperture
+        ? unit(
+            add(
+              mouthAcross,
+              scale(sub(across, mouthAcross), bend * bend * (3 - 2 * bend)),
+            ),
+          )
+        : row < 2
+          ? mouthAcross
+          : across;
     for (let column = 0; column < columns; column++) {
       const u = (column / (columns - 1)) * 2 - 1,
-        roll =
-          Math.sin(u * Math.PI * 1.5 + phase) * Math.sin(t * Math.PI) * 0.8,
+        // Rounded core, descending outer lips and two twisting longitudinal
+        // ridges share their actual upper/lower surfaces with hit detection.
+        core = Math.sqrt(Math.max(0, 1 - u * u)),
+        envelope = row < 2 ? 0 : Math.sin(t * Math.PI),
+        ridge = Math.cos(u * Math.PI * 2 + 2.5 * t + phase),
+        roll = envelope * (swell * 0.24 + u * ridge * 0.38),
+        // Slower lobes collect behind two advancing fingers. Outer corners
+        // stop short of the centre and of the warned limit.
+        lobe = Math.sin(u * 7.3 + phase * 0.5),
         outline = row >= 12 ? Math.sin(u * 2.6 + phase) * 1.5 : 0,
-        x = c.x + rowAcross.x * u * halfWidth + forward.x * outline,
-        z = c.z + rowAcross.z * u * halfWidth + forward.z * outline,
-        // 宽幅跨格的地面弦线多预留38厘米，实体仍必须通过原有完整海床/岩壁检测。
+        runoff = row >= 12 ? (row - 12) * (2.8 * u * u + 1.4 * (1 - lobe)) : 0,
+        x = c.x + rowAcross.x * u * halfWidth + forward.x * (outline - runoff),
+        z = c.z + rowAcross.z * u * halfWidth + forward.z * (outline - runoff),
+        // Wide chords need clearance over the rock between samples; every complete cell is still tested.
         bed = floorAt(x, z) + landingClearance,
-        y =
+        thickness =
           row >= 12
-            ? bed + 2
-            : c.y + (floorAt(x, z) - floorAt(c.x, c.z)) * t ** 4 + roll;
-      centers.push({ x, y, z });
+            ? 0.58 + 3.42 * (1 - u * u) * (1 - 0.33 * (row - 12))
+            : 2 *
+                (0.16 +
+                  core *
+                    (0.99 +
+                      2.55 * envelope +
+                      (mouthHeight - 1.15) * pressure)) +
+              0.32 * core * envelope * (1 + ridge),
+        lower =
+          row >= 12
+            ? bed
+            : c.y +
+              (floorAt(x, z) - floorAt(c.x, c.z)) * t ** 4 +
+              roll -
+              thickness * 0.5;
+      heights.push({ x, z, lower, upper: lower + thickness });
       ground.push({ x, y: bed, z });
     }
   }
   for (let layer = 0; layer < 2; layer++)
     for (let row = 0; row < rows; row++)
       for (let column = 0; column < columns; column++) {
-        const c = centers[row * columns + column];
-        const halfHeight = row < 2 ? 1.2 : 2;
+        const point = heights[row * columns + column];
         vertices.push({
-          x: c.x,
-          y: c.y + (layer ? halfHeight : -halfHeight),
-          z: c.z,
+          x: point.x,
+          y: layer ? point.upper : point.lower,
+          z: point.z,
         });
       }
   const { tetrahedra, cells, boundary } = sheetTopology(
@@ -774,7 +850,13 @@ export function sliceTitanLavaSheet(
   sheet,
   fromRow,
   toRow,
-  { heightScale = 1, id = sheet.id } = {},
+  {
+    heightScale = 1,
+    groundHeight = 1,
+    id = sheet.id,
+    flowTime = null,
+    floorAt = null,
+  } = {},
 ) {
   const from = Math.max(0, Math.min(sheet.rows - 1, fromRow)),
     to = Math.max(from, Math.min(sheet.rows - 1, toRow));
@@ -785,7 +867,7 @@ export function sliceTitanLavaSheet(
     fromDistance = distanceAtParameter(distances, from),
     toDistance = distanceAtParameter(distances, to),
     noseLength = Math.min(0.8, (toDistance - fromDistance) * 0.4),
-    roundEnd = to <= 12 + 1e-8,
+    roundEnd = to < 12 - 1e-8,
     roundStart = from > 1e-8 && from < 12,
     parameters = [from];
   for (let row = Math.floor(from) + 1; row < to - 1e-8; row++)
@@ -805,7 +887,8 @@ export function sliceTitanLavaSheet(
     rows = rowParameters.length,
     columns = sheet.columns,
     vertices = [],
-    phase = (titanHazardSeed(sheet.id) / 0x100000000) * Math.PI * 2;
+    phase = (titanHazardSeed(sheet.id) / 0x100000000) * Math.PI * 2,
+    groundOffsets = [];
   for (let layer = 0; layer < 2; layer++)
     for (const row of rowParameters)
       for (let column = 0; column < columns; column++) {
@@ -817,10 +900,8 @@ export function sliceTitanLavaSheet(
             ? clamp((d - fromDistance) / Math.max(noseLength, 1e-9))
             : 1,
           smooth = (v) => v * v * (3 - 2 * v),
-          factor = Math.max(
-            0.12,
-            (0.12 + 0.88 * smooth(end)) * (0.12 + 0.88 * smooth(start)),
-          ),
+          factor =
+            (0.065 + 0.935 * smooth(end)) * (0.065 + 0.935 * smooth(start)),
           u = (column / (columns - 1)) * 2 - 1,
           scallop =
             Math.min(0.28, noseLength * 0.35) *
@@ -837,8 +918,45 @@ export function sliceTitanLavaSheet(
           parameter = parameterAtDistance(distances, shiftedDistance),
           groundedTip = roundEnd && to >= 12 - 1e-8,
           low = groundedTip ? 0 : (1 - factor) * 0.5,
-          h = low + (layer ? factor * heightScale : 0);
-        vertices.push(sampleSheetVolume(sheet, parameter, column, h));
+          // Parcels of viscous melt stretch and neck as they travel. Sample
+          // within the validated volume, so the surface and hit test still agree.
+          inWater = Math.sin(Math.PI * clamp(row / 12)),
+          pulse =
+            flowTime === null
+              ? 1
+              : 1 -
+                inWater *
+                  (0.24 *
+                    (0.5 + 0.5 * Math.cos(d * 0.39 - flowTime * 4.5 + phase)) +
+                    0.12 *
+                      (0.5 + 0.5 * Math.sin(d * 0.69 - flowTime * 6.1 + u))),
+          pinch = row < 12 ? Math.sqrt(factor) * pulse : 1,
+          middle = (columns - 1) * 0.5,
+          section = middle + (column - middle) * pinch,
+          h =
+            low +
+            factor *
+              ((1 - pulse) * 0.5 +
+                (layer
+                  ? heightScale * pulse * (row >= 12 ? groundHeight : 1)
+                  : 0));
+        const point = sampleSheetVolume(sheet, parameter, section, h);
+        // A growing wave's fractional rim crosses different terrain triangles
+        // from the full landing. Lift both layers together over a raised lip.
+        if (
+          floorAt &&
+          parameter > 12 &&
+          Math.abs(parameter - Math.round(parameter)) > 1e-8
+        ) {
+          const slot = vertices.length % (rows * columns);
+          if (layer === 0)
+            groundOffsets[slot] = Math.max(
+              0,
+              floorAt(point.x, point.z) + sheet.landingClearance - point.y,
+            );
+          point.y += groundOffsets[slot];
+        }
+        vertices.push(point);
       }
   return {
     ...sheet,
@@ -861,7 +979,19 @@ export function createTitanLavaPool(
   { temperature = 1, id = sheet.id, floorAt } = {},
 ) {
   const heat = clamp(temperature);
-  if (heat <= 1e-6) return null;
+  const heightFactor = Math.max(0.08, heat);
+  const impactSeed =
+    Math.round(sheet.impact.x * 17) ^ Math.round(sheet.impact.z * 61);
+  const phase = (titanHazardSeed(impactSeed) / 0x100000000) * Math.PI * 2;
+  // The broad incoming wash drains away. Only a compact pocket at the
+  // strike retains material. Measure the local width where each row lands;
+  // the foreshortened nose and the two downstream wash rows can differ.
+  const retainedWidth = 21 + 6 * (0.5 + 0.5 * Math.sin(phase)),
+    landingWidths = [12, 13, 14].map((row) => {
+      const left = sheet.vertices[row * sheet.columns],
+        right = sheet.vertices[(row + 1) * sheet.columns - 1];
+      return Math.hypot(right.x - left.x, right.z - left.z);
+    });
   const rows = 7,
     columns = sheet.columns,
     vertices = [],
@@ -874,11 +1004,25 @@ export function createTitanLavaPool(
       for (let column = 0; column < columns; column++) {
         const u = (column / (columns - 1)) * 2 - 1,
           v = (row / (rows - 1)) * 2 - 1,
-          roundedU = u * Math.sqrt(1 - 0.55 * v * v),
-          roundedV = v * Math.sqrt(1 - 0.55 * u * u),
-          r = 13 + roundedV,
-          c = (roundedU + 1) * 0.5 * (columns - 1),
-          depth = (0.2 + 0.9 * (1 - u * u) * (1 - v * v)) * heat;
+          // A bounded radial deformation cuts coves between three asymmetric
+          // runoff lobes; all samples stay inside the admitted landing cells.
+          roundedU = u * Math.sqrt(1 - 0.62 * v * v),
+          roundedV = v * Math.sqrt(1 - 0.71 * u * u),
+          angle = Math.atan2(roundedV, roundedU),
+          edge = Math.min(1, roundedU * roundedU + roundedV * roundedV),
+          lobe =
+            0.1 * Math.cos(3 * angle + phase) +
+            0.045 * Math.sin(5 * angle - phase),
+          inset = 1 - edge * (0.15 - lobe),
+          r = 13 + roundedV * inset,
+          segment = Math.min(1, Math.floor(r - 12)),
+          fraction = r - 12 - segment,
+          localWidth =
+            landingWidths[segment] * (1 - fraction) +
+            landingWidths[segment + 1] * fraction,
+          span = Math.min(1, retainedWidth / Math.max(1, localWidth)),
+          c = (roundedU * inset * span + 1) * 0.5 * (columns - 1),
+          depth = (0.2 + 0.9 * (1 - u * u) * (1 - v * v)) * heightFactor;
         const point = sampleSheetVolume(sheet, r, c, 0);
         if (typeof floorAt === "function")
           point.y =
@@ -901,11 +1045,11 @@ export function createTitanLavaPool(
     rowDistances: rowParameters.map((r) =>
       distanceAtParameter(sheet.rowDistances, r),
     ),
-    impactHeight: 1.1 * heat,
+    impactHeight: 1.1 * heightFactor,
     poolProfile: {
-      centerDepth: 1.1 * heat,
-      edgeDepth: 0.2 * heat,
-      cornerInward: 0.55,
+      centerDepth: 1.1 * heightFactor,
+      edgeDepth: 0.2 * heightFactor,
+      outlinePhase: phase,
     },
   };
 }
@@ -1090,6 +1234,7 @@ export function createBermudaTitanHazards({
   cellClear = null,
   clearanceVersion = () => 0,
   coverBetween = () => false,
+  floodDomain = null,
   terminalContext = (position) => ({
     center: copy(position),
     ground: copy(position),
@@ -1099,20 +1244,23 @@ export function createBermudaTitanHazards({
   let randomState,
     locked = [],
     cycleKey = null,
+    previousLanding = null,
+    stateSalvo = 0,
     serial = 0,
     rocks = [],
     rockRemaining = 7,
+    rockWasAwake = false,
     hitRemaining = 0,
     lastEmission = false,
     terminalTime = 0,
     terminalAnchor = null,
+    floodInPlay = false,
     snapshot,
     validationKey = null,
     visibleSheets = [],
     transportClock = 0,
     startedSources = new Set(),
     streams = [],
-    pools = [],
     validationStats = {
       attempts: 0,
       candidates: 0,
@@ -1120,6 +1268,11 @@ export function createBermudaTitanHazards({
       preflightChecks: 0,
       rejectedCells: [],
     };
+  const flood = createTitanLavaFlood(floodDomain);
+  const deposits = createTitanLavaDeposits({
+    createGeometry: createTitanLavaPool,
+    cellClear,
+  });
   const getSites = () => (typeof sites === "function" ? sites() : sites);
   function random() {
     randomState = (randomState + 0x6d2b79f5) >>> 0;
@@ -1176,13 +1329,33 @@ export function createBermudaTitanHazards({
     }
     return true;
   }
-  function choose(mouth, direction, awake, kind, playerPosition) {
+  function choose(
+    mouth,
+    direction,
+    kind,
+    playerPosition,
+    aperture = null,
+    rockTarget = null,
+  ) {
+    const farSalvo = kind === "lava" && stateSalvo++ % 3 === 0;
     const source = getSites().filter(
         (s) => !s.exit && (kind !== "lava" || s.lavaEligible !== false),
       ),
       remaining = source
         .map((site) => ({
           site,
+          nearbyRock:
+            !!rockTarget &&
+            Math.hypot(
+              site.impact.x - rockTarget.x,
+              site.impact.z - rockTarget.z,
+            ) < 32,
+          outer: farSalvo && distance(site.impact, mouth) > 110,
+          recentlySprayed:
+            kind === "lava" &&
+            previousLanding !== null &&
+            distance(site.impact, previousLanding) <
+              BERMUDA_TITAN_HAZARDS.repeatLandingDistance,
           score:
             random() /
             (1 +
@@ -1191,19 +1364,40 @@ export function createBermudaTitanHazards({
                   Math.exp(-((distance(site.impact, playerPosition) / 75) ** 2))
                 : 0)),
         }))
-        .sort((a, b) => a.score - b.score),
+        // 先换一片海床；其余落点放不下完整扇面时仍可复用。
+        .sort(
+          (a, b) =>
+            Number(b.nearbyRock) - Number(a.nearbyRock) ||
+            Number(a.recentlySprayed) - Number(b.recentlySprayed) ||
+            Number(b.outer) - Number(a.outer) ||
+            a.score - b.score,
+        ),
       chosen = [],
       lavaCandidates = [],
       count = kind === "lava" ? 1 : 2;
+    // A raised jaw can temporarily obstruct an entire family of long arcs.
+    // Retain nearby alternatives if eight distant centre lines all encounter solid rock.
+    if (
+      farSalvo &&
+      remaining.length > 8 &&
+      remaining.slice(0, 8).every((r) => r.outer)
+    ) {
+      const alternatives = remaining
+        .filter((r) => !r.outer && !r.recentlySprayed)
+        .slice(0, 3);
+      for (const [i, alternate] of alternatives.entries()) {
+        remaining.splice(remaining.indexOf(alternate), 1);
+        remaining.splice(8 + i, 0, alternate);
+      }
+    }
     const occupiedSectors = [
       // 新一轮熔流不继承已熄灭的旧落点；坠石只避让仍在预警/坠落的真实危险。
-      ...(kind === "rock" && snapshot.lava.phase !== "off"
+      ...(kind === "rock" &&
+      (snapshot.lava.phase === "warning" || snapshot.lava.emitting)
         ? locked.map((r) => r.site.sector)
         : []),
       ...rocks.filter((r) => r.phase !== "impact").map((r) => r.site.sector),
-      ...pools
-        .filter((p) => p.temperature > BERMUDA_TITAN_HAZARDS.poolHotThreshold)
-        .map((p) => p.sector),
+      ...deposits.hotSectors(),
       ...streams.map((r) => r.sheet.sector),
     ].filter((s) => s === "north" || s === "south");
     let sector = occupiedSectors[0] || null;
@@ -1224,44 +1418,65 @@ export function createBermudaTitanHazards({
         )
       )
         continue;
+      if (
+        kind === "rock" &&
+        rocks.some(
+          (r) =>
+            r.phase !== "impact" && distance(r.site.impact, site.impact) < 12,
+        )
+      )
+        continue;
       if (kind === "lava") {
         if (!legalSheetTarget(mouth, direction, site)) continue;
-        if (
-          pools.length >= BERMUDA_TITAN_HAZARDS.maxPools &&
-          !pools.some((p) => p.siteId === site.id)
-        )
-          continue;
+        if (!deposits.roomFor(site.id)) continue;
         // 先尝试电影式宽幅；受地形限制时只收为仍有面积的连续主扇面，不拆成几根细线。
-        const maximum = awake
-          ? BERMUDA_TITAN_HAZARDS.sheetWidthAwake
-          : BERMUDA_TITAN_HAZARDS.sheetWidthSleeping;
-        if (validationStats.candidates >= 8) break;
+        const maximum = BERMUDA_TITAN_HAZARDS.sheetWidthAwake;
+        if (
+          validationStats.attempts >=
+            BERMUDA_TITAN_HAZARDS.maxSheetFitAttempts ||
+          validationStats.candidates >= 16
+        )
+          break;
         validationStats.candidates++;
         lavaCandidates.push(site);
         let fitted = null;
+        const preflight = new Map();
         for (const width of [
           maximum,
           maximum * 0.5,
-          BERMUDA_TITAN_HAZARDS.sheetMinimumWidth,
+          Math.max(
+            BERMUDA_TITAN_HAZARDS.sheetMinimumWidth,
+            aperture?.openWidth ?? 0,
+          ),
         ]) {
           for (const lift of [20, 8]) {
-            validationStats.attempts++;
             const record = {
               site,
               lift,
               width,
+              aperture: aperture && { ...aperture },
               id: `lava_${serial}`,
               seed: titanHazardSeed(randomState + serial),
             };
-            const guide = createTitanLavaPath(mouth, direction, site, {
-              ...record,
-              radius: 1.75,
-            }).points;
-            guide[12] = add(site.impact, { x: 0, y: 2, z: 0 });
-            validationStats.preflightChecks++;
-            // 中央折线处在真实厚片内部；只用于快速拒绝，绝不替代140个格子的验收。
-            if (!pathClear(guide, 0, { kind: "lava", site, clearance: 0 }))
-              continue;
+            if (!preflight.has(lift)) {
+              const guide = createTitanLavaPath(mouth, direction, site, {
+                ...record,
+                radius: 1.75,
+              }).points;
+              guide[12] = add(site.impact, { x: 0, y: 2, z: 0 });
+              validationStats.preflightChecks++;
+              preflight.set(
+                lift,
+                pathClear(guide, 0, { kind: "lava", site, clearance: 0 }),
+              );
+            }
+            if (!preflight.get(lift)) continue;
+            if (
+              validationStats.attempts >=
+              BERMUDA_TITAN_HAZARDS.maxSheetFitAttempts
+            )
+              break;
+            validationStats.attempts++;
             const sheet = createTitanLavaSheet(mouth, direction, site, record);
             if (validateSheet(sheet, site)) {
               fitted = { ...record, sheet };
@@ -1327,8 +1542,7 @@ export function createBermudaTitanHazards({
             site.sector &&
             site.sector !== occupied &&
             ["north", "south"].includes(site.sector)) ||
-          (pools.length >= BERMUDA_TITAN_HAZARDS.maxPools &&
-            !pools.some((p) => p.siteId === site.id))
+          !deposits.roomFor(site.id)
         )
           continue;
         lavaCandidates.push(site);
@@ -1338,46 +1552,61 @@ export function createBermudaTitanHazards({
         ),
         guides = new Map();
       let broad = original;
-      roomFit: for (const width of [target, target * 0.85]) {
-        if (width <= broad.width) break;
-        for (const site of lavaCandidates)
-          for (const lift of [20]) {
-            if (
-              validationStats.attempts >=
-              BERMUDA_TITAN_HAZARDS.maxSheetFitAttempts
-            )
-              break roomFit;
-            checkedSites.add(site);
-            validationStats.candidates = checkedSites.size;
-            const record = { ...original, site, lift, width },
-              guideKey = `${site.id}/${lift}`;
-            validationStats.attempts++;
-            if (!guides.has(guideKey)) {
-              const guide = createTitanLavaPath(mouth, direction, site, {
-                ...record,
-                radius: 1.75,
-              }).points;
-              guide[12] = add(site.impact, { x: 0, y: 2, z: 0 });
-              validationStats.preflightChecks++;
-              guides.set(
-                guideKey,
-                pathClear(guide, 0, { kind: "lava", site, clearance: 0 }),
-              );
-            }
-            if (!guides.get(guideKey)) continue;
-            const sheet = createTitanLavaSheet(mouth, direction, site, record);
-            // 喷流与圆角熔池都完整可落，避免宽喷流碰地后因残留体被遮挡而整滩消失。
-            if (
-              validateSheet(sheet, site) &&
-              validateSheet(
-                createTitanLavaPool(sheet, { floorAt: site.floorAt }),
-                site,
-              )
-            ) {
-              broad = { ...record, sheet };
-              break roomFit;
-            }
+      // Try the widest safe fan at each shuffled landing before moving on.
+      // Otherwise a single unobstructed patch wins every first eruption.
+      roomFit: for (const site of lavaCandidates) {
+        for (const width of [target, 180, 153]) {
+          if (width <= broad.width) break;
+          const lift = 20;
+          if (
+            validationStats.attempts >=
+            BERMUDA_TITAN_HAZARDS.maxSheetFitAttempts
+          )
+            break roomFit;
+          checkedSites.add(site);
+          validationStats.candidates = checkedSites.size;
+          const record = { ...original, site, lift, width },
+            guideKey = `${site.id}/${lift}`;
+          validationStats.attempts++;
+          if (!guides.has(guideKey)) {
+            const guide = createTitanLavaPath(mouth, direction, site, {
+              ...record,
+              radius: 1.75,
+            }).points;
+            guide[12] = add(site.impact, { x: 0, y: 2, z: 0 });
+            validationStats.preflightChecks++;
+            guides.set(
+              guideKey,
+              pathClear(guide, 0, { kind: "lava", site, clearance: 0 }),
+            );
           }
+          if (!guides.get(guideKey)) continue;
+          const sheet = createTitanLavaSheet(mouth, direction, site, record);
+          // 喷流与圆角熔池都完整可落，避免宽喷流碰地后因残留体被遮挡而整滩消失。
+          if (
+            validateSheet(sheet, site) &&
+            validateSheet(
+              createTitanLavaPool(sheet, { floorAt: site.floorAt }),
+              site,
+            )
+          ) {
+            broad = { ...record, sheet };
+            break roomFit;
+          }
+        }
+        // A verified wide eruption already spanning several adult bodies at
+        // the selected site gets to keep its location instead of always being
+        // redirected to the single flattest patch of the room.
+        if (
+          site === original.site &&
+          (farSalvo || stateSalvo % 3 === 2) &&
+          original.width >= target * 0.4 &&
+          validateSheet(
+            createTitanLavaPool(original.sheet, { floorAt: site.floorAt }),
+            site,
+          )
+        )
+          break;
       }
       chosen[0] = broad;
     }
@@ -1387,23 +1616,29 @@ export function createBermudaTitanHazards({
     randomState = nextSeed >>> 0;
     locked = [];
     cycleKey = null;
+    previousLanding = null;
+    stateSalvo = nextSeed % 3;
     validationKey = null;
     visibleSheets = [];
     transportClock = 0;
     streams = [];
-    pools = [];
+    deposits.reset();
+    flood?.reset();
     startedSources.clear();
     serial = 0;
     rocks = [];
     rockRemaining = 7;
+    rockWasAwake = false;
     hitRemaining = 0;
     lastEmission = false;
     terminalTime = 0;
     terminalAnchor = null;
+    floodInPlay = false;
     snapshot = {
       clock: 0,
       awake: false,
       lava: {
+        flood: flood?.snapshot,
         phase: "off",
         lifecycle: "idle",
         emitting: false,
@@ -1424,6 +1659,9 @@ export function createBermudaTitanHazards({
       return snapshot;
     },
     reset,
+    floodDepthAt(point) {
+      return floodInPlay && point ? (flood?.depthAt(point) ?? null) : null;
+    },
     step(
       dt,
       {
@@ -1432,17 +1670,31 @@ export function createBermudaTitanHazards({
         mouth,
         direction,
         position,
+        aperture = null,
         previous = position,
         body = {},
       } = {},
     ) {
       if (!active || !state || !mouth || !direction) return [];
+      if (
+        !state.relicHeld &&
+        snapshot.awake &&
+        !state.entombed &&
+        !state.secured
+      )
+        reset(state.hazardSeed ?? seed);
+      floodInPlay = state.escaping || state.entombed;
       if (state.entombed) {
+        deposits.reset();
         terminalAnchor ||= terminalContext(position);
         snapshot = {
           clock: state.clock,
           awake: true,
           lava: {
+            flood: flood?.step(
+              BERMUDA_TITAN_RULES.escapeDuration,
+              terminalTime / BERMUDA_TITAN_HAZARDS.terminalDuration,
+            ),
             phase: "off",
             progress: 0,
             remaining: 0,
@@ -1463,10 +1715,13 @@ export function createBermudaTitanHazards({
         return [];
       }
       if (state.secured) {
+        deposits.reset();
+        flood?.reset();
         snapshot = {
           ...snapshot,
           lava: {
             ...snapshot.lava,
+            flood: flood?.snapshot,
             phase: "off",
             lifecycle: "idle",
             emitting: false,
@@ -1481,9 +1736,14 @@ export function createBermudaTitanHazards({
       }
       const delta = Math.max(0, Number.isFinite(dt) ? dt : 0),
         awake = !!state.relicHeld,
+        escapeElapsed = Math.max(
+          0,
+          BERMUDA_TITAN_RULES.escapeDuration -
+            (state.escapeRemaining ?? BERMUDA_TITAN_RULES.escapeDuration),
+        ),
         events = [],
-        warning = state.phase === "charging",
-        emitting = state.phase === "breath",
+        warning = awake && state.phase === "charging",
+        emitting = awake && state.phase === "breath",
         key = `${state.hazardSeed}/${state.cycles}/${awake}`;
       transportClock += delta;
       hitRemaining = Math.max(0, hitRemaining - delta);
@@ -1496,7 +1756,12 @@ export function createBermudaTitanHazards({
           preflightChecks: 0,
           rejectedCells: [],
         };
-        locked = choose(mouth, direction, awake, "lava", position);
+        locked = choose(mouth, direction, "lava", position, aperture);
+        if (locked.length) {
+          previousLanding = copy(locked[0].site.impact);
+          for (const record of locked)
+            record.lockedFlight = record.sheet.points.map(copy);
+        }
         cycleKey = key;
         validationKey = null;
         freshSelection = true;
@@ -1512,10 +1777,13 @@ export function createBermudaTitanHazards({
           Math.round(mouth.x * 4),
           Math.round(mouth.y * 4),
           Math.round(mouth.z * 4),
+          Math.round((aperture?.halfWidth || 0) * 4),
+          Math.round((aperture?.halfHeight || 0) * 4),
         ].join("/");
         if (validationKey !== poseKey) {
           visibleSheets = [];
           for (const record of locked) {
+            record.aperture = aperture;
             const sheet = freshSelection
               ? record.sheet
               : createTitanLavaSheet(mouth, direction, record.site, record);
@@ -1552,6 +1820,7 @@ export function createBermudaTitanHazards({
             stream = {
               id: sheet.id,
               sheet,
+              site: getSites().find((site) => site.id === sheet.siteId),
               startTime:
                 transportClock -
                 (startedSources.has(sheet.id)
@@ -1579,11 +1848,30 @@ export function createBermudaTitanHazards({
             stream.stopTime === null ? 0 : transportClock - stream.stopTime,
           front = clamp(elapsed / BERMUDA_TITAN_HAZARDS.lavaTravel),
           tail = clamp(tailAge / BERMUDA_TITAN_HAZARDS.lavaTail),
-          geometry = sliceTitanLavaSheet(
-            stream.sheet,
-            flightRow(stream.sheet, tail),
-            flightRow(stream.sheet, front),
-          );
+          // The impact sends a wave across the bed. It takes time to reach
+          // the warned edges; the outer wash drains back between eruptions.
+          washAge = elapsed - BERMUDA_TITAN_HAZARDS.lavaTravel,
+          groundWave = clamp(washAge / 1.35),
+          // Closing the jaw cannot pull the impact front back through the
+          // water. Its outer margin keeps advancing while the last hot film
+          // thins and drains, leaving only the compact, persistent pool.
+          drain = clamp((tail - 0.68) / 0.32),
+          groundHeight = 1 - drain * drain * (3 - 2 * drain),
+          frontRow =
+            front < 1 ? flightRow(stream.sheet, front) : 12 + 2 * groundWave,
+          geometry =
+            tail >= 1 - 1e-8
+              ? null
+              : sliceTitanLavaSheet(
+                  stream.sheet,
+                  flightRow(stream.sheet, tail),
+                  frontRow,
+                  {
+                    flowTime: elapsed,
+                    floorAt: stream.site?.floorAt,
+                    groundHeight,
+                  },
+                );
         if (!geometry) continue;
         const connected = stream.stopTime === null;
         geometry.flow = {
@@ -1610,61 +1898,10 @@ export function createBermudaTitanHazards({
         }
         actualSheets.push(geometry);
         if (front >= 1 - 1e-8) {
-          let pool = pools.find((p) => p.siteId === stream.sheet.siteId);
-          if (!pool && pools.length < BERMUDA_TITAN_HAZARDS.maxPools) {
-            pool = {
-              id: `pool_${stream.id}`,
-              siteId: stream.sheet.siteId,
-              sector: stream.sheet.sector,
-              sheet: stream.sheet,
-              floorAt: getSites().find(
-                (site) => site.id === stream.sheet.siteId,
-              )?.floorAt,
-              coverKey: null,
-              coverSheet: null,
-              coverClear: true,
-              feedUntil: transportClock,
-              temperature: 1,
-            };
-            pools.push(pool);
-          }
-          if (pool) {
-            pool.sheet = stream.sheet;
-            pool.feedUntil =
-              stream.stopTime === null
-                ? Infinity
-                : stream.stopTime + BERMUDA_TITAN_HAZARDS.lavaTail;
-          }
+          deposits.land(stream, stream.site, transportClock);
+          if (state.escaping) flood?.land(stream.site, escapeElapsed);
         }
       }
-      // 达到最后一个落地时刻后才开始降温；同一地滩接收新熔流时重新升温，不无界叠加。
-      for (const pool of pools) {
-        const source = streams.find(
-          (r) =>
-            r.sheet.siteId === pool.siteId && !r.blocked && r.stopTime === null,
-        );
-        if (source) pool.feedUntil = Infinity;
-        else if (!Number.isFinite(pool.feedUntil)) {
-          const stopped = streams.filter(
-            (r) =>
-              r.sheet.siteId === pool.siteId &&
-              !r.blocked &&
-              r.stopTime !== null,
-          );
-          pool.feedUntil = stopped.length
-            ? Math.max(
-                ...stopped.map(
-                  (r) => r.stopTime + BERMUDA_TITAN_HAZARDS.lavaTail,
-                ),
-              )
-            : transportClock;
-        }
-        pool.age = Math.max(0, transportClock - pool.feedUntil);
-        pool.temperature = clamp(
-          1 - pool.age / BERMUDA_TITAN_HAZARDS.poolCooling,
-        );
-      }
-      pools = pools.filter((p) => p.temperature > 1e-6);
       streams = streams.filter(
         (r) =>
           !r.blocked &&
@@ -1678,59 +1915,33 @@ export function createBermudaTitanHazards({
         state.guardAmount || 0,
         state.awareness || 0,
       ].join("/");
-      const poolSnapshot = pools
-        .map((pool) => {
-          // 热态池验收覆盖后续所有冷却子体积，沿用真实世界/姿态版本；不逐帧重扫静态岩体。
-          if (
-            cellClear &&
-            (pool.coverKey !== poolCoverKey || pool.coverSheet !== pool.sheet)
-          ) {
-            const hot = createTitanLavaPool(pool.sheet, {
-              temperature: 1,
-              id: pool.id,
-              floorAt: pool.floorAt,
-            });
-            pool.coverClear = hot.cells.every((cell) =>
-              cellClear(cell, { kind: "lava", originGrace: false }),
-            );
-            pool.coverKey = poolCoverKey;
-            pool.coverSheet = pool.sheet;
-          }
-          return {
-            id: pool.id,
-            siteId: pool.siteId,
-            sector: pool.sector,
-            geometry: createTitanLavaPool(pool.sheet, {
-              temperature: pool.temperature,
-              id: pool.id,
-              floorAt: pool.floorAt,
-            }),
-            temperature: pool.temperature,
-            opacity:
-              pool.temperature * pool.temperature * (3 - 2 * pool.temperature),
-            age: pool.age,
-            remaining: Math.max(
-              0,
-              BERMUDA_TITAN_HAZARDS.poolCooling - pool.age,
-            ),
-            feeding: transportClock < pool.feedUntil - 1e-8,
-            harmful: pool.temperature > BERMUDA_TITAN_HAZARDS.poolHotThreshold,
-            coverClear: pool.coverClear,
-          };
-        })
-        .filter((pool) => pool.coverClear);
+      const poolSnapshot = deposits.step(
+        transportClock,
+        BERMUDA_TITAN_HAZARDS.lavaTail,
+        poolCoverKey,
+      );
 
+      if (awake && !rockWasAwake) rockRemaining = Math.min(rockRemaining, 0.85);
+      rockWasAwake = awake;
       rockRemaining -= delta;
+      const collapse = clamp(
+        escapeElapsed / BERMUDA_TITAN_RULES.escapeDuration,
+      );
       if (
         rockRemaining <= 0 &&
         rocks.length <= BERMUDA_TITAN_HAZARDS.maxRocks - 2
       ) {
+        const rockTarget =
+          awake && position
+            ? add(position, scale(body.forward || { x: 0, y: 0, z: 0 }, 24))
+            : null;
         for (const selected of choose(
           mouth,
           direction,
-          awake,
           "rock",
           position,
+          null,
+          rockTarget,
         )) {
           const duration = awake
             ? BERMUDA_TITAN_HAZARDS.rockWarningAwake
@@ -1747,7 +1958,9 @@ export function createBermudaTitanHazards({
             fresh: true,
           });
         }
-        rockRemaining = awake ? 2.4 + random() * 1.2 : 7 + random() * 3;
+        rockRemaining = awake
+          ? 1.85 - 0.83 * collapse + random() * 0.32
+          : 7 + random() * 3;
       }
       let rockContact = false;
       for (const rock of rocks) {
@@ -1791,6 +2004,9 @@ export function createBermudaTitanHazards({
         }
       }
       rocks = rocks.filter((r) => r.phase !== "impact" || r.remaining > 1e-9);
+      const floodSurface = state.escaping
+        ? flood?.step(escapeElapsed)
+        : flood?.snapshot;
       if (hitRemaining <= 1e-9 && position) {
         const source = titanLavaContact(
           [
@@ -1803,18 +2019,22 @@ export function createBermudaTitanHazards({
           coverBetween,
         )
           ? "lava"
-          : rockContact
-            ? "rock"
-            : null;
+          : flood?.contact(previous, position, body)
+            ? "flood"
+            : rockContact
+              ? "rock"
+              : null;
         if (source) {
           hitRemaining = BERMUDA_TITAN_HAZARDS.hitInterval;
           events.push({
             kind: "hazard_hit",
-            source,
+            source: source === "flood" ? "lava" : source,
             damage:
               source === "lava"
                 ? BERMUDA_TITAN_HAZARDS.lavaDamage
-                : BERMUDA_TITAN_HAZARDS.rockDamage,
+                : source === "flood"
+                  ? 14
+                  : BERMUDA_TITAN_HAZARDS.rockDamage,
           });
         }
       }
@@ -1843,6 +2063,7 @@ export function createBermudaTitanHazards({
           emitting: activeEmission,
           warningSheets: warning ? paths : [],
           pools: poolSnapshot,
+          flood: floodSurface,
           progress: clamp(1 - state.remaining / state.phaseDuration),
           remaining: state.remaining,
           paths: actualSheets,
@@ -1874,6 +2095,13 @@ export function createBermudaTitanHazards({
       );
       snapshot = {
         ...snapshot,
+        lava: {
+          ...snapshot.lava,
+          flood: flood?.step(
+            BERMUDA_TITAN_RULES.escapeDuration,
+            terminalTime / BERMUDA_TITAN_HAZARDS.terminalDuration,
+          ),
+        },
         terminal: {
           ...snapshot.terminal,
           active: true,

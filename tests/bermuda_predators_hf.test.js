@@ -153,7 +153,7 @@ test("new atlas triangles remain in one color chart", () => {
 
 test("Bermuda redraw preserves catalogue length, stock and original region membership", () => {
   for (const [kind, population, length] of [
-    ["tiger_shark", 10, 5.2],
+    ["tiger_shark", 18, 5.2],
     ["cameroceras", 14, 6],
     ["livyatan", 16, 17.5],
   ]) {

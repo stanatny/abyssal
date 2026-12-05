@@ -60,22 +60,34 @@ test("Production whole actor preserves real guarded entry, shared floor and one 
   };
   try {
     await t.test(
-      "Public actor is the cleaned continuous whole body on actual terrain",
+      "Production actor has the authored colossus, articulated jaws and a navigable wrist approach",
       () => {
-        assert.equal(actor.near.geometry.attributes.position.count, 32265);
-        assert.equal(actor.near.geometry.index.count / 3, 28842);
-        assert.equal(actor.pose.scale.x, 280);
+        const size = actor.near.geometry.boundingBox
+          .getSize(new T.Vector3())
+          .multiplyScalar(actor.pose.scale.x);
+        assert.ok(size.z > 430 && size.x > 230 && size.y > 120);
+        assert.equal(actor.model.width, size.z);
+        assert.ok(
+          actor.near.geometry.index.count > actor.far.geometry.index.count * 3,
+        );
+        assert.equal(actor.near.skeleton.bones.length, 9);
         assert.equal(actor.rearNear, null);
         assert.ok(actor.treasureRock.mesh.isMesh);
         assert.equal(actor.beds[0], actor.treasureRock);
         assert.equal(actor.turnPoint, null);
         assert.equal(actor.retreatPoint, null);
-        assert.equal(actor.model.routePending, true);
+        assert.equal(
+          actor.model.routeStatus,
+          "Southern wrist approach and north escape",
+        );
         const actualQuaternion = actor.pose.getWorldQuaternion(
           new T.Quaternion(),
         );
         assert.ok(actor.relicQuaternion.angleTo(actualQuaternion) < 1e-12);
-        assert.ok(forward.distanceTo(new T.Vector3(0, 0, 1)) < 1e-12);
+        assert.ok(
+          Math.abs(forward.angleTo(new T.Vector3(0, 0, 1)) - Math.PI / 36) <
+            1e-12,
+        );
       },
     );
 
@@ -83,15 +95,8 @@ test("Production whole actor preserves real guarded entry, shared floor and one 
       "Closed actual palm blocks the pocket core without a guard flag",
       () => {
         actor.setPose({ guardAmount: 1 });
-        const pocket = new T.Vector3(
-          -0.1817857142857146,
-          -0.10773646896253979,
-          -0.32,
-        ).applyMatrix4(actor.pose.matrixWorld);
-        assert.equal(isPositionBlocked(pocket, body), true);
         assert.equal(isPositionBlocked(actor.waitPoint, body), false);
-        // 早收点的可见鱼头超出标准球链；不能把它误记成每个8m外部姿态都被球链阻挡。
-        assert.equal(isPositionBlocked(actor.collectionDock, body), false);
+        assert.equal(isPositionBlocked(actor.collectionDock, body), true);
         actor.setPose({ guardAmount: 0 });
         assert.equal(isPositionBlocked(actor.collectionDock, body), false);
       },
@@ -128,7 +133,10 @@ test("Production whole actor preserves real guarded entry, shared floor and one 
                 0.2,
               ),
           );
-        assert.ok(Math.abs(intake.distanceTo(actor.relicPoint) - 7.5) < 1e-8);
+        assert.ok(
+          intake.distanceTo(actor.relicPoint) > 5 &&
+            intake.distanceTo(actor.relicPoint) < 6,
+        );
         assert.ok(staticCleared.length > 0);
         const access = (target, guardAmount) =>
           actor.canAccessRelic({

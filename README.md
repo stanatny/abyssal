@@ -6,7 +6,7 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.37**: Meet Ipupiara, an unkillable giant roaming the Amazon beyond the safe shallows. Escape by sprinting or moving slowly through real underwater cover. Clearer seed destinations, remembered threat locations and more readable combat accompany the encounter. [Release notes](docs/release_v0_11_37.md).
+**v0.11.38**: Explore Bermuda’s rebuilt volcanic giant, steal its guarded heart and escape the rising lava in 30 seconds. A richer food chain connects the nursery, reefs and midwater. [Release notes](docs/release_v0_11_38.md).
 
 Sonar can locate the giant, while the radar remembers its last observed position. This update also fixes roaming stalls and Squid lord contact, strengthens electric-eel warnings, restores health after defeating a lord and makes torpedoes detonate more reliably near a target.
 
@@ -26,7 +26,7 @@ Desktop keyboard and mobile touch controls are supported. Select English or Simp
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | **Hawaiian Waters**   | Grow from a small juvenile among coral reefs, then challenge an Abyss Lord.                                              |
 | **Ruins of Atlantis** | Find a hidden key, solve a randomly selected environmental puzzle, defeat the true guardian and open the treasure chest. |
-| **Bermuda Triangle**  | Explore stormy wrecks, defeat four lords and descend into a winding slumber cave to steal its guarded heart and escape.  |
+| **Bermuda Triangle**  | Grow through reef and midwater prey, explore wrecks, defeat four lords, then steal a sleeping giant's heart and escape.  |
 | **Mariana Trench**    | Start at 15 m, defeat four ordered gatekeepers and reach the trench floor.                                               |
 | **Amazon River**      | Explore rainforest channels, disperse seeds across the river and overcome four river lords.                              |
 | **Europa**            | Face three alien lords beneath the ice and guard a crew capsule along its marked evacuation route.                       |

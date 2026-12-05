@@ -81,8 +81,8 @@ export function acquireBermudaLavaHfMaterial({
     uniforms = {
       uLavaClock: { value: 0 },
       uLavaMotion: { value: 1 },
-      uLavaFlow: { value: pool ? 0.025 : 0.28 },
-      uLavaAxialScale: { value: pool ? 1 : 0.24 },
+      uLavaFlow: { value: pool ? 0 : 0.36 },
+      uLavaAxialScale: { value: pool ? 1 : 0.28 },
       uLavaWarp: { value: pool ? 0.01 : 0.045 },
       uLavaMaxRelief: { value: pool ? 0 : 0.06 },
       uLavaSurface: { value: null },
@@ -141,19 +141,43 @@ export function acquireBermudaLavaHfMaterial({
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       `
-      float heat=uLavaHasSurface>.5?texture2D(uLavaSurface,vLavaUv).b:.18;
-      // 新鲜切面和湿亮厚边也有真正二维HF褶纹，不留下无热量的黑色截板。
       float fresh=clamp(vLavaExposure,0.,1.);
-      heat=max(clamp(heat,0.,1.),fresh*.43);
       float warmth=clamp(vLavaThermal.x,0.,1.);
+      ${residue ? "warmth*=mix(.47,1.,smoothstep(.0,.69,fresh));" : ""}
       float coverage=clamp(vLavaThermal.y,0.,1.);
-      // 炽热裂褶保留HF细节，低热部不是没有反照的纯黑大板。
-      vec3 moltenColor=max(diffuseColor.rgb*vec3(1.,.94,.88),mix(vec3(.055,.006,.001),vec3(.18,.027,.003),fresh));
-      diffuseColor.rgb=mix(vec3(.045,.022,.014),moltenColor,.3+.7*warmth);
+      vec2 flowUv=vLavaUv;
+      vec3 geology=vec3(.46,.57,.4);
+      float fold=.47;
+      if(uLavaHasSurface>.5){
+        // Coarse folds carry the fine basalt grain with them. Two scales of
+        // the source photograph break up the repeated bands on long jets.
+        vec2 drift=texture2D(uLavaSurface,flowUv*.43+vec2(.31,.17)).rg-.5;
+        geology=texture2D(uLavaSurface,flowUv+drift*.34).rgb;
+        fold=texture2D(uLavaSurface,vec2(flowUv.y,-flowUv.x)*.63+vec2(.52,.15)+drift*.18).b;
+      }
+      float folds=clamp(geology.b*.46+fold*.37+geology.r*.17,0.,1.);
+      // Long incandescent folds follow the discharge; a settled pool cools from its thin rim inward.
+      float heat=clamp(folds+fresh*.12,0.,1.);
+      ${
+        pool
+          ? ""
+          : `if(uLavaHasSurface>.5){
+        float filament=texture2D(uLavaSurface,flowUv*vec2(1.8,.42)+vec2(fold*.17,geology.b*.07)).b;
+        heat=clamp(.21+.57*heat+.29*filament,0.,1.);
+      }`
+      }
+      float crustEdge=mix(.92,.56,warmth);
+      float fissure=smoothstep(crustEdge-.055,crustEdge+.15,heat);
+      float grain=clamp(dot(diffuseColor.rgb,vec3(.25,.5,.25))*1.25,0.,1.);
+      vec3 quenched=mix(vec3(.019,.025,.027),vec3(.12,.105,.089),geology.g*.56+grain*.44);
+      vec3 liquid=mix(vec3(.25,.005,.001),vec3(.98,.068,.004),smoothstep(.12,.76,heat));
+      liquid=mix(liquid,vec3(1.65,.30,.021),smoothstep(.76,.97,heat)*.82);
+      float glow=pow(warmth,1.35);
+      diffuseColor.rgb=mix(quenched,liquid*.44,glow*(.2+.67*fissure));
       diffuseColor.a*=coverage;
-      vec3 temperature=mix(vec3(.64,.035,.002),vec3(1.25,.34,.018),smoothstep(.28,.95,heat));
-      // 保留HF原图的红橙折叠变化，不以恒定金色覆盖；冷壳只接收普通PBR光照。
-      totalEmissiveRadiance=(moltenColor*pow(heat,1.65)*(.72+.55*heat)+temperature*pow(heat,3.)*.07+vec3(.028,.0014,.0001))*pow(warmth,1.35);
+      // A flowing bolus glows through thin skin. Once deposited, the
+      // remaining incandescent creases close while the rock itself endures.
+      totalEmissiveRadiance=liquid*glow*(${residue ? ".024" : ".105"}+fissure*.92);
     `,
     );
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -165,7 +189,7 @@ export function acquireBermudaLavaHfMaterial({
     );
   };
   material.customProgramCacheKey = () =>
-    `bermuda_hf_lava_flow_v3_${kind}_${thermalAttributes}_${exposureAttributes}`;
+    `bermuda_hf_lava_flow_v6_${kind}_${thermalAttributes}_${exposureAttributes}`;
   entry.instances.add(instance);
   applyMaps(entry, instance);
   let released = false;

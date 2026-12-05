@@ -178,7 +178,7 @@ test("four-kind redraw retains regional ecology and body sizes", () => {
   const expected = {
     hawaii: [28, 108, 40, 7],
     // 当前获验收全图/洞穴补给与外海鱼群加密；其他海域和全部原有体长保持不变。
-    bermuda: [76, 344, 132, 18],
+    bermuda: [76, 368, 132, 30],
     atlantis: [24, 74, 36, 7],
     mariana: [16, 64, 32, 0],
   };

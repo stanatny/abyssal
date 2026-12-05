@@ -31,7 +31,6 @@ export function createBermudaWholeWristSeatSampledCandidate(
     pawBone = new THREE.Bone(),
     p = geometry.attributes.position,
     weights = cleaned.sourceVertexIds.map((i) => footBinding.weights[i]),
-    probe = new THREE.Vector3(),
     skinIndex = new Uint16Array(p.count * 4),
     skinWeight = new Float32Array(p.count * 4);
   root.name = "original_whole_hf_local_wrist_candidate";
@@ -41,22 +40,13 @@ export function createBermudaWholeWristSeatSampledCandidate(
   pose.position.set(-290, 0, -1590);
   pose.quaternion.copy(rotation);
   pose.scale.setScalar(length);
-  let originY = -Infinity,
-    feetSamples = 0;
-  for (const i of cleaned.usedVertexIds) {
-    if (p.getY(i) > -0.095 || Math.abs(p.getX(i)) < 0.065 || p.getZ(i) > 0.16)
-      continue;
-    probe
-      .fromBufferAttribute(p, i)
-      .multiplyScalar(length)
-      .applyQuaternion(rotation);
-    originY = Math.max(
-      originY,
-      heightAt(pose.position.x + probe.x, pose.position.z + probe.z) - probe.y,
-    );
-    feetSamples++;
-  }
-  pose.position.y = originY + 0.12;
+  const feetSamples = [...cleaned.usedVertexIds].filter(
+    (i) =>
+      p.getY(i) <= -0.095 && Math.abs(p.getX(i)) >= 0.065 && p.getZ(i) <= 0.16,
+  ).length;
+  // Frozen reference pose for the original forepaw fit. The scoured bed
+  // beneath the new colossus jaw is not an anchor for this archived mesh.
+  pose.position.y = -586.237816154347;
   pose.add(near, far);
   far.visible = false;
   near.frustumCulled = false;

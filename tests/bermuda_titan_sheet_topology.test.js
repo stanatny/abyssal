@@ -137,7 +137,9 @@ test("Sheet, rounded clips and cooling pools preserve every original cell, tetra
             createTitanLavaPool(sheet, { temperature, floorAt: site.floorAt }),
           );
         assert.equal(sliceTitanLavaSheet(sheet, 3, 3), null);
-        assert.equal(createTitanLavaPool(sheet, { temperature: 0 }), null);
+        check(
+          createTitanLavaPool(sheet, { temperature: 0, floorAt: site.floorAt }),
+        );
       }
 });
 

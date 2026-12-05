@@ -2,6 +2,11 @@ import { ODYSSEY_LORE } from "./odyssey_lore.js";
 /** 图鉴背景故事；出处与美术改编记录保留在内部来源文档。 */
 export const CREATURE_LORE = [
   [
+    "bermuda_caldera_titan",
+    "后来潜入的人带回了另一处标记。那只巨爪松开的一刻，掌底透出一点琥珀色。自此，潜水图上多了一根向北的铅笔线。它从爪边一直画到洞外，线头旁边只写着“回程”。",
+    "A later diver brought back a second mark. When the great forepaw eased its grip, a fleck of amber shone underneath. A pencil line now runs north on the dive chart, from the edge of that paw to open water. The word “Home” sits beside its tip.",
+  ],
+  [
     "ipupiara",
     "在CHC依据卡马拉·卡斯库多《巴西口述文学》自由改写的故事里，渔夫若西亚斯驾舟捕鱼，误把水中的庞然大物当成海牛，停船想帮它。宽头利齿的怪物却突然从水面升起。他惊恐地发动小船逃走，回头只见身后翻起巨浪，从此再不敢回到那片水域捕鱼。",
     "In CHC's free retelling based on Câmara Cascudo's Oral Literature of Brazil, the fisherman Josias mistakes a shape in the water for a manatee and stops his boat to help. Instead, a broad-headed monster with sharp teeth rises before him. Terrified, he starts the engine and flees. Looking back, he sees a wave rising behind the boat; he never fishes there again.",

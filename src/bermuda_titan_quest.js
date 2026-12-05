@@ -5,6 +5,8 @@ import {
   createBermudaTitanHazards,
   isTitanLavaCellBlocked,
 } from "./bermuda_titan_hazards.js";
+import { createTitanSleepingBreath } from "./bermuda_titan_sleeping_breath.js";
+import { createTitanWakeSurge } from "./bermuda_titan_wake_surge.js";
 import { createBermudaTitanHazardVisuals } from "./bermuda_titan_hazard_visuals.js";
 import {
   castIndexedSegment,
@@ -38,6 +40,7 @@ export function createBermudaTitanQuest(
     syncBreathPose = null,
     dynamicContacts = null,
     hazardSites = [],
+    floodTargetLevel,
     hazardSeed,
     checkEscape = null,
     isEscapeSafe = null,
@@ -244,10 +247,19 @@ export function createBermudaTitanQuest(
   );
   relicRing.rotation.x = Math.PI / 2;
   const mouthPoint = new THREE.Vector3(),
+    wakeSurge = keep(createTitanWakeSurge(root, heightAt)),
+    sleepingBreath = keep(createTitanSleepingBreath(root, { obstruct })),
     hazardVisuals = createBermudaTitanHazardVisuals(root);
   owned.add({ dispose: hazardVisuals.dispose });
+  const bedGlow = {
+    position: new THREE.Vector3(),
+    color: 0xff5820,
+    intensity: 0,
+    distance: 64,
+    moltenBed: true,
+  };
   const lightSources = [
-    { position: mouthPoint, color: 0xff6b24, intensity: 0, distance: 65 },
+    { position: mouthPoint, color: 0xff6926, intensity: 0, distance: 82 },
     { position: relic.position, color: 0xffbf5e, intensity: 12, distance: 45 },
     ...seals.map((s) => ({
       position: s.point,
@@ -255,6 +267,7 @@ export function createBermudaTitanQuest(
       intensity: 7,
       distance: 35,
     })),
+    bedGlow,
   ];
   let disposed = false,
     lastSource = null,
@@ -351,6 +364,8 @@ export function createBermudaTitanQuest(
       const actual = syncBreathPose(currentFrame, state);
       if (actual?.mouth && actual?.direction) {
         breathLayout.mouth = vec(actual.mouth);
+        breathLayout.throat = actual.throat;
+        breathLayout.aperture = actual.aperture;
         breathLayout.direction = vec(actual.direction);
       }
       if (actual?.relicPoint) relic.position.copy(vec(actual.relicPoint));
@@ -394,9 +409,21 @@ export function createBermudaTitanQuest(
   const cellMemo = new Map();
   // 仅不可变海床复用完整单元的精确采样结果；静态岩体和护臂仍按当前姿态检查。
   const floorMemoLimit = 2048,
-    floorMemo = immutableFloor ? new Map() : null;
+    floorMemo = immutableFloor ? new Map() : null,
+    floorHeights = immutableFloor ? new Map() : null;
+  function sampleFloor(x, z) {
+    if (!floorHeights) return heightAt(x, z);
+    const key = x + "/" + z;
+    if (floorHeights.has(key)) return floorHeights.get(key);
+    const height = heightAt(x, z);
+    if (floorHeights.size >= 8192)
+      floorHeights.delete(floorHeights.keys().next().value);
+    floorHeights.set(key, height);
+    return height;
+  }
   function clearFloorMemo() {
     floorMemo?.clear();
+    floorHeights?.clear();
     cellMemo.clear();
     cellMemoEpoch = null;
   }
@@ -463,7 +490,7 @@ export function createBermudaTitanQuest(
           p.copy(a)
             .addScaledVector(ab, i / steps)
             .addScaledVector(ac, j / steps);
-          if (p.y < heightAt(p.x, p.z) - (cell.allowLanding ? 0.2 : 0.025))
+          if (p.y < sampleFloor(p.x, p.z) - (cell.allowLanding ? 0.2 : 0.025))
             return rememberFloor(key, false);
         }
     }
@@ -475,6 +502,16 @@ export function createBermudaTitanQuest(
     pathClear,
     cellClear,
     clearanceVersion: () => lastCount,
+    floodDomain: {
+      targetLevel: floodTargetLevel,
+      floorAt: heightAt,
+      contains: inLair,
+      blocked: (from, to) =>
+        castIndexedSegment(from, to, {
+          staticColliders: allColliders,
+          radius: 0.12,
+        }),
+    },
     terminalContext: (position) => {
       const choices =
           typeof hazardSites === "function" ? hazardSites() : hazardSites,
@@ -514,6 +551,7 @@ export function createBermudaTitanQuest(
       return !!castSegment(from, to, moving, 0.15);
     },
   });
+  sleepingBreath.reset(state.hazardSeed);
   refreshColliders();
   if (layout.mouth && layout.direction) setBreath(layout);
 
@@ -543,6 +581,7 @@ export function createBermudaTitanQuest(
   return {
     root,
     state,
+    heartAsset,
     colliders: [],
     landmarks: [],
     lightSources,
@@ -556,6 +595,9 @@ export function createBermudaTitanQuest(
     },
     get segment() {
       return (segment ??= createTitanBreathSegment(breathLayout, obstruct));
+    },
+    get sleepingBreath() {
+      return sleepingBreath.snapshot;
     },
     get hazards() {
       return hazards.snapshot;
@@ -572,6 +614,9 @@ export function createBermudaTitanQuest(
           })),
         ),
       };
+    },
+    floodDepthAt(point) {
+      return hazards.floodDepthAt(point);
     },
     presentTerminal(dt) {
       hazards.presentTerminal(dt);
@@ -717,26 +762,23 @@ export function createBermudaTitanQuest(
       }
       refreshColliders();
       rebuildField();
+      const hazardDt = activeTimeDt ?? Math.max(0, Math.min(0.12, dt));
+      const hazardInput = {
+        active,
+        state,
+        mouth: breathLayout?.mouth,
+        direction: breathLayout?.direction,
+        aperture: breathLayout?.aperture,
+        position: p,
+        previous: before,
+        body,
+      };
+      const nearLair = inLair ? inLair(p) : p.distanceTo(tablet.position) < 90;
       events.push(
-        ...hazards.step(
-          activeTimeDt === undefined
-            ? Math.max(0, Math.min(0.12, dt))
-            : activeTimeDt,
-          {
-            active,
-            state,
-            mouth: breathLayout?.mouth,
-            direction: breathLayout?.direction,
-            position: p,
-            previous: before,
-            body,
-          },
-        ),
+        ...sleepingBreath.step(hazardDt, { ...hazardInput, nearLair }),
+        ...hazards.step(hazardDt, hazardInput),
       );
-      if (
-        !discovered &&
-        (inLair ? inLair(p) : p.distanceTo(tablet.position) < 90)
-      ) {
+      if (!discovered && nearLair) {
         discovered = true;
         events.unshift({ kind: "discovered" });
       }
@@ -754,6 +796,10 @@ export function createBermudaTitanQuest(
             "breath_hit",
             "breath_pulse",
             "hazard_hit",
+            "sleep_snore",
+            "sleep_fireball_warning",
+            "sleep_fireball_launched",
+            "sleep_fireball_hit",
             "guard_crush",
           ].includes(event.kind)
         )
@@ -771,7 +817,7 @@ export function createBermudaTitanQuest(
       rebuildField();
       const p = vec(position),
         near = p.distanceTo(relic.position) < (highQuality ? 320 : 280),
-        charging = state.phase === "charging",
+        charging = state.relicHeld && state.phase === "charging",
         active = hazards.snapshot.lava.emitting,
         glow = charging
           ? 1 - state.remaining / state.phaseDuration
@@ -804,16 +850,40 @@ export function createBermudaTitanQuest(
         : 0.06 + Math.sin(elapsed * 1.2) * 0.015;
       // 琥珀心核固定在真实双爪怀中，不绕世界轴旋转或离开护臂。
       hazards.presentTerminal(terminalDt);
-      hazardVisuals.root.visible = near || hazards.snapshot.terminal.active;
-      hazardVisuals.update(hazards.snapshot, { reducedMotion });
-      lightSources[0].intensity = glow * 24;
+      hazardVisuals.root.visible =
+        near ||
+        hazards.snapshot.terminal.active ||
+        (hazards.snapshot.lava.flood?.wetArea > 0 && !!inLair?.(p));
+      hazardVisuals.update(hazards.snapshot, {
+        reducedMotion,
+        throat: breathLayout?.throat,
+      });
+      wakeSurge.update(state, near, reducedMotion, relic.position, mouthPoint);
+      lightSources[0].intensity = glow * (active ? 165 : 62);
+      // Reuse the three cave-light slots. Only the nearest glowing bed can
+      // illuminate the rocks, and old basalt supplies no light.
+      bedGlow.intensity = 0;
+      let best = 0;
+      for (const pool of hazards.snapshot.lava.pools) {
+        if (!pool.center || !pool.incandescence) continue;
+        const weight =
+          pool.incandescence / (4 + p.distanceToSquared(pool.center));
+        if (weight <= best) continue;
+        best = weight;
+        bedGlow.position.copy(pool.center).addScaledVector(pool.normal, 2.8);
+        bedGlow.intensity = 112 * pool.incandescence;
+      }
       lightSources[1].intensity = state.relicHeld ? 0 : 12;
     },
     reset({ seed = makeSeed() } = {}) {
       clearFloorMemo();
       resetBermudaTitanState(state, { seed });
       hazards.reset(seed);
+      sleepingBreath.reset(seed);
+      bedGlow.intensity = lightSources[0].intensity = 0;
+      heartAsset.clearCarrier();
       hazardVisuals.reset();
+      wakeSurge.reset();
       resetPortals();
       previous = null;
       previousIntake = null;

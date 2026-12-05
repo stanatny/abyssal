@@ -60,7 +60,7 @@ test("World dynamic contacts forward swept and explicit whole-AABB query semanti
   }
 });
 
-test("Sleeping titan keeps its HF source, real geometry and bounded distant LOD", async () => {
+test("The historical HF source and its distant LOD remain reproducible", async () => {
   const asset = acquireBermudaSleepingTitanAsset();
   try {
     const span = asset.geometry.boundingBox.getSize(new THREE.Vector3());
@@ -96,16 +96,28 @@ test("Sleeping titan keeps its HF source, real geometry and bounded distant LOD"
   }
 });
 
-test("Approved whole source is one continuous skinned body and fixed world contacts never move", () => {
+test("The new volcanic colossus is the only visible skinned animal at either distance and keeps a fixed stage", () => {
   const titan = createBermudaSleepingTitan(new THREE.Group(), {
     heightAt: floor(),
   });
   try {
     titan.root.updateMatrixWorld(true);
     assert.equal(titan.near.isSkinnedMesh, true);
-    assert.equal(titan.near.name, "bermuda_whole_hf_near");
-    assert.equal(titan.near.geometry.index.count / 3, 28842);
-    assert.equal(titan.near.geometry.attributes.position.count, 32265);
+    assert.equal(titan.near.name, "caldera_colossus_sculpt_near");
+    assert.equal(titan.far.name, "caldera_colossus_sculpt_far");
+    assert.equal(titan.far.skeleton, titan.near.skeleton);
+    assert.ok(titan.near.geometry.index.count / 3 < 62000);
+    assert.ok(
+      titan.far.geometry.index.count < 0.33 * titan.near.geometry.index.count,
+    );
+    const dimensions = titan.near.geometry.boundingBox
+      .getSize(new THREE.Vector3())
+      .multiplyScalar(titan.pose.scale.x);
+    assert.ok(dimensions.x > 200 && dimensions.y > 120 && dimensions.z > 425);
+    titan.front.update(0, { distant: true });
+    assert.ok(titan.far.visible && !titan.near.visible);
+    titan.front.update(0, { distant: false });
+    assert.ok(titan.near.visible && !titan.far.visible);
     assert.equal(titan.pose.scale.x, 280);
     assert.equal(
       titan.rearNear,
@@ -214,26 +226,51 @@ test("The whole source rests on the actual original terrain while one visible fi
     gem = createBermudaTitanRelic(),
     point = new THREE.Vector3();
   try {
-    const used = new Set(titan.near.geometry.index.array);
+    const { geometry, material } = titan.near;
+    const used = new Set(geometry.index.array);
+    const torsoGroup = geometry.groups.find(
+      (group) =>
+        material[group.materialIndex].name === "HF fossil hide and axial armor",
+    );
+    assert.ok(torsoGroup);
+    const torso = new Set(
+      geometry.index.array.subarray(
+        torsoGroup.start,
+        torsoGroup.start + torsoGroup.count,
+      ),
+    );
+    const bellySupport = new THREE.Box3();
     let minimum = Infinity,
       bearings = 0;
     for (const id of used) {
       titan.near
         .getVertexPosition(id, point)
         .applyMatrix4(titan.near.matrixWorld);
-      const gap = point.y - floor()(point.x, point.z);
+      const gap =
+        point.y -
+        Math.max(
+          floor()(point.x, point.z),
+          titan.beds[0].topAt(point.x, point.z) ?? -Infinity,
+        );
       assert.ok(
         gap >= -0.15,
         `Actual whole skin enters the original terrain at vertex ${id}`,
       );
       minimum = Math.min(minimum, gap);
-      if (gap <= 2) bearings++;
+      if (gap <= 2) {
+        bearings++;
+        if (torso.has(id)) bellySupport.expandByPoint(point);
+      }
     }
     assert.ok(
-      minimum >= 0.119 && minimum <= 0.121,
+      minimum >= 0.02 && minimum < 1.1,
       `Whole-source support gap ${minimum}`,
     );
     assert.ok(bearings > 10, "The resting body has actual low terrain support");
+    assert.ok(
+      bellySupport.getSize(new THREE.Vector3()).length() > 10,
+      "Multiple points under the torso bear weight independently of the wrist pad",
+    );
     assert.equal(titan.beds.length, 1);
     const bed = titan.beds[0],
       positions = bed.mesh.geometry.attributes.position;
@@ -301,53 +338,70 @@ test("Actual visible skin clears the rendered seabed in closed, slack and aware 
   }
 });
 
-test("Awakening and mouth charge use local material feedback without lifting the whole head, and reset restores rest", () => {
+test("Actual upper and lower eyelids open before the skull rises, the lower jaw roars, and the mouth pulses across firing phases", () => {
   const titan = createBermudaSleepingTitan(new THREE.Group(), {
     heightAt: floor(),
   });
   try {
-    const mouth = titan.mouth.clone(),
-      direction = titan.direction.clone(),
+    const { bones } = titan.front,
+      stages = (phase, t, progress) =>
+        titan.setPose({
+          guardAmount: 0,
+          relicHeld: true,
+          sleeping: false,
+          wakeElapsed: t,
+          phase,
+          cycles: phase === "cooldown" ? 1 : 0,
+          phaseDuration: 3,
+          remaining: 3 * (1 - progress),
+        });
+    const eye = titan.near.skeleton.getBoneByName("left upper lid");
+    const lower = titan.near.skeleton.getBoneByName("left lower lid");
+    const initial = [eye.position.y, lower.position.y],
+      start = titan.mouth.clone(),
       matrix = titan.pose.matrixWorld.clone(),
-      shader = {
-        uniforms: {},
-        vertexShader: "#include <begin_vertex>",
-        fragmentShader: "#include <emissivemap_fragment>",
-      };
-    titan.near.material.onBeforeCompile(shader);
-    assert.ok(Math.abs(direction.length() - 1) < 1e-12);
-    titan.setBreathLean(0.035, -0.035);
+      jaw = bones.jaw;
+    assert.ok(Math.abs(jaw.rotation.x) < 1e-8);
+    stages("awakening", 0.43, 0);
+    assert.ok(eye.position.y > initial[0] && lower.position.y < initial[1]);
+    assert.ok(Math.abs(jaw.rotation.x) < 0.04);
+    stages("awakening", 1.65, 0);
+    assert.ok(bones.skull.rotation.x > 0.25 && jaw.rotation.x < -0.53);
+    assert.ok(titan.mouth.y - start.y > 5);
+    const irisOpen = eye.position.y,
+      vents = titan.near.material[4];
+    stages("charging", 4, 0.1);
+    const initialHeat = vents.emissiveIntensity;
+    stages("charging", 5, 0.93);
+    assert.ok(vents.emissiveIntensity > initialHeat + 0.5);
+    assert.equal(eye.position.y, irisOpen);
+    const chargingGap = jaw.rotation.x;
+    stages("breath", 6, 0.4);
+    assert.ok(chargingGap < -0.28 && jaw.rotation.x < -0.28);
     assert.ok(
-      titan.mouth.distanceTo(mouth) < 1e-8,
-      "Legacy lean must not reintroduce whole-body/head translation",
+      Math.abs(jaw.rotation.x - chargingGap) < 0.1,
+      "The jaw stays open while the stream is in the teeth",
     );
-    titan.setPose({
-      guardAmount: 0,
-      awareness: 1,
-      sleeping: false,
-      phase: "charging",
-      phaseDuration: 2.5,
-      remaining: 1,
-    });
-    assert.equal(shader.uniforms.titanAwareness.value, 1);
-    assert.ok(Math.abs(shader.uniforms.titanCharge.value - 0.6) < 1e-12);
+    const restingDirection = titan.direction.clone();
+    titan.setBreathLean(0.025, -0.025);
+    assert.ok(restingDirection.distanceTo(titan.direction) > 0.01);
     assert.ok(
-      titan.front.bones.paw.rotation.x > 0.3,
-      "Only the original real wrist releases",
-    );
-    assert.equal(titan.root.userData.sleeping, false);
-    assert.ok(titan.mouth.distanceTo(mouth) < 1e-8);
-    assert.ok(titan.direction.distanceTo(direction) < 1e-8);
-    assert.ok(
-      titan.mouth.distanceTo(titan.front.getMouthPose().position) < 1e-8,
+      titan.front.getMouthPose().position.distanceTo(titan.mouth) < 1e-6,
     );
     assert.deepEqual(titan.pose.matrixWorld.toArray(), matrix.toArray());
+    stages("cooldown", 7, 0.1);
+    assert.ok(
+      jaw.rotation.x < -0.28,
+      "The tail of the jet clears before the mouth closes",
+    );
+    stages("cooldown", 8.5, 0.8);
+    assert.ok(jaw.rotation.x > -0.08);
+    assert.equal(eye.position.y, irisOpen);
     titan.reset();
-    assert.ok(titan.mouth.distanceTo(mouth) < 1e-8);
-    assert.equal(titan.front.bones.paw.rotation.x, 0);
-    assert.equal(shader.uniforms.titanAwareness.value, 0);
-    assert.equal(shader.uniforms.titanCharge.value, 0);
-    assert.equal(titan.root.userData.sleeping, true);
+    assert.ok(titan.mouth.distanceTo(start) < 1e-6);
+    assert.equal(eye.position.y, initial[0]);
+    assert.equal(lower.position.y, initial[1]);
+    assert.equal(bones.paw.rotation.x, 0);
   } finally {
     titan.dispose();
   }

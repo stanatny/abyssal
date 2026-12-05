@@ -12,8 +12,8 @@ import { WRECK_BED } from "../src/bermuda_sites.js";
 import { createBermudaTerrainMesh } from "../src/bermuda_terrain_mesh.js";
 import { createStormWater } from "../src/bermuda_water.js";
 
-test("Bermuda has a dedicated 1000 by 1900 world without enlarging other default maps", () => {
-  assert.equal(BERMUDA_WORLD.maxX - BERMUDA_WORLD.minX, 1000);
+test("Bermuda has a dedicated 1140 by 1900 world without enlarging other default maps", () => {
+  assert.equal(BERMUDA_WORLD.maxX - BERMUDA_WORLD.minX, 1140);
   assert.equal(BERMUDA_WORLD.maxZ - BERMUDA_WORLD.minZ, 1900);
   assert.equal(BERMUDA_WORLD.maxDepth, 740);
   assert.equal(BERMUDA_WORLD.surfaceY, WORLD.surfaceY);
@@ -157,7 +157,12 @@ test("Rendered outer seabed covers the expanded world with bounded interpolation
     );
     const cx = points.reduce((n, v) => n + v.x, 0) / 3;
     const cz = points.reduce((n, v) => n + v.z, 0) / 3;
-    if (Math.abs(cx) <= 540 && cz >= -1840 && cz <= 220) {
+    if (
+      cx >= BERMUDA_WORLD.minX - 40 &&
+      cx <= BERMUDA_WORLD.maxX + 40 &&
+      cz >= -1840 &&
+      cz <= 220
+    ) {
       area +=
         Math.abs(
           (points[1].x - points[0].x) * (points[2].z - points[0].z) -
@@ -191,12 +196,13 @@ test("Rendered outer seabed covers the expanded world with bounded interpolation
     "expanded region must have real terrain triangles",
   );
   assert.ok(
-    Math.abs(area - 1080 * 2060) < 0.1,
+    Math.abs(area - (BERMUDA_WORLD.maxX - BERMUDA_WORLD.minX + 80) * 2060) <
+      0.1,
     `continuous floor area ${area}`,
   );
   assert.ok(maximumError < 0.3, `terrain interpolation error ${maximumError}`);
   assert.ok(
-    g.index.count / 3 < 270000,
+    g.index.count / 3 < 270 * (BERMUDA_WORLD.maxX - BERMUDA_WORLD.minX),
     `terrain triangles ${g.index.count / 3}`,
   );
   g.dispose();

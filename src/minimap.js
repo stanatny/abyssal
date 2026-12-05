@@ -627,11 +627,13 @@ export function createMinimap(container) {
             ? message`${next.name} · ${Math.round(Math.abs(next.y - position.y) * world.displayDepthScale)}m深度差`
             : next.titan
               ? next.escape
-                ? "撤离路线 · 前往洞口"
+                ? next.exitOnly
+                  ? "北洞口位置 · 沿巢道上坡"
+                  : "撤离路线 · 前往洞口"
                 : next.entrance
                   ? "沉眠巢穴 · 洞口"
                   : next.relic
-                    ? "巢穴宝物 · 避开吐息水道"
+                    ? "晶核 · 等巨兽松掌"
                     : tr`巢穴封印 ${next.index}/3`
               : next.guardian
                 ? Math.abs(next.y - position.y) <= 3

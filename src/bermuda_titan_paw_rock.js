@@ -11,7 +11,7 @@ import heightFit from "./assets/models/bermuda_titan_paw_jewel_fit.json" with { 
 // 以真实四足最低承重点定一个宽缓玄武岩阶，不追踪HF孔洞；整块台岩闭合到底面。
 export function createBermudaTitanPawRock(
   parent,
-  { near, pose, setPose, heightAt },
+  { near, pose, setPose, heightAt, jawHollow = null },
 ) {
   const supportPoses = [1, 0.75, 0.5, 0.25, 0],
     point = new T.Vector3(),
@@ -198,11 +198,14 @@ export function createBermudaTitanPawRock(
         retainSeat = 1 - T.MathUtils.smoothstep(Math.hypot(dx, dz), 4, 5.5),
         channelDeep = 1 - T.MathUtils.smoothstep(dz, -13, -6),
         channelFloor = Math.max(ground, jewelFloor - 5 * channelDeep);
-      return T.MathUtils.lerp(
+      const channel = T.MathUtils.lerp(
         accepted,
         Math.min(accepted, channelFloor),
         channelAcross * channelNorth * (1 - retainSeat),
       );
+      return jawHollow
+        ? T.MathUtils.lerp(channel, ground, jawHollow(x, z))
+        : channel;
     }
     function coordinates(min, max, denseMin, denseMax, critical) {
       const values = new Set([min, max, ...critical]);

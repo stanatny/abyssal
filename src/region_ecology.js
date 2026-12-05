@@ -28,6 +28,7 @@ import { MARIANA_WORLD } from "./mariana_config.js";
 import { MARIANA_SPECIES } from "./mariana_species.js";
 import { marianaEcology } from "./mariana_ecology.js";
 import { BERMUDA_SPECIES } from "./bermuda_species.js";
+import { fitBermudaGrowthEcology } from "./bermuda_growth_ecology.js";
 import {
   bermudaEcology,
   fitBermudaExpansionEcology,
@@ -239,8 +240,11 @@ const REGION_SPECIES = Object.freeze(
             : id === "penglai"
               ? fitPenglaiEcology(distributed)
               : id === "bermuda"
-                ? fitBermudaExpansionEcology(
-                    fitRegionalLordHabitats(id, distributed),
+                ? fitBermudaGrowthEcology(
+                    fitBermudaExpansionEcology(
+                      fitRegionalLordHabitats(id, distributed),
+                    ),
+                    ALL_SPECIES,
                   )
                 : id === "amazon"
                   ? addAmazonFloodplainEcology(

@@ -69,8 +69,23 @@ export function createBermudaTitanRelic() {
     triangle = new THREE.Triangle(),
     nearest = new THREE.Vector3();
   let disposed = false;
+  let carriedMesh;
+  function clearCarrier() {
+    carriedMesh?.removeFromParent();
+  }
   return {
     root,
+    // 共用石台晶核的网格与材质，附在角色局部口部或腕足，随游姿一起转动。
+    showCarriedBy(avatar, intakeOffset) {
+      if (disposed) return;
+      carriedMesh ??= mesh.clone();
+      carriedMesh.name = "carried_amber_heart";
+      // 石台上的晶簇以米建模；角色局部空间按一条体长归一化。
+      carriedMesh.scale.setScalar(0.011);
+      carriedMesh.position.set(0.025, -0.018, intakeOffset);
+      avatar.add(carriedMesh);
+    },
+    clearCarrier,
     getPickupSurfacePoints(intakePoint, target = []) {
       if (disposed) {
         target.length = 0;
@@ -104,6 +119,7 @@ export function createBermudaTitanRelic() {
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearCarrier();
       root.removeFromParent();
       root.clear();
       geometry.dispose();

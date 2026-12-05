@@ -1,6 +1,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
+import { TITAN_MATS } from "../src/bermuda_titan_colossus_sculpt.js";
 import { createBermudaOcean } from "../src/bermuda_ocean.js";
 import { BERMUDA_TITAN_DOCKS } from "./fixtures/bermuda_titan_docks.js";
 import { getExpedition } from "../src/expedition_config.js";
@@ -54,63 +55,55 @@ test("The real Bermuda constructor starts hero and quest material preparation wi
     for (let i = 0; i < 4; i++)
       await new Promise((resolve) => setTimeout(resolve, 0));
     for (const name of [
-      "bermuda_sleeping_titan_hf_color.webp",
-      "bermuda_sleeping_titan_hf_metallic_roughness.webp",
+      "bermuda_caldera_hf_head.webp",
+      "bermuda_caldera_hf_paw.webp",
+      "bermuda_caldera_hf_body.webp",
       "quest_plaque_hf_color.webp",
     ])
       assert.ok(
         requests.some((url) => url.endsWith(name)),
         `${name}: 自动发出真实prepare请求`,
       );
-    assert.equal(ocean.titan.near.material.map?.isTexture, true);
-    assert.equal(ocean.titan.near.material.roughnessMap?.isTexture, true);
-    assert.equal(ocean.titan.near.material.vertexColors, false);
-    assert.equal(ocean.titan.rearNear, null);
-    assert.equal(ocean.titan.rearFar, null);
-    assert.equal(ocean.titan.rearPose, null);
-    assert.equal(ocean.titan.near.name, "bermuda_whole_hf_near");
-    assert.equal(ocean.titan.far.name, "bermuda_whole_hf_far");
-    assert.equal(
-      ocean.titan.near.material.map,
-      ocean.titan.front.asset.material.map,
-    );
-    assert.equal(
-      ocean.titan.near.material.roughnessMap,
-      ocean.titan.front.asset.material.roughnessMap,
-    );
-    assert.equal(ocean.titan.near.material.map.colorSpace, T.SRGBColorSpace);
-    assert.equal(
-      ocean.titan.near.material.roughnessMap.colorSpace,
-      T.NoColorSpace,
-    );
-    assert.equal(ocean.titan.far.material.isMeshStandardMaterial, true);
-    for (const key of [
-      "map",
-      "roughnessMap",
-      "metalnessMap",
-      "vertexColors",
-      "roughness",
-      "metalness",
-    ])
-      assert.equal(
-        ocean.titan.far.material[key],
-        ocean.titan.front.asset.farMaterial[key],
+    const { near, far } = ocean.titan;
+    assert.equal(near.name, "caldera_colossus_sculpt_near");
+    assert.equal(far.name, "caldera_colossus_sculpt_far");
+    const maps = new Set();
+    for (const i of [TITAN_MATS.body, TITAN_MATS.head, TITAN_MATS.paw]) {
+      const surface = near.material[i];
+      assert.equal(surface.map?.isTexture, true);
+      for (const mesh of [near, far]) {
+        for (const name of ["titanScan", "titanScanNormal", "titanScanTint"]) {
+          assert.equal(
+            mesh.geometry.attributes[name].count,
+            mesh.geometry.attributes.position.count,
+          );
+        }
+      }
+      maps.add(surface.map);
+      assert.equal(surface.map.colorSpace, T.SRGBColorSpace);
+      assert.ok(
+        [near, far].every((mesh) =>
+          mesh.geometry.groups.some(
+            (group) => group.materialIndex === i && group.count > 0,
+          ),
+        ),
       );
-    assert.notEqual(ocean.titan.near.material, ocean.titan.far.material);
+      assert.equal(surface.vertexColors, true);
+      assert.equal(far.material[i], surface);
+    }
+    assert.equal(maps.size, 3);
+    assert.equal(near.skeleton, far.skeleton);
+    for (const lod of [near, far]) {
+      assert.ok(lod.geometry.attributes.skinWeight.count > 0);
+      assert.ok(
+        lod.geometry.boundingBox.max.z - lod.geometry.boundingBox.min.z > 1.45,
+      );
+    }
+    assert.ok(far.geometry.index.count < near.geometry.index.count);
     assert.equal(
-      ocean.titan.far.geometry.attributes.position,
-      ocean.titan.near.geometry.attributes.position,
-    );
-    assert.equal(
-      ocean.titan.far.geometry.attributes.skinWeight,
-      ocean.titan.near.geometry.attributes.skinWeight,
-    );
-    assert.ok(
-      ocean.titan.far.geometry.index.count <
-        ocean.titan.near.geometry.index.count,
-    );
-    assert.equal(
-      requests.some((url) => url.includes("bermuda_titan_head_hf_")),
+      requests.some((url) =>
+        /bermuda_(sleeping_titan|titan_head)_hf_/.test(url),
+      ),
       false,
     );
     assert.equal(
@@ -432,6 +425,9 @@ const hazardWait = new T.Vector3(
   hazardAway = new T.Vector3(-20, -450, -1250);
 function setHazardPhase(quest, phase) {
   Object.assign(quest.state, {
+    wakeElapsed: 4,
+    relicHeld: true,
+    sleeping: false,
     phase,
     phaseDuration: phase === "charging" ? 2.5 : phase === "breath" ? 3 : 5,
     remaining: phase === "charging" ? 1 : phase === "breath" ? 3 : 5,
@@ -668,11 +664,18 @@ test("Real travelling lava reaches a legal seabed landing, shares forty-point da
     hazardStep(quest, body.position, body.forward).some((e) => e.damage),
     false,
   );
+  const cooledPool = quest.hazards.lava.pools[0].id;
   advanceHazards(quest, body.forward, 0.7);
-  assert.equal(quest.hazards.lava.phase, "off");
-  assert.deepEqual(quest.hazards.lava.paths, []);
-  assert.deepEqual(quest.hazards.lava.pools, []);
-  assert.equal(renderHazards(ocean, body.position).stream.visible, false);
+  assert.ok(
+    quest.hazards.lava.pools.some(
+      (pool) =>
+        pool.id === cooledPool && pool.stage === "crusting" && !pool.harmful,
+    ),
+  );
+  assert.equal(
+    renderHazards(ocean, body.position).stream.visible,
+    quest.hazards.lava.sheets.length > 0,
+  );
   ocean.reset();
   assert.ok(ocean.titan.mouth.distanceTo(restMouth) < 1e-8);
   assert.ok(ocean.titan.direction.distanceTo(restDirection) < 1e-8);

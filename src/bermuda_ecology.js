@@ -671,6 +671,48 @@ const SURFACE_ENTRY_SCHOOLS = [
   { id: "western_surface_entry", anchor: [-325, -8, -180] },
   { id: "eastern_surface_entry", anchor: [325, -8, -180] },
 ];
+// Only the residents intercepted by the expanded caldera move. Matching the old home also
+// updates a previously fitted roster, without disturbing a new or explicitly authored home.
+const CALDERA_RESIDENT_CLEARANCES = {
+  megalodon: [
+    7,
+    [-167.37710665932937, -429.6, -1458.6731294796218],
+    [-6, 0, 0],
+  ],
+  sperm_whale: [
+    9,
+    [-341.33433730337885, -517, -1616.2433383773575],
+    [-6, 16, 0],
+  ],
+  mosasaur: [3, [-398.8476577403979, -435, -1663.4062808613949], [0, 4, -6]],
+};
+function fitCalderaClearances(source) {
+  if (source.kind === "tuna") {
+    const i = source.schoolProfiles.findIndex(
+      (p) =>
+        p.bermudaDensitySchool === "southern_west_approach" &&
+        p.anchor[1] === -380,
+    );
+    if (i < 0) return source;
+    const profiles = source.schoolProfiles.slice(),
+      old = profiles[i];
+    profiles[i] = {
+      ...old,
+      anchor: [old.anchor[0], old.anchor[1] + 8, old.anchor[2]],
+      depthMin: old.depthMin - 8,
+      depthMax: old.depthMax - 8,
+    };
+    return freeze({ ...source, schoolProfiles: profiles });
+  }
+  const move = CALDERA_RESIDENT_CLEARANCES[source.kind];
+  if (!move) return source;
+  const [i, previous, delta] = move,
+    current = source.spawnAnchors?.[i];
+  if (!current || !previous.every((v, k) => v === current[k])) return source;
+  const homes = source.spawnAnchors.slice();
+  homes[i] = current.map((v, k) => v + delta[k]);
+  return freeze({ ...source, spawnAnchors: homes });
+}
 function fitOuterShoalDensity(source) {
   const count = OUTER_SCHOOL_COUNTS[source.kind];
   if (
@@ -885,7 +927,8 @@ export function fitBermudaExpansionEcology(species) {
       .map(fitTitanGuards)
       .map(fitTitanEscapeFood)
       .map(fitLordSiteReserves)
-      .map(fitOuterShoalDensity),
+      .map(fitOuterShoalDensity)
+      .map(fitCalderaClearances),
   );
 }
 

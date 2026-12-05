@@ -1,3 +1,5 @@
+import { restoreBermudaGrowthBaseline } from "./helpers/bermuda_growth_baseline.js";
+import { beforeBermudaCaldera } from "./helpers/bermuda_caldera_ecology_baseline.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -30,7 +32,7 @@ import {
   restoreBermudaLordHomeBaseline,
 } from "./helpers/bermuda_lord_ecology_baseline.js";
 
-const roster = getRegionSpecies("bermuda"),
+const roster = restoreBermudaGrowthBaseline(getRegionSpecies("bermuda")),
   expected = {
     sperm_whale: [
       [-295, -83, -500],
@@ -57,7 +59,7 @@ const roster = getRegionSpecies("bermuda"),
   };
 
 test("After excluding approved shoal density, the lord followup moves exactly fourteen slots and retains every other catalogue byte", () => {
-  const prior = restoreBermudaLordHomeBaseline(roster);
+  const prior = restoreBermudaLordHomeBaseline(beforeBermudaCaldera(roster));
   assert.equal(
     createHash("sha256").update(JSON.stringify(prior)).digest("hex"),
     "b395530da0b1860dc9571ba3694cb9dd9ac1aea9db15c1ef28512afb2d352b14",

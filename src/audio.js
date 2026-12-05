@@ -15,6 +15,7 @@ import { HumanVoiceBank } from "./human_voice_assets.js";
 import { createFeedingSound } from "./feeding_audio.js";
 import { createWaterAmbience } from "./water_ambience.js";
 import { AtlantisMusic, ATLANTIS_SCORE } from "./music_atlantis.js";
+import { BermudaTitanSnoreAudio } from "./bermuda_titan_snore_audio.js";
 import { BermudaTitanAwakenAudio } from "./bermuda_titan_awaken_audio.js";
 
 /**
@@ -43,6 +44,7 @@ export class OceanAudio {
     this.lordAttackAudio = lordAttackAudio;
     this.mapinguariSounds = new MapinguariSoundBank();
     this.titanAwakenAudio = titanAwakenAudio;
+    this.titanSnoreAudio = new BermudaTitanSnoreAudio();
     this.zombieSoundState = "idle";
     this.zombieSoundPreparation = null;
     this.zombieBuffers = new Map();
@@ -210,7 +212,13 @@ export class OceanAudio {
   /** 真实拿宝边沿触发一次；苏醒不是第五个领主，也不改变战斗配乐资格。 */
   titanAwaken() {
     if (this.regionId !== "bermuda") return false;
+    this.titanSnoreAudio.stop();
     return this.titanAwakenAudio.play(this);
+  }
+
+  titanSnore(strength = 1) {
+    if (this.regionId !== "bermuda") return false;
+    return this.titanSnoreAudio.play(this, strength);
   }
 
   /** 菜单预取四段任务音；异步完成不补播过去事件。 */
@@ -237,6 +245,7 @@ export class OceanAudio {
     return this.questPreparation;
   }
   stopQuestSounds() {
+    this.titanSnoreAudio.stop();
     for (const voice of this.questVoices) {
       try {
         voice.stop();

@@ -2,45 +2,46 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import * as THREE from "three";
+import { BERMUDA_TITAN_RULES } from "../src/bermuda_titan_rules.js";
 import { createBermudaTitanQuest } from "../src/bermuda_titan_quest.js";
 
-// 优化前完整quest在相同公开步骤下的Float64LE(x,z)序列，不用新采样算法生成oracle。
+// 新聚束喷流使用独立逐点 Vector3.clone() 采样器记录的 Float64LE(x,z) 序列。
 const CASES = [
   [
     "flat",
     1,
-    177177,
-    "789391f60f1f265b6e12c7ebbffef42b99a84998d35cec9e16324669abce8a09",
+    69417,
+    "f6cb502399cbfa422f4b85e83293c1afa21e02726b3767db2d64221f3c41d204",
   ],
   [
     "flat",
     71523,
-    177153,
-    "6e1a5f443c855f00dcbb4371ce84871b1593d1336db11ebe1640f85105b8ff08",
+    69265,
+    "cd2a4902006eee4d016b009438ffc5b9abdd6d49a7d2a1257b1cf15b66a1f40c",
   ],
   [
     "sloped",
     1,
-    177163,
-    "3f704ef8ecc2b1fd5b5149e6dc54ddd2bc4d2f24717a5cf3e23d5e22ff25bcb4",
+    69386,
+    "0bcc1312dbd2ebed5a7dc3e6316bbc19f520b3a6ffe22967586c52f3241c127e",
   ],
   [
     "sloped",
     71523,
-    177197,
-    "9c9dc2d04cd35d0db8ab7a29820551e5b8f6074438b9f651792c91302c34aea5",
+    69255,
+    "ef433e1a8fd8b6fd7ea6f88e9e7870e01805cce091712e80bb88ba43c71da30c",
   ],
   [
     "rolling",
     1,
-    177279,
-    "5b928cc3a000e94f71b1af48e4458a3c74e02828f54fb311ace9eed3cd1ff5ae",
+    69423,
+    "d5376c5ca6839857351dbc48846616f2ebd8075c7ec52599d9ff7c69e90f7fbe",
   ],
   [
     "rolling",
     71523,
-    177181,
-    "e7e9c4c69327c2cc5ed3ca3bb97461c6bc268d1065175d398461b3a59ed612cb",
+    69289,
+    "053330ba5498115e497c3e1a147ef76c9f972717d284694d1bbbb648754ccb8b",
   ],
 ];
 
@@ -91,7 +92,12 @@ for (const [variant, seed, expectedCount, expectedHash] of CASES)
       inLair: () => true,
       dynamicContacts: () => [],
     });
-    Object.assign(quest.state, { completed: 3, barrierOpen: true });
+    Object.assign(quest.state, {
+      completed: 3,
+      barrierOpen: true,
+      relicHeld: true,
+      escapeRemaining: BERMUDA_TITAN_RULES.escapeDuration,
+    });
     const input = {
         position: new THREE.Vector3(-70, 30, 80),
         previous: new THREE.Vector3(-70, 30, 80),
@@ -127,7 +133,7 @@ for (const [variant, seed, expectedCount, expectedHash] of CASES)
       assert.ok(warnings > 0);
       assert.ok(
         clones < 20000,
-        "Sampling must not recreate three vectors for each of over 177,000 floor calls",
+        "Sampling must not recreate three vectors per terrain sample",
       );
     } finally {
       THREE.Vector3.prototype.clone = originalClone;

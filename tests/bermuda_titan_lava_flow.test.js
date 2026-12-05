@@ -23,7 +23,7 @@ function fixture(extraOptions = {}) {
   const state = {
       hazardSeed: 7,
       cycles: 0,
-      relicHeld: false,
+      relicHeld: true,
       phase: "charging",
       remaining: 2.5,
       phaseDuration: 2.5,
@@ -204,6 +204,22 @@ test("Residual sloped pool cools after the last inflow, shrinks its real height 
   assert.ok(pool.temperature > 0 && pool.temperature < 0.25);
   assert.equal(pool.harmful, false);
   f.advance(0.5);
+  assert.equal(f.controller.snapshot.lava.pools[0].stage, "crusting");
+  f.advance(5.6);
+  const basalt = f.controller.snapshot.lava.pools[0];
+  assert.equal(basalt.stage, "basalt");
+  assert.equal(basalt.temperature, 0);
+  assert.equal(basalt.harmful, false);
+  assert.ok(basalt.opacity > 0.7 && basalt.radius > 0 && basalt.normal.y > 0.9);
+  assert.deepEqual(basalt.geometry.footprint, hot.geometry.footprint);
+  f.advance(7);
+  assert.ok(f.controller.snapshot.lava.pools[0].opacity < basalt.opacity);
+  assert.equal(
+    f.controller.snapshot.lava.pools[0].geometry,
+    basalt.geometry,
+    "cooled deposits reuse their mesh",
+  );
+  f.advance(6);
   assert.equal(f.controller.snapshot.lava.pools.length, 0);
 });
 
@@ -378,8 +394,8 @@ test("The real residual pool is a low rounded puddle with a one-metre centre, th
         }, 0),
       ) * 0.5;
   assert.ok(
-    area / boxArea > 0.6 && area / boxArea < 0.92,
-    "rounded corners actually remove the old rectangular ground area",
+    area / boxArea > 0.38 && area / boxArea < 0.9,
+    `Runoff lobes occupy a substantial interior and leave the bounding-box corners clear: ${area / boxArea}`,
   );
   for (const ids of field.tetrahedra) {
     const [a, b, c, d] = ids.map((i) => field.vertices[i]);
@@ -449,8 +465,9 @@ test("Every hot pool cell is checked once per real world or arm-pose version, in
     poolChecks = 0;
   const f = fixture({
     clearanceVersion: () => version,
-    cellClear: (cell) => {
-      if (cell.row >= 12) poolChecks++;
+    cellClear: (cell, { deposit }) => {
+      if (!deposit) return true;
+      poolChecks++;
       return !(blocked && cell.row === 13 && cell.column === 5);
     },
   });
@@ -492,4 +509,34 @@ test("Every hot pool cell is checked once per real world or arm-pose version, in
     60,
     "sub-bin arm movement cannot inherit a stale pool-volume acceptance",
   );
+});
+
+test("A normal short eruption reaches the warned outer wash after the jaw closes", () => {
+  const f = fixture();
+  f.step();
+  f.phase("breath", 2);
+  f.advance(1.6);
+  const landing = f.controller.snapshot.lava.sheets[0];
+  assert.ok(
+    landing.rowParameters.at(-1) > 12 && landing.rowParameters.at(-1) < 14,
+  );
+  f.phase("cooldown", 5);
+  let tip = landing.rowParameters.at(-1),
+    reachedOuter = false;
+  for (let i = 0; i < 19; i++) {
+    f.advance(0.05);
+    const sheet = f.controller.snapshot.lava.sheets[0];
+    assert.ok(sheet && !sheet.flow.connectedToMouth);
+    const nextTip = sheet.rowParameters.at(-1);
+    assert.ok(
+      nextTip >= tip - 1e-6,
+      "the grounded wave keeps its outward momentum",
+    );
+    tip = nextTip;
+    if (tip >= 14 - 1e-6) reachedOuter = true;
+  }
+  assert.ok(reachedOuter);
+  f.advance(0.1);
+  assert.equal(f.controller.snapshot.lava.sheets.length, 0);
+  assert.equal(f.controller.snapshot.lava.pools.length, 1);
 });

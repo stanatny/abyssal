@@ -76,7 +76,7 @@ export const REGION_OBJECTIVES = Object.freeze({
     kind: "lords_and_titan_relic",
     minimumLength: 25,
     summary:
-      "击败四位深渊领主，解开沉眠巢穴封印，夺取晶核，并在惊动巨兽后60秒内逃出洞穴。",
+      "击败四位深渊领主，解开沉眠巢穴封印，夺取晶核，并在惊动巨兽后30秒内逃出洞穴。",
     completed: "四位领主已征服，晶核已安全带出，沉眠巢穴已封闭。",
     difficulty: "高危征服",
     food: "安全鱼群 → 沉船猎手 → 风暴巨兽",

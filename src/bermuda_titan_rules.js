@@ -1,6 +1,7 @@
 import { bodyOffsets } from "./collision.js";
 
 export const BERMUDA_TITAN_RULES = Object.freeze({
+  awakening: 2.8,
   cooldown: 5,
   charging: 2.5,
   breath: 3,
@@ -20,7 +21,7 @@ export const BERMUDA_TITAN_RULES = Object.freeze({
   collectionTransition: 1.4,
   guardCrushDamage: 30,
   guardCrushInterval: 1,
-  escapeDuration: 60,
+  escapeDuration: 30,
   sealingDuration: 3,
 });
 
@@ -78,13 +79,11 @@ const profileForCycle = (value) => {
 };
 const attackProfile = (state) => profileForCycle(state.cycles);
 export function bermudaTitanPhaseDuration(state, phase) {
+  if (phase === "awakening") return BERMUDA_TITAN_RULES.awakening;
   if (!state.relicHeld)
-    return state.barrierOpen && phase === "cooldown"
-      ? Math.max(
-          attackProfile(state).cooldown,
-          BERMUDA_TITAN_RULES.collectionCooldown,
-        )
-      : attackProfile(state)[phase];
+    return state.barrierOpen
+      ? BERMUDA_TITAN_RULES.collectionCooldown
+      : BERMUDA_TITAN_RULES.cooldown;
   // 苏醒后靠频率与落点增难，仍给成年角色至少2.4秒可反应预告。
   const n = Math.imul((state.hazardSeed || 1) ^ state.cycles, 0x45d9f3b) >>> 0,
     variation = (n % 1000) / 1000;
@@ -104,8 +103,8 @@ export function bermudaTitanBreathFrame(state) {
   const profile = attackProfile(state),
     duration = state.phaseDuration ?? profile[state.phase] ?? 5,
     progress = Math.max(0, Math.min(1, 1 - state.remaining / duration)),
-    charged = state.phase === "charging",
-    breathing = state.phase === "breath",
+    charged = state.relicHeld && state.phase === "charging",
+    breathing = state.relicHeld && state.phase === "breath",
     terminal = state.secured || state.entombed,
     elapsed = progress * duration,
     // 先用极短蓄光让真实头到位，随后预演整段扫动；预告不从另一副嘴姿穿过护臂。
@@ -119,7 +118,8 @@ export function bermudaTitanBreathFrame(state) {
       profile.sweepYaw *
       (0.72 * wave + 0.28 * Math.sin(attackProgress * Math.PI * 4)),
     pulse = true,
-    returning = state.phase === "cooldown" && state.cycles > 0,
+    returning =
+      state.relicHeld && state.phase === "cooldown" && state.cycles > 0,
     leanProfile = returning ? profileForCycle(state.cycles - 1) : profile,
     lean = charged
       ? smoothUnit(elapsed / 0.35)
@@ -173,6 +173,7 @@ export function createBermudaTitanState({ seed = 0xabba2026 } = {}) {
     phaseDuration: BERMUDA_TITAN_RULES.cooldown,
     breathEmitting: false,
     clock: 0,
+    wakeElapsed: 0,
     cycles: 0,
     completed: 0,
     barrierOpen: false,
@@ -241,6 +242,13 @@ function guardTiming(state) {
 
 /** 前爪只在冷却中段短暂卸重；压回预告先于实体运动，避免提示出现时已被夹住。 */
 export function bermudaTitanGuardPose(state) {
+  if (state.relicHeld)
+    return {
+      guardOpen: true,
+      guardAmount: 0,
+      guardClosing: false,
+      guardCrushing: false,
+    };
   if (state.phase !== "cooldown")
     return {
       guardOpen: false,
@@ -306,6 +314,7 @@ export function stepBermudaTitan(
     events = [],
     heldBefore = state.relicHeld;
   state.clock += activeDelta;
+  if (heldBefore) state.wakeElapsed += activeDelta;
   state.hitCooldown = Math.max(0, state.hitCooldown - activeDelta);
   state.mistakeCooldown = Math.max(0, state.mistakeCooldown - activeDelta);
   state.crushCooldown = Math.max(0, state.crushCooldown - activeDelta);
@@ -316,16 +325,19 @@ export function stepBermudaTitan(
       (state.phase === "charging" ? Math.min(activeDelta, 0.25) : activeDelta),
   );
   if (state.remaining <= 1e-9) {
-    state.phase =
-      state.phase === "cooldown"
-        ? "charging"
-        : state.phase === "charging"
-          ? "breath"
-          : "cooldown";
-    if (state.phase === "cooldown") state.cycles++;
+    if (heldBefore) {
+      state.phase =
+        state.phase === "cooldown" || state.phase === "awakening"
+          ? "charging"
+          : state.phase === "charging"
+            ? "breath"
+            : "cooldown";
+      if (state.phase === "cooldown") state.cycles++;
+      events.push({ kind: "phase", phase: state.phase });
+    }
+    // 沉睡时只循环手腕卸重，封印可随时解开。第一轮吐岩浆由取宝单独启动。
     state.phaseDuration = bermudaTitanPhaseDuration(state, state.phase);
     state.remaining = state.phaseDuration;
-    events.push({ kind: "phase", phase: state.phase });
   }
   Object.assign(state, bermudaTitanGuardPose(state));
 
@@ -504,7 +516,13 @@ function holdRelic(state, events) {
   state.relicHeld = true;
   state.escaping = true;
   state.sleeping = false;
+  state.wakeElapsed = 0;
+  state.phase = "awakening";
+  state.phaseDuration = BERMUDA_TITAN_RULES.awakening;
+  state.remaining = state.phaseDuration;
+  state.cycles = 0;
   state.awareness = 0.32;
+  Object.assign(state, bermudaTitanGuardPose(state));
   events.push({
     kind: "relic_held",
     remaining: BERMUDA_TITAN_RULES.escapeDuration,

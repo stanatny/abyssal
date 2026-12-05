@@ -37,8 +37,10 @@ export function createBermudaTitanHazardSites({
     forward.normalize();
     const across = new THREE.Vector3(-forward.z, 0, forward.x);
     // 新石台改变了落地面；沿真实嘴前铺设近、中、远落点，而非只碰运气命中旧横带。
-    for (const distance of [20.25, 24, 32, 44, 58, 74, 94])
-      for (const offset of [-24, -12, 0, 12, 24]) {
+    for (const distance of [20.25, 24, 32, 44, 58, 74, 94, 110, 128, 145, 158])
+      for (const offset of distance <= 94
+        ? [-24, -12, 0, 12, 24]
+        : [-48, -32, -16, 0, 16, 32, 48]) {
         const p = source
           .clone()
           .addScaledVector(forward, distance)

@@ -58,6 +58,8 @@ test("Seeded lava selection skips ineligible footprints while retaining full she
   for (const seed of [1, 7, 23, 81]) {
     const controller = createBermudaTitanHazards({ sites, seed }),
       state = createBermudaTitanState();
+    state.relicHeld = true;
+    state.sleeping = false;
     state.phase = "charging";
     state.phaseDuration = 2.5;
     state.remaining = 1;

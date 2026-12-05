@@ -140,10 +140,22 @@ test("The wider inner junction retains the sole north exit and solid rear cap", 
     w.caves.escapeRoutes.map((route) => route.id),
     ["north"],
   );
-  const y = w.contactSurface(-465, -1620) + 50,
+  const y =
+      w.contactSurface(
+        w.caves.records[0].annex.westX,
+        w.caves.records[0].annex.westAxisZ,
+      ) + 50,
     hit = castIndexedSegment(
-      new T.Vector3(-440, y, -1620),
-      new T.Vector3(-485, y, -1620),
+      new T.Vector3(
+        w.caves.records[0].annex.westX + 25,
+        y,
+        w.caves.records[0].annex.westAxisZ,
+      ),
+      new T.Vector3(
+        w.caves.records[0].annex.westX - 20,
+        y,
+        w.caves.records[0].annex.westAxisZ,
+      ),
       { staticColliders: w.caves.colliders, radius: 0.2 },
     );
   assert.ok(hit?.collider.id.startsWith("kaiju_lair_shell_annex_cap_"));

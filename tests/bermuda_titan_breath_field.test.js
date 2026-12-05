@@ -17,6 +17,8 @@ const p = (x, y, z) => ({ x, y, z });
 function phase(cycle, name, progress = 0) {
   const state = createBermudaTitanState();
   Object.assign(state, {
+    relicHeld: name !== "cooldown",
+    sleeping: name === "cooldown",
     cycles: cycle,
     phase: name,
     phaseDuration: PROFILES[cycle % 3][name],

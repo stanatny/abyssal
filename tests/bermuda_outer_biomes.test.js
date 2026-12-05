@@ -8,6 +8,7 @@ import {
 import { bermudaSeabedHeight } from "../src/bermuda_terrain.js";
 import { createBermudaTerrainMesh } from "../src/bermuda_terrain_mesh.js";
 import { createTerrainSurface } from "../src/terrain_surface.js";
+import { BERMUDA_WORLD } from "../src/bermuda_config.js";
 import { bodyRadius, resolveMotion, castSegment } from "../src/collision.js";
 
 const terrain = createBermudaTerrainMesh(),
@@ -36,7 +37,10 @@ test("Bermuda outer landmarks add distinguishable destinations outside the prese
   for (const site of BERMUDA_OUTER_SITES) {
     assert.ok(Math.abs(site.x) > 300 || site.z < -1150);
     assert.ok(
-      site.x >= -500 && site.x <= 500 && site.z >= -1760 && site.z <= 140,
+      site.x >= BERMUDA_WORLD.minX &&
+        site.x <= BERMUDA_WORLD.maxX &&
+        site.z >= BERMUDA_WORLD.minZ &&
+        site.z <= BERMUDA_WORLD.maxZ,
     );
   }
   for (const contact of art.colliders) {
@@ -51,7 +55,7 @@ test("Bermuda outer landmarks add distinguishable destinations outside the prese
     ])
       assert.ok(Number.isFinite(v));
     assert.ok(
-      contact.x > -490 &&
+      contact.x > BERMUDA_WORLD.minX + 10 &&
         contact.x < 490 &&
         contact.z > -1730 &&
         contact.z < 120,
@@ -196,7 +200,7 @@ test("Outer geological LOD keeps far silhouettes and resource ownership independ
     a.placements.find((row) => row.id === "outer_salvage_hull").root.visible,
     false,
   );
-  a.update(4, new THREE.Vector3(-350, heightAt(-350, -1480) + 20, -1480));
+  a.update(4, new THREE.Vector3(-420, heightAt(-420, -1390) + 20, -1390));
   assert.equal(
     a.placements.find((row) => row.id === "outer_salvage_hull").root.visible,
     true,

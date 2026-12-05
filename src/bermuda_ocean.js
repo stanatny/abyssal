@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import {
+  createTitanEscapeCurrent,
+  createTitanCurrentSilt,
+} from "./bermuda_titan_escape_current.js";
 import { createTerrainSurface } from "./terrain_surface.js";
 import { createBermudaBiomes } from "./bermuda_biomes.js";
 import { createBermudaOuterBiomes } from "./bermuda_outer_biomes.js";
@@ -132,13 +136,22 @@ export function createBermudaOcean(parent, options = {}) {
   caves.bindWorldColliders(colliders, titan.dynamicContacts);
   caves.setEscapeApproach(
     [
-      titan.turnPoint,
-      titan.retreatPoint,
+      titan.turnPoint ?? new THREE.Vector3(-150, -596, -1653),
+      titan.retreatPoint ?? new THREE.Vector3(-125, -597, -1620),
       ...BERMUDA_TITAN_NAVIGATION.route
         .slice(0, 3)
         .map((p) => new THREE.Vector3(...p)),
     ].filter(Boolean),
   );
+  const northRoute = caves.getEscapeRoutes()[0];
+  const pressureChannel = [
+    relicPoint,
+    ...northRoute.points,
+    northRoute.outsideSafe,
+    northRoute.outsideSafe.clone().add(new THREE.Vector3(0, 10, 55)),
+  ];
+  const escapeCurrent = createTitanEscapeCurrent(pressureChannel);
+  const currentSilt = createTitanCurrentSilt(root, pressureChannel);
   // 石碑贴在真实内侧岩壁，刻纹朝水道；不能悬挂在入口中央挡住下潜视线。
   const tabletProbe = new THREE.Vector3(
       -85,
@@ -175,6 +188,7 @@ export function createBermudaOcean(parent, options = {}) {
     },
     heightAt: contactSurface,
     immutableFloor: true,
+    floodTargetLevel: northRoute.outsideSafe.y,
     hazardSites: createBermudaTitanHazardSites({
       cave: caves.records[0],
       heightAt: contactSurface,
@@ -192,6 +206,8 @@ export function createBermudaOcean(parent, options = {}) {
       titan.setPose(state);
       titan.setBreathLean(frame.headYaw, frame.headPitch);
       return {
+        throat: titan.throat,
+        aperture: titan.aperture,
         mouth: titan.mouth,
         direction: titan.direction,
         relicPoint: titan.relicPoint,
@@ -240,6 +256,8 @@ export function createBermudaOcean(parent, options = {}) {
     caves,
     titan,
     titanQuest,
+    escapeCurrent,
+    escapeExit: northRoute.outsideSafe,
     lairLighting,
     wreck,
     weather,
@@ -261,6 +279,7 @@ export function createBermudaOcean(parent, options = {}) {
         reducedMotion,
       });
       titanQuest.update(elapsed, position, { highQuality, reducedMotion });
+      currentSilt.update(titanQuest.state, reducedMotion);
       lairLighting.update(elapsed, cameraPosition, highQuality, reducedMotion);
       nurseryArt.update(elapsed, position);
       shelfArt.update(elapsed, position);
@@ -309,6 +328,7 @@ export function createBermudaOcean(parent, options = {}) {
       wreck.dispose();
       biomes.dispose();
       titanQuest.dispose();
+      currentSilt.dispose();
       lairLighting.dispose();
       titan.dispose();
       caves.dispose();

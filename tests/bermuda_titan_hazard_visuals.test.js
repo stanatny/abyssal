@@ -220,11 +220,11 @@ test("Bounded pools reuse all geometry, index and instance buffers through pause
     }));
     v.update(s);
     assert.equal(v.stats.rocks, LIMITS.rocks);
-    assert.equal(v.stats.groundMarks, 6);
+    assert.equal(v.stats.groundMarks, LIMITS.rocks);
     assert.ok(
       v.stats.visibleDrawCalls <= LIMITS.drawCalls && LIMITS.drawCalls <= 8,
     );
-    assert.equal(v.stats.bufferBytes, 186519);
+    assert.equal(v.stats.bufferBytes, 193817);
     assert.ok(v.stats.bufferBytes < 192 * 1024);
     const before = Float32Array.from(
       stream(v).geometry.attributes.position.array,

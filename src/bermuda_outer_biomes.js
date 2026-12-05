@@ -26,8 +26,8 @@ export const BERMUDA_OUTER_SITES = Object.freeze([
   Object.freeze({
     id: "outer_salvage_wreck",
     name: "深沟货船遗址",
-    x: -350,
-    z: -1480,
+    x: -420,
+    z: -1390,
     radius: 85,
   }),
   Object.freeze({
@@ -174,7 +174,7 @@ export function createBermudaOuterBiomes(parent, { heightAt }) {
   relocate(
     createBermudaCargo,
     [165, -952],
-    [-350, -1480],
+    [-420, -1390],
     -0.5,
     "outer_salvage_hull",
   );
@@ -185,7 +185,7 @@ export function createBermudaOuterBiomes(parent, { heightAt }) {
     ["outer_gate_north", -390, -420, 0.1],
     ["outer_gate_south", -390, -580, 0],
     ["outer_gate_east_deep", 390, -1110, 0.06],
-    ["outer_gate_south_deep", -420, -1525, Math.PI / 2],
+    ["outer_gate_south_deep", -505, -1370, Math.PI / 2],
   ]) {
     const width = 144,
       box = archAsset.geometry.boundingBox,
@@ -302,7 +302,7 @@ export function createBermudaOuterBiomes(parent, { heightAt }) {
       [
         [-376, -1440],
         [-332, -1425],
-        [-317, -1508],
+        [-387, -1418],
         [112, -1408],
         [196, -1484],
       ],

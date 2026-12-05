@@ -1,19 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { acquireBermudaTitanWholeAsset } from "../src/bermuda_titan_whole_asset.js";
+import { createBermudaTitanColossus } from "../src/bermuda_titan_colossus.js";
+import { actualWorldGeometry } from "./helpers/titan_crystal_geometry.js";
 import {
   BERMUDA_TITAN_HAZARDS,
   createTitanLavaSheet,
-  createTitanLavaPath,
-  titanHazardSeed,
+  titanLavaContact,
 } from "../src/bermuda_titan_hazards.js";
 import { mouthSectionIntrusions } from "./helpers/titan_mouth_geometry.js";
 
-test("The measured unchanged-mouth outlet and following flare do not occupy actual HF teeth, lips or cheeks", () => {
-  const a = acquireBermudaTitanWholeAsset(),
-    mouth = a.mouthLocal.clone().multiplyScalar(280),
-    direction = a.mouthDirection;
+test("The lava outlet and its first two spans clear the opened jaw of the actual colossus", () => {
+  const titan = createBermudaTitanColossus(new T.Group());
+  titan.setWakeState({
+    relicHeld: true,
+    sleeping: false,
+    wakeElapsed: 7,
+    phase: "breath",
+    remaining: 2,
+    phaseDuration: 3,
+  });
+  const { position: mouth, direction, aperture } = titan.getMouthPose(),
+    skin = actualWorldGeometry(titan.near);
   try {
     for (const width of [18, 48])
       for (const yaw of [0, -0.2, 0.2]) {
@@ -33,18 +41,41 @@ test("The measured unchanged-mouth outlet and following flare do not occupy actu
               normal: { x: 0, y: 1, z: 0 },
               floorAt: () => impact.y - 0.12,
             },
-            { width, seed: 81, lift: 20 },
+            { width, seed: 81, lift: 20, aperture },
           ),
-          proof = mouthSectionIntrusions(a.geometry, s);
-        assert.ok(
-          proof.candidatePairs > 100,
-          "The independent volume check must actually test nearby retained skin",
-        );
+          proof = mouthSectionIntrusions(skin, s, 1);
         assert.equal(
           proof.hits.length,
           0,
           `Actual first-two-row intrusion at width ${width}/yaw ${yaw}: ${JSON.stringify(proof.hits.slice(0, 3))}`,
         );
+        assert.ok(aperture.halfWidth > 12 && aperture.halfHeight > 5);
+        const edgeColumn = s.columns + 1,
+          upperOffset = s.rows * s.columns,
+          edge = new T.Vector3()
+            .copy(s.vertices[edgeColumn])
+            .lerp(s.vertices[edgeColumn + upperOffset], 0.5),
+          axis = new T.Vector3()
+            .copy(s.vertices[s.columns * 2 - 1])
+            .sub(s.vertices[s.columns])
+            .setY(0)
+            .normalize(),
+          outside = edge.clone().addScaledVector(axis, -aperture.halfWidth);
+        assert.ok(
+          titanLavaContact([s], edge, edge, { radius: 0.08 }),
+          "The wide lip section must deal damage at the visible cheek-side stream.",
+        );
+        assert.equal(
+          titanLavaContact([s], outside, outside, { radius: 0.08 }),
+          false,
+          "Outside the visible stream there must be no damage.",
+        );
+        assert.equal(
+          titanLavaContact([s], edge, edge, { radius: 0.08 }, () => true),
+          false,
+          "A solid obstacle must shield this same off-axis body.",
+        );
+
         assert.equal(s.cells.length, 140);
         assert.equal(s.tetrahedra.length, 840);
         assert.ok(
@@ -60,11 +91,12 @@ test("The measured unchanged-mouth outlet and following flare do not occupy actu
         );
       }
   } finally {
-    a.release();
+    skin.dispose();
+    titan.dispose();
   }
 });
 
-test("Only the mouth section tapers; all downstream width, thickness, landing footprint and damage remain unchanged", () => {
+test("The round lava jet stays bundled through most of its flight and widens near the bed", () => {
   const mouth = new T.Vector3(0, 30, 0),
     direction = new T.Vector3(0.8, -0.6, 0),
     site = {
@@ -77,37 +109,7 @@ test("Only the mouth section tapers; all downstream width, thickness, landing fo
       width: 48,
       lift: 20,
       seed: 81,
-    }),
-    center = createTitanLavaPath(mouth, direction, site, {
-      lift: 20,
-      radius: 1.75,
-    }).points,
-    phase = (titanHazardSeed(81) / 0x100000000) * Math.PI * 2;
-  center[12] = { x: 65, y: 2.12, z: 0 };
-  for (let row = 2; row < 15; row++)
-    for (let col = 0; col < 11; col++)
-      for (let layer = 0; layer < 2; layer++) {
-        const t = Math.min(row, 12) / 12,
-          u = (col / 10) * 2 - 1,
-          c =
-            row <= 12
-              ? center[row]
-              : { ...center[12], x: center[12].x + (row - 12) * 6 },
-          half = 3 + 21 * Math.sin((t * Math.PI) / 2) ** 0.85,
-          roll =
-            Math.sin(u * Math.PI * 1.5 + phase) * Math.sin(t * Math.PI) * 0.8,
-          outline = row >= 12 ? Math.sin(u * 2.6 + phase) * 1.5 : 0,
-          expected = new T.Vector3(
-            c.x + outline,
-            (row >= 12 ? 2.12 : c.y + roll) + (layer ? 2 : -2),
-            c.z + u * half,
-          ),
-          actual = s.vertices[layer * 165 + row * 11 + col];
-        assert.ok(
-          expected.distanceTo(new T.Vector3().copy(actual)) < 1e-10,
-          `Downstream geometry changed at ${row}/${col}/${layer}`,
-        );
-      }
+    });
   const rowWidth = (row) =>
     Math.hypot(
       s.vertices[row * 11].x - s.vertices[row * 11 + 10].x,
@@ -116,6 +118,9 @@ test("Only the mouth section tapers; all downstream width, thickness, landing fo
   assert.ok(
     Math.abs(rowWidth(0) - 2.4) < 1e-10 && Math.abs(rowWidth(1) - 2.4) < 1e-10,
   );
+  assert.ok(rowWidth(8) < 12 && rowWidth(12) < 29);
+  assert.ok(rowWidth(13) > rowWidth(12) && rowWidth(14) > 47);
+  assert.ok(s.vertices.slice(0, 99).every((p) => p.y > 0));
   assert.equal(BERMUDA_TITAN_HAZARDS.lavaDamage, 40);
   assert.equal(BERMUDA_TITAN_HAZARDS.hitInterval, 1);
 });

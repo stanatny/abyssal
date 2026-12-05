@@ -34,6 +34,16 @@ const smooth = (a, b, value) => {
 const mound = (x, z, cx, cz, rx, rz) =>
   Math.exp(-(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2));
 
+// Scoured hollow beneath the lower jaw. The paw shelf must leave the same
+// space open as the seabed when the guardian pitches down to discharge.
+export function bermudaTitanJawHollow(x, z) {
+  return (
+    smooth(-195, -180, x) *
+    (1 - smooth(-146, -118, x)) *
+    (1 - smooth(38, 62, Math.abs(z + 1590)))
+  );
+}
+
 /** 外海礁脊、坡鞍与深盆地使用同一采样器，渲染、站位和实体导航均可读到真实起伏。 */
 export function bermudaSeabedHeight(x, z) {
   const legacy = bermudaLegacySeabedHeight(x, z),
@@ -64,6 +74,18 @@ export function bermudaSeabedHeight(x, z) {
         arena = level + 2 * Math.sin(x * 0.01) * Math.cos(z * 0.009);
       basin += (arena - basin) * weight;
     }
+    // A basalt bench supports the colossus's widely splayed hind feet and
+    // tapering tail. Its edge blends into the western den, behind the relic.
+    const den =
+      smooth(-602, -570, x) *
+      (1 - smooth(-343, -309, x)) *
+      (1 - smooth(104, 133, Math.abs(z + 1590)));
+    if (den > 0) {
+      const tailRise = 1 - smooth(-438, -398, x),
+        bench = -620.75 + 12.35 * tailRise + 0.18 * Math.sin(z / 9 + x / 13);
+      basin += (bench - basin) * den;
+    }
+    basin -= 15 * bermudaTitanJawHollow(x, z);
     floor += (basin - floor) * southern;
   }
   const entryWeight =

@@ -1,5 +1,6 @@
 export const TITAN_AWAKEN_SOUND = Object.freeze({
   duration: 3.8,
+  roarOnset: 1.4,
   peak: 0.68,
   gain: 0.96,
   musicDuck: 0.45,
@@ -68,7 +69,7 @@ export function createTitanAwakenPcm({
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     const white = (state / 4294967296) * 2 - 1;
     rumble += subAlpha * (white - rumble);
-    const throatTime = Math.max(0, t - 0.14),
+    const throatTime = Math.max(0, t - TITAN_AWAKEN_SOUND.roarOnset),
       tremor =
         0.73 +
         0.14 * Math.sin(t * Math.PI * 2 * 4.3) +
@@ -86,7 +87,7 @@ export function createTitanAwakenPcm({
       Math.exp(-throatTime / 1.45) *
       tremor;
     const voice = sourceReady
-      ? sample(roar, (t - 0.14) * rate) * 1.22
+      ? sample(roar, (t - TITAN_AWAKEN_SOUND.roarOnset) * rate) * 1.22
       : fallback;
     low += lowAlpha * (voice - low);
     const impact = sample(fault, (t - 0.018) * 0.7) * 0.43,
@@ -104,7 +105,7 @@ export function createTitanAwakenPcm({
   for (let i = 0; i < samples.length; i++) {
     const t = i / sampleRate,
       fade =
-        smooth(t / 0.012) * smooth((TITAN_AWAKEN_SOUND.duration - t) / 0.46);
+        smooth(t / 0.012) * smooth((TITAN_AWAKEN_SOUND.duration - t) / 1.05);
     samples[i] = (samples[i] - mean) * fade;
     peak = Math.max(peak, Math.abs(samples[i]));
   }

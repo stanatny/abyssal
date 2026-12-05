@@ -79,7 +79,7 @@ test("Mariana stock remains isolated from later regional supply expansions", () 
   for (const [region, count] of Object.entries({
     hawaii: 565,
     atlantis: 567,
-    bermuda: 1082,
+    bermuda: 1168,
     amazon: 2052,
     europa: 352,
     penglai: 393,

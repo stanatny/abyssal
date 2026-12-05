@@ -59,6 +59,8 @@ test("Immutable floor memo preserves seeded native hazard cycles while avoiding 
       memo = fixture(t, { seed, immutableFloor: true }),
       phases = new Set(),
       geometry = new Set();
+    charging(live.quest);
+    charging(memo.quest);
     let damage = 0;
     for (let i = 0; i < 280; i++) {
       const impact = live.quest.hazards.lava.pools[0]?.geometry.impact,
@@ -94,6 +96,8 @@ test("Immutable floor memo preserves seeded native hazard cycles while avoiding 
 
 function charging(quest) {
   Object.assign(quest.state, {
+    relicHeld: true,
+    sleeping: false,
     phase: "charging",
     phaseDuration: 2.5,
     remaining: 2,
@@ -240,7 +244,7 @@ test("Exact cell keys keep subnanometre coordinate differences against the same 
   const probe = translatedFixture(t);
   probe.select(0);
   const original = probe.quest.hazards.lava.warningSheets[0],
-    target = original.cells[80].vertices[0],
+    target = original.cells[0].vertices[0],
     epsilon = 1e-9,
     floor = (x, z) =>
       x > target.x + epsilon * 0.25 &&
@@ -283,7 +287,7 @@ test("FIFO terrain storage evicts old cells after more than 2048 new complete vo
     };
   data.select(0);
   record();
-  const target = data.quest.hazards.lava.warningSheets[0].cells[80].vertices[0],
+  const target = data.quest.hazards.lava.warningSheets[0].cells[0].vertices[0],
     key = `${target.x}/${target.z}`;
   assert.ok(seen.has(key), "The exact lower triangle vertex was sampled");
   for (let i = 1; i <= 16; i++) {
