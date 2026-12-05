@@ -29,3 +29,9 @@ The reviewed preview includes native guarded-heart pickup and escape checks, fou
 The local Node 24 full run exposed five old regional-membership, stock and packed-schema expectations. Those assertions were corrected to the accepted new roster and actual Int8 rigid-part normals, retaining full byte comparisons; all 28 checks in the four affected files then passed. The exact main Node 22 workflow and Pages deployment are verified separately by the release owner. One previously documented Bermuda lava-coverage TODO remains outside this revision. The evidence distinguishes controlled encounters and route checks from a complete unassisted expedition and physical-device performance.
 
 The release is published through the existing [Pages workflow](https://github.com/stanatny/abyssal/actions/workflows/pages.yml) at the [official game](https://stanatny.github.io/abyssal/).
+
+### Floor-sampling portability follow-up
+
+The first exact main Node 22 run passed 3,755 tests and retained the existing lava TODO, but one rolling-floor coordinate digest differed on Linux. The prior assertion compared a Mac-generated digest to a runtime calculation involving trigonometric terrain heights.
+
+The follow-up evaluates the optimized sampler and an independently frozen original clone-based sampler in the same runtime. It compares their full ordered Float64 coordinate buffers, sample counts and resulting hazard states, and retains the production clone-count bound. This preserves the bit-level sampling requirement across execution environments.
