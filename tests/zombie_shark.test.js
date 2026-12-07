@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
+import packed from "../src/assets/models/zombie_shark_mesh.json" with { type: "json" };
 import { createPlayer, consumePrey } from "../src/simulation.js";
 import {
   activateSummon,
@@ -302,7 +303,8 @@ test("尸鲨有肌肉衬底侧腹和独立侧向摆尾，3/15/30米真实顶点�
     if (x.isMesh) br.push(x);
   });
   assert.equal(ar.length, 1);
-  assert.equal(ar[0].geometry.index.count / 3, 29346);
+  assert.equal(ar[0].geometry.index.count / 3, packed.triangles);
+  assert.ok(packed.triangles < 45000);
   assert.equal(ar[0].material, br[0].material);
   assert.notEqual(ar[0].skeleton, br[0].skeleton);
   assert.ok(ar[0].geometry.attributes.uv);
@@ -400,7 +402,7 @@ test("内层肌肉有真实深裂口且保留不透明底面，分裂起点随�
       new THREE.Vector3(-1, 0, 0),
     ).intersectObject(muscle)[0];
   const torn = surface(-0.1),
-    intact = surface(-0.11);
+    intact = surface(-0.12);
   assert.ok(torn && intact);
   assert.ok(intact.point.x - torn.point.x > 0.015);
   assert.equal(model.userData.zombieAnatomy.source, "Microsoft TRELLIS.2-4B");

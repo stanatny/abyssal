@@ -11,6 +11,7 @@ import { CombatAudioBank } from "./combat_audio_assets.js";
 import { MapinguariSoundBank } from "./mapinguari_audio.js";
 import { LordAttackAudio } from "./lord_attack_audio.js";
 import { ZombieAudioBank } from "./zombie_audio_assets.js";
+import { PlayerActionAudioBank } from "./player_action_audio_assets.js";
 import { HumanVoiceBank } from "./human_voice_assets.js";
 import { createFeedingSound } from "./feeding_audio.js";
 import { createWaterAmbience } from "./water_ambience.js";
@@ -30,6 +31,7 @@ export class OceanAudio {
     humanVoiceBank = new HumanVoiceBank(),
     combatAudioBank = new CombatAudioBank(),
     zombieAudioBank = new ZombieAudioBank(),
+    playerActionAudioBank = new PlayerActionAudioBank(),
     lordAttackAudio = new LordAttackAudio(),
     titanAwakenAudio = new BermudaTitanAwakenAudio(),
   } = {}) {
@@ -41,6 +43,7 @@ export class OceanAudio {
     this.humanVoiceBank = humanVoiceBank;
     this.combatAudioBank = combatAudioBank;
     this.zombieAudioBank = zombieAudioBank;
+    this.playerActionAudioBank = playerActionAudioBank;
     this.lordAttackAudio = lordAttackAudio;
     this.mapinguariSounds = new MapinguariSoundBank();
     this.titanAwakenAudio = titanAwakenAudio;
@@ -49,6 +52,10 @@ export class OceanAudio {
     this.zombieSoundPreparation = null;
     this.zombieBuffers = new Map();
     this.zombieVoices = new Map();
+    this.playerActionSoundState = "idle";
+    this.playerActionSoundPreparation = null;
+    this.playerActionBuffers = new Map();
+    this.playerActionVoices = new Map();
     this.duckUntil = 0;
     this.duckLevel = 1;
     this.combatSoundState = "idle";
@@ -108,6 +115,7 @@ export class OceanAudio {
     void this.prepareCombatSounds();
     void this.prepareQuestSounds();
     void this.prepareZombieSounds();
+    void this.preparePlayerActionSounds();
     void this.prepareTitanAwakenSound();
     if (this.regionId === "amazon")
       void this.mapinguariSounds.prepare(this.context);
@@ -395,6 +403,53 @@ export class OceanAudio {
     return this.zombieSoundPreparation;
   }
 
+  /** 菜单预取可选角色冲刺与技能短拟音，不提前创建上下文或触发播放。 */
+  preloadPlayerActionSounds() {
+    return this.playerActionAudioBank
+      .preload()
+      .then(() => true)
+      .catch(() => false);
+  }
+
+  /** 按上下文缓存玩家动作短样本；失败立即回退程序合成，晚到样本不补播旧动作。 */
+  preparePlayerActionSounds() {
+    if (this.playerActionSoundPreparation)
+      return this.playerActionSoundPreparation;
+    if (!this.context?.decodeAudioData || this.context.state === "closed")
+      return Promise.resolve(false);
+    this.playerActionSoundState = "loading";
+    this.playerActionSoundPreparation = this.playerActionAudioBank
+      .load(this.context)
+      .then((buffers) => {
+        this.playerActionBuffers = buffers;
+        this.playerActionSoundState = "ready";
+        return true;
+      })
+      .catch(() => {
+        this.playerActionSoundState = "unavailable";
+        this.playerActionSoundPreparation = null;
+        this.playerActionAudioBank.bytes?.clear();
+        if (this.playerActionAudioBank.pending)
+          this.playerActionAudioBank.pending = null;
+        return false;
+      });
+    return this.playerActionSoundPreparation;
+  }
+
+  /** 暂停、静音或重开时平滑停止玩家动作样本声源，保留已解码缓存。 */
+  stopPlayerActionVoices() {
+    const now = this.context?.currentTime ?? 0;
+    for (const [source, { gain }] of this.playerActionVoices) {
+      try {
+        gain?.gain?.setTargetAtTime?.(0, now, 0.004);
+        source.stop(now + 0.02);
+      } catch {
+        /* 已结束的声源直接清理。 */
+      }
+    }
+    this.playerActionVoices.clear();
+  }
+
   /** toggle 切换声音，首次使用时直接激活；返回当前是否启用声音。 */
   toggle() {
     if (!this.ready) {
@@ -407,6 +462,7 @@ export class OceanAudio {
       this.titanAwakenAudio.stop();
       this.stopQuestSounds();
       this.stopCombatVoices();
+      this.stopPlayerActionVoices();
       this.stopMusic(this.context.currentTime);
       this.recordedMusic?.stop();
       this.musicCombat = false;
@@ -442,6 +498,7 @@ export class OceanAudio {
     const now = this.context.currentTime;
     if (this.paused) {
       this.stopCombatVoices();
+      this.stopPlayerActionVoices();
       this.stopQuestSounds();
     }
     const gain = this.pauseGate.gain;
@@ -491,6 +548,7 @@ export class OceanAudio {
     this.feedingVoices.clear();
     this.zombieVoices.clear();
     this.combatVoices.clear();
+    this.stopPlayerActionVoices();
     this.duckUntil = 0;
     this.duckLevel = 1;
     if (!this.ready) return;
@@ -905,10 +963,11 @@ export class OceanAudio {
     this.duckMusic(0.54, 0.42);
   }
 
-  /** sonar 播放柔和声呐及两次衰减回声；无参数，无返回值。 */
+  /** sonar 播放虎鲸生物声呐样本；未就绪时保留原有柔和回声合成回退。 */
   sonar() {
     if (!this.effectReady("sonar", 0.4)) return;
     const at = this.context.currentTime + 0.006;
+    if (this.playPlayerActionSample("orca_sonar", at, { gain: 0.74 })) return;
     for (const [delay, volume] of [
       [0, 0.2],
       [0.43, 0.055],
@@ -927,10 +986,73 @@ export class OceanAudio {
     }
   }
 
-  /** 科技发射用舱门瞬态、上行充能与低频水压，避免尖锐警笛。 */
+  /** sprint 播放水下冲刺起步音效，按可选角色区分生物甩尾、乌贼喷流与机械推进器。 */
+  sprint(characterId = "orca") {
+    if (!this.effectReady("player_sprint", 0.78)) return false;
+    const at = this.context.currentTime + 0.005;
+    const kind =
+      characterId === "mechanical_shark"
+        ? "sprint_mech"
+        : characterId === "squid"
+          ? "sprint_jet"
+          : "sprint_swim";
+    if (
+      this.playPlayerActionSample(kind, at, {
+        gain: kind === "sprint_mech" ? 0.68 : 0.64,
+      })
+    )
+      return true;
+    const bus = this.combatEffects || this.effects;
+    if (kind === "sprint_mech") {
+      this.note(135, at, 0.22, 0.07, bus, {
+        end: 290,
+        attack: 0.012,
+        cutoff: 1200,
+      });
+      this.noise(at + 0.02, 0.34, 0.11, bus, 920, "bandpass", 0.015, {
+        end: 340,
+        q: 0.65,
+      });
+    } else if (kind === "sprint_jet") {
+      this.noise(at, 0.3, 0.12, bus, 760, "bandpass", 0.012, {
+        end: 260,
+        q: 0.6,
+      });
+      this.note(118, at, 0.2, 0.08, bus, { end: 56, cutoff: 480 });
+    } else {
+      this.note(92, at, 0.28, 0.11, bus, { end: 42, cutoff: 420 });
+      this.noise(at + 0.015, 0.36, 0.11, bus, 520, "lowpass", 0.018, {
+        end: 190,
+      });
+    }
+    return true;
+  }
+
+  /** squidInk 播放大王乌贼喷墨脱离技能音效；未就绪时立即走紧凑喷射合成回退。 */
+  squidInk() {
+    if (!this.effectReady("squid_ink", 0.5)) return false;
+    const at = this.context.currentTime + 0.005;
+    if (this.playPlayerActionSample("squid_ink", at, { gain: 0.78 })) {
+      this.duckMusic(0.76, 0.35);
+      return true;
+    }
+    const bus = this.combatEffects || this.effects;
+    this.noise(at, 0.36, 0.16, bus, 920, "bandpass", 0.01, {
+      end: 220,
+      q: 0.75,
+    });
+    this.note(104, at, 0.28, 0.12, bus, { end: 46, cutoff: 440 });
+    this.bubbles(at + 0.04, 5, 0.024, 340, 0.045);
+    this.duckMusic(0.76, 0.35);
+    return true;
+  }
+
+  /** 科技发射优先播放已解码鱼雷发射短样本，未就绪时沿用程序合成舱门与水压。 */
   mechanicalLaunch() {
     if (!this.effectReady("mechanical-launch", 0.3)) return;
     const at = this.context.currentTime + 0.006;
+    if (this.playPlayerActionSample("torpedo_launch", at, { gain: 0.78 }))
+      return;
     this.note(180, at, 0.16, 0.065, this.effects, {
       end: 510,
       attack: 0.012,
@@ -946,10 +1068,14 @@ export class OceanAudio {
     });
   }
 
-  /** 有界的水下爆炸：压缩冲击、低沉余响和气泡尾声；不是实录爆炸。 */
+  /** 有界的水下爆炸优先播放鱼雷爆破短样本，未就绪时回退程序冲击波。 */
   mechanicalExplosion() {
     if (!this.effectReady("mechanical-explosion", 0.15)) return;
     const at = this.context.currentTime + 0.006;
+    if (this.playPlayerActionSample("torpedo_explosion", at, { gain: 0.84 })) {
+      this.duckMusic(0.55, 0.25);
+      return;
+    }
     this.note(112, at, 0.62, 0.19, this.effects, {
       end: 32,
       attack: 0.006,
@@ -1044,10 +1170,55 @@ export class OceanAudio {
     return true;
   }
 
-  /** breach 播放从低通水流打开到空气的破水声；无参数，无返回值。 */
+  /** 有界玩家动作短样本播放（最多4声部），走 combatEffects 避免叠入2.6秒卷积混响。 */
+  playPlayerActionSample(
+    kind,
+    at,
+    {
+      gain = 0.72,
+      maxVoices = 4,
+      bus = this.combatEffects || this.effects,
+    } = {},
+  ) {
+    const buffer = this.playerActionBuffers.get(kind);
+    if (this.playerActionSoundState !== "ready" || !buffer) return false;
+    if (this.playerActionVoices.size >= maxVoices) {
+      const oldest = this.playerActionVoices.keys().next().value;
+      const entry = this.playerActionVoices.get(oldest);
+      try {
+        entry?.gain?.gain?.setTargetAtTime?.(
+          0,
+          this.context.currentTime,
+          0.004,
+        );
+        oldest.stop(this.context.currentTime + 0.015);
+      } catch {
+        /* 已结束的旧声部直接移除。 */
+      }
+      this.playerActionVoices.delete(oldest);
+    }
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = false;
+    source.playbackRate.value = 1;
+    const gainNode = this.makeBus(gain);
+    source.connect(gainNode);
+    const nodes = [source, gainNode];
+    this.connectVoice(gainNode, bus, 0, nodes);
+    this.playerActionVoices.set(source, { kind, gain: gainNode });
+    this.releaseWhenEnded(source, nodes, () =>
+      this.playerActionVoices.delete(source),
+    );
+    source.start(at);
+    source.stop(at + buffer.duration + 0.01);
+    return true;
+  }
+
+  /** breach 优先播放破水跃出短样本，未就绪时保留原有程序合成回退。 */
   breach() {
     if (!this.effectReady("breach", 0.3)) return;
     const at = this.context.currentTime + 0.005;
+    if (this.playPlayerActionSample("breach", at, { gain: 0.76 })) return;
     this.noise(at, 0.68, 0.32, this.effects, 390, "lowpass", 0.065, {
       end: 4900,
       hold: 0.12,
@@ -1062,10 +1233,14 @@ export class OceanAudio {
     this.bubbles(at + 0.08, 5, 0.037, 380, 0.06);
   }
 
-  /** splash 播放落水撞击、翻涌水花和闭合的水下滤波；无参数，无返回值。 */
+  /** splash 优先播放巨兽落水短样本，未就绪时保留原有程序合成回退。 */
   splash() {
     if (!this.effectReady("splash", 0.3)) return;
     const at = this.context.currentTime + 0.005;
+    if (this.playPlayerActionSample("splash", at, { gain: 0.82 })) {
+      this.duckMusic(0.7, 0.38);
+      return;
+    }
     this.note(138, at, 0.49, 0.29, this.effects, { end: 35, type: "bass" });
     this.noise(at, 0.22, 0.37, this.effects, 3600, "lowpass", 0.007, {
       end: 780,

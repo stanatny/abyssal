@@ -23,26 +23,39 @@ const { MeshoptSimplifier } = await load("meshoptimizer");
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(resolve(input));
 await MeshoptSimplifier.ready;
-await doc.transform(
-  weld({}),
-  simplify({ simplifier: MeshoptSimplifier, ratio: 0.28, error: 0.0015 }),
-);
+await doc.transform(weld({}));
 const meshes = doc.getRoot().listMeshes();
 if (meshes.length !== 1 || meshes[0].listPrimitives().length !== 1)
   throw new Error("Expected one opaque primitive");
 const mesh = meshes[0].listPrimitives()[0];
-const p = mesh.getAttribute("POSITION").getArray(),
-  n = mesh.getAttribute("NORMAL").getArray(),
-  uv = mesh.getAttribute("TEXCOORD_0").getArray(),
-  idx = mesh.getIndices().getArray();
-if (p.length / 3 > 65535 || mesh.getMaterial().getAlphaMode() !== "OPAQUE")
+if (mesh.getMaterial().getAlphaMode() !== "OPAQUE")
   throw new Error(
-    `Unexpected mesh budget/material: ${p.length / 3} vertices, ${mesh.getMaterial().getAlphaMode()}`,
+    `Unexpected mesh material: ${mesh.getMaterial().getAlphaMode()}`,
   );
+const rawP = new Float32Array(mesh.getAttribute("POSITION").getArray()),
+  rawN = new Float32Array(mesh.getAttribute("NORMAL").getArray()),
+  rawUv = new Float32Array(mesh.getAttribute("TEXCOORD_0").getArray()),
+  rawIdx = new Uint32Array(mesh.getIndices().getArray());
+const [simpIdx] = MeshoptSimplifier.simplifyWithAttributes(
+  rawIdx,
+  rawP,
+  3,
+  rawUv,
+  2,
+  [2.0, 2.0],
+  null,
+  40000 * 3,
+  0.015,
+  ["Permissive"],
+);
+const p = rawP,
+  n = rawN,
+  uv = rawUv,
+  idx = simpIdx;
 let pos = new Float32Array(p.length),
   normal = new Int16Array(n.length),
   uv16 = new Uint16Array(uv.length),
-  index = new Uint16Array(idx);
+  index = new Uint16Array(0);
 const lo = [Infinity, Infinity, Infinity],
   hi = [-Infinity, -Infinity, -Infinity];
 // 本次实际导出头朝+Z、Y向上，中线偏差不到0.002；无需借用旧模型的尾部校正。
@@ -182,6 +195,7 @@ await writeFile(
   join(out, "mechanical_shark_cinematic_mesh.json"),
   JSON.stringify(asset) + "\n",
 );
+const sharp = require("sharp");
 for (const [key, name] of [
   ["getBaseColorTexture", "color"],
   ["getMetallicRoughnessTexture", "surface"],
@@ -189,10 +203,12 @@ for (const [key, name] of [
   const tex = mesh.getMaterial()[key]();
   if (tex.getMimeType() !== "image/webp")
     throw new Error("Expected WebP image");
-  await writeFile(
-    join(out, `mechanical_shark_cinematic_${name}.webp`),
-    tex.getImage(),
-  );
+  const meta = await sharp(tex.getImage()).metadata();
+  const sz = Math.min(meta.width || 2048, 2048);
+  await sharp(tex.getImage())
+    .resize(sz, sz, { kernel: "lanczos3" })
+    .webp({ quality: 92 })
+    .toFile(join(out, `mechanical_shark_cinematic_${name}.webp`));
 }
 console.log(
   JSON.stringify({

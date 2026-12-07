@@ -23,9 +23,16 @@ const { MeshoptSimplifier } = await load("meshoptimizer");
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(resolve(input));
 await MeshoptSimplifier.ready;
+const rawTris =
+  doc.getRoot().listMeshes()[0].listPrimitives()[0].getIndices().getCount() / 3;
+const zombieRatio = rawTris > 150000 ? 0.12 : 0.3;
 await doc.transform(
   weld({}),
-  simplify({ simplifier: MeshoptSimplifier, ratio: 0.3, error: 0.002 }),
+  simplify({
+    simplifier: MeshoptSimplifier,
+    ratio: zombieRatio,
+    error: 0.0018,
+  }),
 );
 const meshes = doc.getRoot().listMeshes();
 if (meshes.length !== 1 || meshes[0].listPrimitives().length !== 1)
@@ -136,6 +143,7 @@ await writeFile(
   join(out, "zombie_shark_mesh.json"),
   JSON.stringify(asset) + "\n",
 );
+const sharp = require("sharp");
 for (const [key, name] of [
   ["getBaseColorTexture", "color"],
   ["getMetallicRoughnessTexture", "surface"],
@@ -143,7 +151,12 @@ for (const [key, name] of [
   const tex = mesh.getMaterial()[key]();
   if (tex.getMimeType() !== "image/webp")
     throw new Error("Expected WebP image");
-  await writeFile(join(out, `zombie_shark_${name}.webp`), tex.getImage());
+  const meta = await sharp(tex.getImage()).metadata();
+  const sz = Math.min(meta.width || 2048, 2048);
+  await sharp(tex.getImage())
+    .resize(sz, sz, { kernel: "lanczos3" })
+    .webp({ quality: 92 })
+    .toFile(join(out, `zombie_shark_${name}.webp`));
 }
 console.log(
   JSON.stringify({

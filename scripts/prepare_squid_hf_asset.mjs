@@ -21,14 +21,31 @@ await MeshoptSimplifier.ready;
 const doc = await new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .read(resolve(input));
-await doc.transform(
-  weld({}),
-  simplify({ simplifier: MeshoptSimplifier, ratio: 0.45, error: 0.0007 }),
-);
+await doc.transform(weld({}));
 const primitive = doc.getRoot().listMeshes()[0].listPrimitives()[0];
-const pos = primitive.getAttribute("POSITION").getArray();
-const uv = primitive.getAttribute("TEXCOORD_0").getArray();
-const indices = primitive.getIndices().getArray();
+const rawPos = new Float32Array(primitive.getAttribute("POSITION").getArray());
+const rawUv = new Float32Array(primitive.getAttribute("TEXCOORD_0").getArray());
+const rawIndices = new Uint32Array(primitive.getIndices().getArray());
+const vertexLock = new Uint8Array(rawPos.length / 3);
+for (let i = 0; i < vertexLock.length; i++) {
+  const gameZ = rawPos[i * 3] * (0.59 / 0.535) + 0.09 - 0.035 * (0.59 / 0.535);
+  if (gameZ <= -0.465) vertexLock[i] = 1;
+}
+const [simplifiedIdx] = MeshoptSimplifier.simplifyWithAttributes(
+  rawIndices,
+  rawPos,
+  3,
+  rawUv,
+  2,
+  [2.0, 2.0],
+  vertexLock,
+  19200 * 3,
+  0.015,
+  ["Permissive"],
+);
+const pos = rawPos;
+const uv = rawUv;
+const indices = simplifiedIdx;
 const source = Array.from({ length: pos.length / 3 }, (_, i) => ({
   p: Array.from(pos.slice(i * 3, i * 3 + 3)),
   uv: Array.from(uv.slice(i * 2, i * 2 + 2)),
@@ -317,7 +334,7 @@ for (let i = 0; i < index.length; i += 3) {
   if (i < bodyIndexCount) bodyFinalIndexCount += 3;
 }
 index.length = 0;
-index.push(...cleanIndices);
+for (let i = 0; i < cleanIndices.length; i++) index.push(cleanIndices[i]);
 const normalMap = new Map(),
   dominantNormal = new Map(),
   key = (p) => p.map((x) => x.toFixed(5)).join(",");
@@ -404,10 +421,14 @@ const packed = {
 };
 await mkdir(output, { recursive: true });
 await writeFile(join(output, "squid_mesh.json"), JSON.stringify(packed) + "\n");
-await writeFile(
-  join(output, "squid_color.webp"),
-  primitive.getMaterial().getBaseColorTexture().getImage(),
-);
+const sharp = require("sharp");
+const squidTex = primitive.getMaterial().getBaseColorTexture().getImage();
+const squidMeta = await sharp(squidTex).metadata();
+const squidSize = Math.min(squidMeta.width || 2048, 2048);
+await sharp(squidTex)
+  .resize(squidSize, squidSize, { kernel: "lanczos3" })
+  .webp({ quality: 92 })
+  .toFile(join(output, "squid_color.webp"));
 console.log(
   JSON.stringify({
     sourceSha256: createHash("sha256")

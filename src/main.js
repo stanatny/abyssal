@@ -363,6 +363,7 @@ void audio.preloadHumanVoices();
 void audio.preloadCombatSounds();
 void audio.preloadQuestSounds();
 void audio.preloadZombieSounds();
+void audio.preloadPlayerActionSounds();
 const effects = createCombatEffects(scene, {
   colors: rareMarkerPalette(),
   reducedMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -1230,7 +1231,7 @@ function activateCharacterSkill() {
   }
   confused += encounters.disorient?.(position, 90, player.elapsed, 10) || 0;
   effects.flash(position, 0x947acf, 14);
-  audio.hunter?.("squid");
+  audio.squidInk?.();
   notify(
     message`墨幕喷射 · ${confused ? message`${confused}个追击者迷失10秒` : "向前喷射脱离危险"}`,
     2.5,
@@ -2628,6 +2629,7 @@ function updatePlayer(dt, roundDt) {
     player.characterId === "squid" &&
     inkStatus(inkAbility, player.elapsed).jet &&
     !wasAirborne;
+  const wasBoosting = playerBoosting;
   const boosting = tickVitals(player, dt, {
     boosting: !wasAirborne && !jet && (keys.has("Space") || touchBoost),
     roundDt,
@@ -2635,6 +2637,8 @@ function updatePlayer(dt, roundDt) {
     hungerProfile: expedition.region.hungerProfile,
   }).boosting;
   playerBoosting = boosting || jet;
+  if (boosting && !wasBoosting && !wasAirborne)
+    audio.sprint?.(player.characterId);
   const movement = characterMovement(player.characterId, boosting || jet);
   if (wasAirborne || jet) groundRecovering = iceRecovering = false;
   if (!jet) {

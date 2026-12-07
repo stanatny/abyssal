@@ -76,10 +76,20 @@ for (let i = 0; i < rawIndex.length; i += 3)
 raw.getIndices().setArray(new Uint32Array(cleaned));
 
 await MeshoptSimplifier.ready;
-await doc.transform(
-  weld({}),
-  simplify({ simplifier: MeshoptSimplifier, ratio: 0.72, error: 0.001 }),
-);
+const outerTris = cleaned.length / 3;
+const targetRatio = outerTris <= 17800 ? 1 : Math.min(0.72, 17400 / outerTris);
+if (targetRatio < 0.999) {
+  await doc.transform(
+    weld({}),
+    simplify({
+      simplifier: MeshoptSimplifier,
+      ratio: targetRatio,
+      error: 0.0015,
+    }),
+  );
+} else {
+  await doc.transform(weld({}));
+}
 const meshes = doc.getRoot().listMeshes();
 if (meshes.length !== 1 || meshes[0].listPrimitives().length !== 1)
   throw new Error("Expected one opaque primitive");
@@ -107,6 +117,8 @@ for (let i = 2; i < p.length; i += 3) {
 const scale = 0.99 / (zMax - zMin),
   centerZ = (zMin + zMax) / 2;
 
+// 统一 UV 接缝处重合顶点的法线，避免高分辨率网格减面后在接缝出现明暗断层。
+const seamNormals = new Map();
 for (let i = 0; i < p.length; i += 3) {
   pos[i] = -p[i] * scale;
   pos[i + 1] = p[i + 1] * scale;
@@ -115,10 +127,21 @@ for (let i = 0; i < p.length; i += 3) {
     lo[j] = Math.min(lo[j], pos[i + j]);
     hi[j] = Math.max(hi[j], pos[i + j]);
   }
-  const x = -n[i],
-    y = n[i + 1],
-    z = -n[i + 2],
-    s = Math.hypot(x, y, z);
+  const key = [pos[i], pos[i + 1], pos[i + 2]]
+    .map((v) => v.toFixed(6))
+    .join(",");
+  const acc = seamNormals.get(key) || [0, 0, 0];
+  acc[0] += -n[i];
+  acc[1] += n[i + 1];
+  acc[2] += -n[i + 2];
+  seamNormals.set(key, acc);
+}
+for (let i = 0; i < p.length; i += 3) {
+  const key = [pos[i], pos[i + 1], pos[i + 2]]
+    .map((v) => v.toFixed(6))
+    .join(",");
+  const [x, y, z] = seamNormals.get(key);
+  const s = Math.hypot(x, y, z) || 1;
   normal[i] = Math.round((x / s) * 32767);
   normal[i + 1] = Math.round((y / s) * 32767);
   normal[i + 2] = Math.round((z / s) * 32767);
@@ -150,7 +173,10 @@ await writeFile(join(out, "orca_mesh.json"), JSON.stringify(asset) + "\n");
 const sharp = require("sharp");
 const tex = mesh.getMaterial().getBaseColorTexture();
 if (tex.getMimeType() !== "image/webp") throw new Error("Expected WebP image");
+const texMeta = await sharp(tex.getImage()).metadata();
+const targetTex = Math.min(texMeta.width || 2048, 2048);
 const decoded = await sharp(tex.getImage())
+  .resize(targetTex, targetTex, { kernel: "lanczos3" })
   .ensureAlpha()
   .raw()
   .toBuffer({ resolveWithObject: true });
@@ -165,7 +191,7 @@ await sharp(padded.data, {
   raw: { width: decoded.info.width, height: decoded.info.height, channels: 4 },
 })
   .removeAlpha()
-  .webp({ lossless: true })
+  .webp({ quality: 92 })
   .toFile(join(out, "orca_color.webp"));
 
 console.log(
