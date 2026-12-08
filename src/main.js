@@ -2310,6 +2310,7 @@ function showOverlay(kind) {
     currentOpacity: ocean.currents?.state.opacity ?? 0,
   });
   document.body.classList.remove("sonar-active");
+  audio.setSprintLoop?.(false);
   audio.setPaused(kind !== "won");
   if (kind === "won" && !returningFromRefuge) audio.victory();
   resetInput();
@@ -2639,6 +2640,7 @@ function updatePlayer(dt, roundDt) {
   playerBoosting = boosting || jet;
   if (boosting && !wasBoosting && !wasAirborne)
     audio.sprint?.(player.characterId);
+  audio.setSprintLoop?.(boosting && !wasAirborne, player.characterId);
   const movement = characterMovement(player.characterId, boosting || jet);
   if (wasAirborne || jet) groundRecovering = iceRecovering = false;
   if (!jet) {

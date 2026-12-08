@@ -315,21 +315,27 @@ subjective user listening acceptance.
 | ------------------------------ | -------------------------- | ------ | -------- | ----------- | ------- | ------------------------------------------------------------------ |
 | `player_sprint_swim.wav`       | `moss_sprint_swim`         | 910101 | 0.90 s   | -7.28       | 86,444  | `7241156030f56823f0249d3064252817cffbac9460c74214cf0cafc40b15d54d` |
 | `player_sprint_jet.wav`        | `stable_sprint_jet`        | 910102 | 0.72 s   | -3.98       | 69,164  | `6b53d7593c4f62071653385c7776481bd348a1fd72a266dd47e60a6699516714` |
-| `player_sprint_mech.wav`       | `stable_sprint_mech`       | 910103 | 0.92 s   | -4.27       | 88,364  | `83ecaf54fd091cd1f763f62ee82ab438a95ce7d8432c5806460f2c1b9aeaa115` |
-| `player_torpedo_launch.wav`    | `stable_torpedo_launch`    | 910104 | 0.78 s   | -3.35       | 74,924  | `cad3b0122f7e925e65122feb419ad8398dd9b939b6318e870589c3a56f10011c` |
-| `player_torpedo_explosion.wav` | `stable_torpedo_explosion` | 910105 | 1.15 s   | -3.93       | 110,444 | `3f0ba2ae24a6c926ca9765496ffa3f4dc5a5846bff6cb5983519c91099284af0` |
+| `player_sprint_mech.wav`       | `stable_sprint_mech_soft`  | 920204 | 1.10 s   | -6.40       | 105,644 | `d8a45be8130861edbf23edda612ee935492c74bedca2cd96b2eba9d33de5757a` |
+| `player_sprint_swim_loop.wav`  | `moss_sprint_swim_loop`    | 920202 | 2.40 s   | -9.56       | 230,444 | `2be9ff07f83155320b9f74103dc5a1af31d15d2f24acebdbd17b75db73f14fdc` |
+| `player_sprint_jet_loop.wav`   | `moss_sprint_jet_loop`     | 920203 | 2.40 s   | -8.31       | 230,444 | `72e09bdf8790fd0c0edbe127c5b1d0593fc0aecd4146b139e2fb00d2b5020349` |
+| `player_sprint_mech_loop.wav`  | `moss_sprint_mech_loop`    | 920201 | 2.40 s   | -10.72      | 230,444 | `767f4b86d2ee1aba57a844410a0113778795963e87d969339358afa52cdc3d1b` |
+| `player_torpedo_launch.wav`    | `stable_torpedo_launch_c`  | 920209 | 1.05 s   | -4.51       | 100,844 | `2e8632aaa0034f99a1afc13980bbf4c8ceda886ec26761db2edd62f8af4308ed` |
+| `player_torpedo_explosion.wav` | `moss_torpedo_explosion_a` | 920207 | 1.65 s   | -6.26       | 158,444 | `bde731506b2063861bb3afce29d35fa0a88f416dfaf2fb08171038773c37ee02` |
 | `player_orca_sonar.wav`        | `moss_orca_sonar`          | 910106 | 1.85 s   | -10.37      | 177,644 | `b7d47da2a21371f402029357a3b21098c6175605f28b862052eb0a9281af54a6` |
 | `player_squid_ink.wav`         | `stable_squid_ink`         | 910107 | 0.66 s   | -4.73       | 63,404  | `153f12874cb50905a4df21024ad6d25c34f6aa241e86a112780cf6f09e517098` |
 | `player_breach.wav`            | `moss_breach`              | 910108 | 1.00 s   | -5.90       | 96,044  | `64126f8bb3513e7d3efb15ac89bbb3351ba24db061979a434a4a18db0a0b2d3f` |
 | `player_splash.wav`            | `moss_splash`              | 910109 | 1.15 s   | -6.97       | 110,444 | `17897ffcd245aebb9609cbf13d0d1d5d83a00e781fb926d2b2127c53de2abe31` |
 
-All nine bundled files are 48 kHz mono 16-bit PCM WAV, totaling 876,876 bytes.
-Processing preserves raw files, resamples stereo 44.1 kHz Stable clips to mono
-48 kHz via polyphase resampling, removes DC offset, applies zero-phase
-second-order bandpass filtering (40–45 Hz high-pass, 9,000–11,500 Hz low-pass),
-trims audited onset-to-decay windows with cosine fades (4–8 ms attack,
-100–220 ms release, exact zero boundary samples), and normalizes active RMS to
--19.5 dBFS with a 0.68 (-3.35 dBFS) peak ceiling.
+All twelve bundled files are 48 kHz mono 16-bit PCM WAV, totaling 1,659,328 bytes.
+Round-2 MOSS generations (`920201`–`920208`) ran on the user's private ZeroGPU Space
+`stanatny/abyssal-moss-sfx` (duplicated from `OpenMOSS-Team/MOSS-SoundEffect-v2.0`,
+Apache-2.0) under included daily quota (`overquotaUsed = 0`). The three continuous
+sprint loop WAVs (`player_sprint_*_loop.wav`) apply warm low-pass filtering
+(2,000–2,400 Hz), 0.45-second equal-power crossfades for click-free looping, and
+restrained -22.0 dBFS RMS normalization played at low runtime gain (0.24–0.28) via
+`OceanAudio.setSprintLoop()` so sustained sprinting sits comfortably beneath music
+and combat effects. Raw assets and receipts are archived in private HF Storage Bucket
+`hf://buckets/stanatny/abyssal-lab/hero-1536-audio-20261208/`.
 
 Runtime playback uses `PlayerActionAudioBank` (`src/player_action_audio_assets.js`),
 prefetching in the menu without creating an `AudioContext` and caching decoded

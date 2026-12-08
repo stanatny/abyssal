@@ -8,6 +8,18 @@ export const PLAYER_ACTION_AUDIO_URLS = Object.freeze({
     .href,
   sprint_mech: new URL("./assets/audio/player_sprint_mech.wav", import.meta.url)
     .href,
+  sprint_swim_loop: new URL(
+    "./assets/audio/player_sprint_swim_loop.wav",
+    import.meta.url,
+  ).href,
+  sprint_jet_loop: new URL(
+    "./assets/audio/player_sprint_jet_loop.wav",
+    import.meta.url,
+  ).href,
+  sprint_mech_loop: new URL(
+    "./assets/audio/player_sprint_mech_loop.wav",
+    import.meta.url,
+  ).href,
   torpedo_launch: new URL(
     "./assets/audio/player_torpedo_launch.wav",
     import.meta.url,

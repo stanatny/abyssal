@@ -24,10 +24,10 @@ Raw GLBs, generation receipts, and before/after Guide comparison renders are kep
 
 ## 2. Playable Hero Sprint & Ability Audio Integration
 
-Nine single-event 48 kHz mono PCM16 cues were generated across both `OpenMOSS-Team/MOSS-SoundEffect-v2.0` (Apache-2.0) and `stabilityai/stable-audio-3` Small SFX (`stable-audio-community`):
+Twelve 48 kHz mono PCM16 cues (nine one-shots plus three seamless 2.4 s continuous sprint loops) were generated across `OpenMOSS-Team/MOSS-SoundEffect-v2.0` (including the user's private ZeroGPU Space `stanatny/abyssal-moss-sfx`, Apache-2.0) and `stabilityai/stable-audio-3` Small SFX (`stable-audio-community`):
 
-- **Underwater sprint cues (previously silent)**: `sprint_swim` (Orca / Zombie Shark), `sprint_jet` (Giant Squid), `sprint_mech` (Mechanical Shark), triggered on the underwater manual boost rising edge in `src/main.js` via `audio.sprint(player.characterId)`.
-- **Mechanical Shark weapon cues**: `torpedo_launch` and `torpedo_explosion`, upgrading `audio.mechanicalLaunch()` and `audio.mechanicalExplosion()`.
+- **Underwater sprint bursts + continuous loops**: `sprint_swim` / `sprint_swim_loop` (Orca / Zombie Shark), `sprint_jet` / `sprint_jet_loop` (Giant Squid), and warm low-pass filtered `sprint_mech` / `sprint_mech_loop` (Mechanical Shark underwater flame-jet propulsion). `audio.setSprintLoop(active, characterId)` smoothly fades loops in and out at restrained gain (`0.24–0.28`) beneath BGM and combat cues, stopping cleanly on breach, pause, mute, overlay, and reset.
+- **Mechanical Shark weapon cues (Round-2 rework)**: reworked `torpedo_launch` (`stable_torpedo_launch_c`, pneumatic breech + underwater rocket propulsion) and `torpedo_explosion` (`moss_torpedo_explosion_a`, deep crack-to-shockwave detonation), upgrading `audio.mechanicalLaunch()` and `audio.mechanicalExplosion()`.
 - **Orca bio-sonar**: `orca_sonar`, upgrading `audio.sonar()`.
 - **Giant Squid ink cloud**: `squid_ink`, replacing the misplaced `audio.hunter("squid")` call with dedicated `audio.squidInk()`.
 - **Surface breach & splashdown**: `breach` and `splash`, upgrading `audio.breach()` and `audio.splash()`.

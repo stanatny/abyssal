@@ -56,6 +56,7 @@ export class OceanAudio {
     this.playerActionSoundPreparation = null;
     this.playerActionBuffers = new Map();
     this.playerActionVoices = new Map();
+    this.sprintLoop = null;
     this.duckUntil = 0;
     this.duckLevel = 1;
     this.combatSoundState = "idle";
@@ -436,8 +437,9 @@ export class OceanAudio {
     return this.playerActionSoundPreparation;
   }
 
-  /** 暂停、静音或重开时平滑停止玩家动作样本声源，保留已解码缓存。 */
+  /** 暂停、静音或重开时平滑停止玩家动作样本声源与持续冲刺循环，保留已解码缓存。 */
   stopPlayerActionVoices() {
+    this.stopSprintLoop(true);
     const now = this.context?.currentTime ?? 0;
     for (const [source, { gain }] of this.playerActionVoices) {
       try {
@@ -448,6 +450,98 @@ export class OceanAudio {
       }
     }
     this.playerActionVoices.clear();
+  }
+
+  /** stopSprintLoop 平滑淡出并回收当前水下持续冲刺循环声源；immediate=true 用于暂停/静音/重开。 */
+  stopSprintLoop(immediate = false) {
+    const loop = this.sprintLoop;
+    if (!loop) return;
+    this.sprintLoop = null;
+    const now = this.context?.currentTime ?? 0;
+    const tau = immediate ? 0.006 : 0.055;
+    const stopDelay = immediate ? 0.025 : 0.22;
+    try {
+      const param = loop.gain?.gain;
+      if (param) {
+        if (typeof param.cancelAndHoldAtTime === "function")
+          param.cancelAndHoldAtTime(now);
+        else if (typeof param.cancelScheduledValues === "function") {
+          param.cancelScheduledValues(now);
+          param.setValueAtTime?.(param.value ?? 0, now);
+        }
+        param.setTargetAtTime?.(0, now, tau);
+      }
+      loop.source.stop(now + stopDelay);
+    } catch {
+      /* 已结束的循环声源直接忽略。 */
+    }
+  }
+
+  /**
+   * setSprintLoop 控制水下持续冲刺背景音（低音量、不遮盖配乐与战斗音效）。
+   * 机械鲨使用温和持续水下火焰喷射循环，乌贼使用喷流循环，虎鲸/丧尸鲨使用水流推进循环。
+   */
+  setSprintLoop(active, characterId = "orca") {
+    if (!active || !this.canPlay() || this.aboveWater) {
+      this.stopSprintLoop(false);
+      return false;
+    }
+    const kind =
+      characterId === "mechanical_shark"
+        ? "sprint_mech_loop"
+        : characterId === "squid"
+          ? "sprint_jet_loop"
+          : "sprint_swim_loop";
+    const decoded =
+      this.playerActionSoundState === "ready"
+        ? this.playerActionBuffers.get(kind)
+        : null;
+    if (
+      this.sprintLoop?.kind === kind &&
+      this.sprintLoop.decoded === Boolean(decoded)
+    )
+      return true;
+    if (this.sprintLoop) this.stopSprintLoop(true);
+    const buffer = decoded || this.waterBuffer;
+    if (!buffer) return false;
+    const now = this.context.currentTime;
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.value = 1;
+    const targetGain = decoded
+      ? kind === "sprint_mech_loop"
+        ? 0.28
+        : 0.24
+      : 0.1;
+    const gain = this.makeBus(0);
+    gain.gain?.setValueAtTime?.(0, now);
+    gain.gain?.setTargetAtTime?.(targetGain, now, 0.08);
+    const bus = this.combatEffects || this.effects;
+    const nodes = [source, gain];
+    if (decoded) {
+      source.connect(gain);
+      this.connectVoice(gain, bus, 0, nodes);
+    } else if (typeof this.context.createBiquadFilter === "function") {
+      const filter = this.context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = kind === "sprint_mech_loop" ? 560 : 380;
+      filter.Q.value = 0.55;
+      source.connect(filter);
+      filter.connect(gain);
+      nodes.push(filter);
+      this.connectVoice(gain, bus, 0, nodes);
+    } else {
+      source.connect(gain);
+      this.connectVoice(gain, bus, 0, nodes);
+    }
+    const entry = { source, gain, kind, decoded: Boolean(decoded) };
+    this.sprintLoop = entry;
+    this.releaseWhenEnded(source, nodes, () => {
+      if (this.sprintLoop === entry) this.sprintLoop = null;
+    });
+    source.start(now);
+    return true;
   }
 
   /** toggle 切换声音，首次使用时直接激活；返回当前是否启用声音。 */
@@ -616,6 +710,7 @@ export class OceanAudio {
     this.bossKind = bossKind;
     this.depth = Math.max(0, Number.isFinite(depth) ? depth : 0);
     this.aboveWater = Boolean(aboveWater);
+    if (this.aboveWater && this.sprintLoop) this.stopSprintLoop(false);
     this.ink = clamp(ink, 0, 1);
     this.cave = this.regionId === "bermuda" && Boolean(cave);
     this.escaping = this.regionId === "bermuda" && Boolean(escaping);
@@ -998,7 +1093,7 @@ export class OceanAudio {
           : "sprint_swim";
     if (
       this.playPlayerActionSample(kind, at, {
-        gain: kind === "sprint_mech" ? 0.68 : 0.64,
+        gain: kind === "sprint_mech" ? 0.48 : 0.52,
       })
     )
       return true;
