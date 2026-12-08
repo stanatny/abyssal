@@ -38,6 +38,7 @@ export function createMechanicalTorpedoes(
     impactTargets = () => [],
     hitBoss = () => ({ hit: false }),
     hitImpactTarget = () => false,
+    listenerPosition = null,
     audio,
     effects,
     onLaunch,
@@ -199,7 +200,12 @@ export function createMechanicalTorpedoes(
     p.active = p.mesh.visible = false;
     p.target = null;
     fx.burst(at, RULES.blastRadius);
-    audio?.mechanicalExplosion?.();
+    const listener = listenerPosition?.();
+    const distance =
+      listener && typeof listener.distanceTo === "function"
+        ? listener.distanceTo(at)
+        : p.distance;
+    audio?.mechanicalExplosion?.({ distance, maxRange: RULES.range });
     onBlast?.(blast(at, player, directBoss));
   }
 

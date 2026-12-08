@@ -1095,7 +1095,8 @@ export class OceanAudio {
           : "sprint_swim";
     if (
       this.playPlayerActionSample(kind, at, {
-        gain: kind === "sprint_mech" ? 0.48 : 0.52,
+        gain:
+          kind === "sprint_jet" ? 0.36 : kind === "sprint_mech" ? 0.44 : 0.48,
       })
     )
       return true;
@@ -1148,7 +1149,12 @@ export class OceanAudio {
   mechanicalLaunch() {
     if (!this.effectReady("mechanical-launch", 0.3)) return;
     const at = this.context.currentTime + 0.006;
-    if (this.playPlayerActionSample("torpedo_launch", at, { gain: 0.78 }))
+    if (
+      this.playPlayerActionSample("torpedo_launch", at, {
+        gain: 0.54,
+        cutoff: 1350,
+      })
+    )
       return;
     this.note(180, at, 0.16, 0.065, this.effects, {
       end: 510,
@@ -1165,29 +1171,60 @@ export class OceanAudio {
     });
   }
 
-  /** 有界的水下爆炸优先播放鱼雷爆破短样本，未就绪时回退程序冲击波。 */
-  mechanicalExplosion() {
+  /** 有界的水下爆炸按爆点与听者距离缩放音量和低通闷感，未就绪时回退程序冲击波。 */
+  mechanicalExplosion(options = {}) {
     if (!this.effectReady("mechanical-explosion", 0.15)) return;
     const at = this.context.currentTime + 0.006;
-    if (this.playPlayerActionSample("torpedo_explosion", at, { gain: 0.84 })) {
-      this.duckMusic(0.55, 0.25);
+    const distance = Number.isFinite(options?.distance)
+      ? Math.max(0, options.distance)
+      : 0;
+    const maxRange =
+      Number.isFinite(options?.maxRange) && options.maxRange > 0
+        ? options.maxRange
+        : 140;
+    const near = 14;
+    const farRatio = clamp(
+      (distance - near) / Math.max(1, maxRange - near),
+      0,
+      1,
+    );
+    const volumeScale = 0.2 + 0.8 * (1 - farRatio) ** 1.45;
+    const cutoff = Math.round(1550 - farRatio * 1100);
+    const duckLevel = 0.62 + (1 - volumeScale) * 0.32;
+    const duckHold = 0.12 + volumeScale * 0.13;
+    if (
+      this.playPlayerActionSample("torpedo_explosion", at, {
+        gain: 0.66 * volumeScale,
+        cutoff,
+      })
+    ) {
+      this.duckMusic(duckLevel, duckHold);
       return;
     }
-    this.note(112, at, 0.62, 0.19, this.effects, {
+    this.note(112, at, 0.62, 0.19 * volumeScale, this.effects, {
       end: 32,
       attack: 0.006,
-      cutoff: 620,
+      cutoff: Math.min(620, cutoff),
     });
-    this.noise(at, 0.32, 0.13, this.effects, 700, "lowpass", 0.009, {
-      end: 150,
-    });
-    this.note(48, at + 0.08, 0.7, 0.085, this.effects, {
+    this.noise(
+      at,
+      0.32,
+      0.13 * volumeScale,
+      this.effects,
+      Math.min(700, cutoff),
+      "lowpass",
+      0.009,
+      {
+        end: 150,
+      },
+    );
+    this.note(48, at + 0.08, 0.7, 0.085 * volumeScale, this.effects, {
       end: 26,
       attack: 0.04,
       cutoff: 230,
     });
-    this.bubbles(at + 0.1, 5, 0.018, 330, 0.09);
-    this.duckMusic(0.55, 0.25);
+    this.bubbles(at + 0.1, 5, 0.018 * volumeScale, 330, 0.09);
+    this.duckMusic(duckLevel, duckHold);
   }
 
   /** 真实分裂起点播放渐进湿润撕裂拟音，低频水压作衬底，静音/暂停沿用共用音图。 */
@@ -1275,6 +1312,7 @@ export class OceanAudio {
       gain = 0.72,
       maxVoices = 4,
       bus = this.combatEffects || this.effects,
+      cutoff = null,
     } = {},
   ) {
     const buffer = this.playerActionBuffers.get(kind);
@@ -1299,10 +1337,26 @@ export class OceanAudio {
     source.loop = false;
     source.playbackRate.value = 1;
     const gainNode = this.makeBus(gain);
-    source.connect(gainNode);
     const nodes = [source, gainNode];
+    let filterNode = null;
+    if (
+      Number.isFinite(cutoff) &&
+      cutoff > 0 &&
+      typeof this.context.createBiquadFilter === "function"
+    ) {
+      filterNode = this.context.createBiquadFilter();
+      filterNode.type = "lowpass";
+      filterNode.frequency.value = clamp(cutoff, 180, 12000);
+      filterNode.Q.value = 0.55;
+      source.connect(filterNode).connect(gainNode);
+      nodes.push(filterNode);
+    } else source.connect(gainNode);
     this.connectVoice(gainNode, bus, 0, nodes);
-    this.playerActionVoices.set(source, { kind, gain: gainNode });
+    this.playerActionVoices.set(source, {
+      kind,
+      gain: gainNode,
+      filter: filterNode,
+    });
     this.releaseWhenEnded(source, nodes, () =>
       this.playerActionVoices.delete(source),
     );

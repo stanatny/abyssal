@@ -584,6 +584,7 @@ torpedoes = createMechanicalTorpedoes(scene, {
   impactTargets: () => ocean.stalker?.impactTargets() || [],
   hitImpactTarget: impactStalker,
   hitBoss: encounters.torpedoHit,
+  listenerPosition: () => position,
   effects,
   audio,
   onLaunch() {

@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import * as THREE from "three";
 import { OceanAudio } from "../src/audio.js";
 import {
   PLAYER_ACTION_AUDIO_URLS,
   PlayerActionAudioBank,
 } from "../src/player_action_audio_assets.js";
+import { createMechanicalTorpedoes } from "../src/mechanical_torpedoes.js";
+import { createPlayer } from "../src/simulation.js";
 
 const LOOP_KEYS = new Set([
   "sprint_swim_loop",
@@ -273,4 +276,127 @@ test("Corrupt player action decode clears cached bytes so a subsequent prepare c
   assert.equal(await audio.preparePlayerActionSounds(), true);
   assert.equal(audio.playerActionSoundState, "ready");
   assert.equal(audio.playerActionBuffers.size, 12);
+});
+
+test("Torpedo explosion scales gain and underwater lowpass cutoff smoothly by listener distance", async () => {
+  const filters = [];
+  const gains = [];
+  const context = {
+    currentTime: 0,
+    state: "running",
+    decodeAudioData: async () => ({ duration: 1.5 }),
+    createBufferSource: () => ({
+      playbackRate: { value: 1 },
+      loop: false,
+      connect(dest) {
+        return dest;
+      },
+      start() {},
+      stop() {},
+    }),
+    createBiquadFilter: () => {
+      const f = {
+        type: "",
+        frequency: { value: 0 },
+        Q: { value: 0 },
+        connect(dest) {
+          return dest;
+        },
+      };
+      filters.push(f);
+      return f;
+    },
+  };
+  const bank = new PlayerActionAudioBank({
+    fetcher: async () => ({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(16),
+    }),
+  });
+  const audio = new OceanAudio({ context, playerActionAudioBank: bank });
+  audio.ready = true;
+  audio.effects = { id: "effects" };
+  audio.combatEffects = { id: "combatEffects" };
+  audio.makeBus = (value = 1) => {
+    const bus = {
+      initialGain: value,
+      gain: {
+        value,
+        setValueAtTime() {},
+        setTargetAtTime() {},
+        cancelScheduledValues() {},
+      },
+      connect(dest) {
+        return dest;
+      },
+    };
+    gains.push(bus);
+    return bus;
+  };
+  audio.connectVoice = () => {};
+  audio.releaseWhenEnded = () => {};
+  audio.duckMusic = () => {};
+  assert.equal(await audio.preparePlayerActionSounds(), true);
+
+  // Near (<=14m), mid (70m), far (140m) explosions
+  context.currentTime = 1;
+  audio.mechanicalExplosion({ distance: 10, maxRange: 140 });
+  const nearGain = gains.at(-1).initialGain;
+  const nearCutoff = filters.at(-1).frequency.value;
+
+  context.currentTime = 2;
+  audio.mechanicalExplosion({ distance: 70, maxRange: 140 });
+  const midGain = gains.at(-1).initialGain;
+  const midCutoff = filters.at(-1).frequency.value;
+
+  context.currentTime = 3;
+  audio.mechanicalExplosion({ distance: 140, maxRange: 140 });
+  const farGain = gains.at(-1).initialGain;
+  const farCutoff = filters.at(-1).frequency.value;
+
+  assert.ok(
+    nearGain > midGain && midGain > farGain,
+    `Expected strictly decreasing gain: ${nearGain} > ${midGain} > ${farGain}`,
+  );
+  assert.ok(
+    nearGain / farGain >= 4,
+    `Expected clear close-vs-far loudness contrast (>=4x), got ${nearGain / farGain}`,
+  );
+  assert.ok(
+    nearCutoff > midCutoff && midCutoff > farCutoff,
+    `Expected strictly decreasing underwater cutoff: ${nearCutoff} > ${midCutoff} > ${farCutoff}`,
+  );
+
+  // Mechanical torpedoes pass live listener-to-detonation distance to audio.mechanicalExplosion
+  const events = [];
+  const listener = new THREE.Vector3(0, -50, 0);
+  const scene = new THREE.Scene();
+  const tube = createMechanicalTorpedoes(scene, {
+    listenerPosition: () => listener,
+    audio: {
+      mechanicalLaunch() {},
+      mechanicalExplosion(opts) {
+        events.push(opts);
+      },
+    },
+  });
+  const player = createPlayer("mechanical_shark", 20);
+  tube.activate(
+    player,
+    new THREE.Vector3(0, -50, 0),
+    new THREE.Vector3(0, 0, -1),
+  );
+  // Move player 20m backward while torpedo travels to max range (z = -140) -> live distance ~160m
+  listener.set(0, -50, 20);
+  for (let i = 0; i < 125; i++) {
+    player.elapsed += 1 / 60;
+    tube.update(1 / 60, player);
+  }
+  assert.equal(events.length, 1);
+  assert.ok(
+    Math.abs(events[0].distance - 160) < 0.5,
+    `Expected live listener distance ~160, got ${events[0].distance}`,
+  );
+  assert.equal(events[0].maxRange, 140);
+  tube.dispose();
 });

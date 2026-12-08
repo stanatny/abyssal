@@ -314,28 +314,37 @@ subjective user listening acceptance.
 | Runtime file                   | Selected source               | Seed   | Duration | Peak (dBFS) | Bytes   | SHA-256                                                            |
 | ------------------------------ | ----------------------------- | ------ | -------- | ----------- | ------- | ------------------------------------------------------------------ |
 | `player_sprint_swim.wav`       | `moss_sprint_swim`            | 910101 | 0.90 s   | -7.28       | 86,444  | `7241156030f56823f0249d3064252817cffbac9460c74214cf0cafc40b15d54d` |
-| `player_sprint_jet.wav`        | `stable_sprint_jet`           | 910102 | 0.72 s   | -3.98       | 69,164  | `6b53d7593c4f62071653385c7776481bd348a1fd72a266dd47e60a6699516714` |
+| `player_sprint_jet.wav`        | `moss_sprint_jet_warm_a`      | 4207   | 0.86 s   | -10.26      | 82,604  | `51716cd389fd1f5c45393a5fb4f8ddc66309ba980c9db5f4e105290e8c4fd59d` |
 | `player_sprint_mech.wav`       | `stable_sprint_mech_soft`     | 920204 | 1.10 s   | -6.40       | 105,644 | `d8a45be8130861edbf23edda612ee935492c74bedca2cd96b2eba9d33de5757a` |
 | `player_sprint_swim_loop.wav`  | `moss_sprint_swim_loop`       | 920202 | 2.40 s   | -9.56       | 230,444 | `2be9ff07f83155320b9f74103dc5a1af31d15d2f24acebdbd17b75db73f14fdc` |
 | `player_sprint_jet_loop.wav`   | `moss_sprint_jet_loop_warm_b` | 920302 | 2.40 s   | -10.73      | 230,444 | `650abe196b34d688b65e25fadefccab1cee8ccb473f7b3f9c3a1869bc244a3be` |
 | `player_sprint_mech_loop.wav`  | `moss_sprint_mech_loop`       | 920201 | 2.40 s   | -10.72      | 230,444 | `767f4b86d2ee1aba57a844410a0113778795963e87d969339358afa52cdc3d1b` |
-| `player_torpedo_launch.wav`    | `stable_torpedo_launch_c`     | 920209 | 1.05 s   | -4.51       | 100,844 | `2e8632aaa0034f99a1afc13980bbf4c8ceda886ec26761db2edd62f8af4308ed` |
-| `player_torpedo_explosion.wav` | `moss_torpedo_explosion_a`    | 920207 | 1.65 s   | -6.26       | 158,444 | `bde731506b2063861bb3afce29d35fa0a88f416dfaf2fb08171038773c37ee02` |
+| `player_torpedo_launch.wav`    | `moss_torpedo_launch_warm_a`  | 4208   | 1.12 s   | -11.84      | 107,564 | `5d46f6deb08ef6118228f1f20b7c6dd785211b5006bfb461bcfe86430100573b` |
+| `player_torpedo_explosion.wav` | `stable_torpedo_explosion_c`  | 920210 | 1.65 s   | -7.51       | 158,444 | `9108f6635569c116e2549c2a8135e1dc3d3625c542887765621bd74265fde448` |
 | `player_orca_sonar.wav`        | `moss_orca_sonar`             | 910106 | 1.85 s   | -10.37      | 177,644 | `b7d47da2a21371f402029357a3b21098c6175605f28b862052eb0a9281af54a6` |
 | `player_squid_ink.wav`         | `stable_squid_ink`            | 910107 | 0.66 s   | -4.73       | 63,404  | `153f12874cb50905a4df21024ad6d25c34f6aa241e86a112780cf6f09e517098` |
 | `player_breach.wav`            | `moss_breach`                 | 910108 | 1.00 s   | -5.90       | 96,044  | `64126f8bb3513e7d3efb15ac89bbb3351ba24db061979a434a4a18db0a0b2d3f` |
 | `player_splash.wav`            | `moss_splash`                 | 910109 | 1.15 s   | -6.97       | 110,444 | `17897ffcd245aebb9609cbf13d0d1d5d83a00e781fb926d2b2127c53de2abe31` |
 
-All twelve bundled files are 48 kHz mono 16-bit PCM WAV, totaling 1,659,328 bytes.
-Round-2 MOSS generations (`920201`–`920208`) ran on the user's private ZeroGPU Space
-`stanatny/abyssal-moss-sfx` (duplicated from `OpenMOSS-Team/MOSS-SoundEffect-v2.0`,
-Apache-2.0) under included daily quota (`overquotaUsed = 0`). The three continuous
-sprint loop WAVs (`player_sprint_*_loop.wav`) apply warm low-pass filtering
-(2,000–2,400 Hz), 0.45-second equal-power crossfades for click-free looping, and
-restrained -22.0 dBFS RMS normalization played at low runtime gain (0.24–0.28) via
-`OceanAudio.setSprintLoop()` so sustained sprinting sits comfortably beneath music
-and combat effects. Raw assets and receipts are archived in private HF Storage Bucket
-`hf://buckets/stanatny/abyssal-lab/hero-1536-audio-20261208/`.
+All twelve bundled files are 48 kHz mono 16-bit PCM WAV, totaling 1,679,568 bytes.
+Round-2 and Round-3 MOSS generations (`920201`–`920302`, `4207`–`4208`) ran on the
+user's private ZeroGPU Space `stanatny/moss-sfx` (duplicated from
+`OpenMOSS-Team/MOSS-SoundEffect-v2.0`, Apache-2.0) under included daily quota
+(`overquotaUsed = 0`). The three softened Round-3 cues (`player_sprint_jet.wav`,
+`player_torpedo_launch.wav`, and `player_torpedo_explosion.wav`) apply warm
+underwater low-pass rolloff (850–1,150 Hz) to eliminate > 1.2 kHz harsh hiss and
+crackle while preserving warm 100–700 Hz body. At runtime,
+`OceanAudio.mechanicalExplosion({ distance, maxRange })` receives the live
+player-to-detonation distance from `src/mechanical_torpedoes.js` and scales both
+gain (`0.66` at ≤14 m down to `0.132` at 140 m) and per-voice underwater
+low-pass cutoff (`1,550 Hz` close down to `450 Hz` far) so distant detonations
+sound naturally quieter and deeper. The three continuous sprint loop WAVs
+(`player_sprint_*_loop.wav`) apply warm low-pass filtering, 0.45-second
+equal-power crossfades for click-free looping, and restrained -22.0 dBFS RMS
+normalization played at low runtime gain (0.21–0.28) via
+`OceanAudio.setSprintLoop()` so sustained sprinting sits comfortably beneath
+music and combat effects. Raw assets and receipts are archived in private HF
+Storage Bucket `hf://buckets/stanatny/abyssal-lab/hero-1536-audio-20261208/`.
 
 Runtime playback uses `PlayerActionAudioBank` (`src/player_action_audio_assets.js`),
 prefetching in the menu without creating an `AudioContext` and caching decoded
