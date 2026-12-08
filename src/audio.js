@@ -512,7 +512,9 @@ export class OceanAudio {
     const targetGain = decoded
       ? kind === "sprint_mech_loop"
         ? 0.28
-        : 0.24
+        : kind === "sprint_jet_loop"
+          ? 0.21
+          : 0.24
       : 0.1;
     const gain = this.makeBus(0);
     gain.gain?.setValueAtTime?.(0, now);
