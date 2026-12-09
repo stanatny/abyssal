@@ -10,7 +10,7 @@ A single-player 3D survival and exploration game. Feed, grow, escape predators a
 
 Sonar can locate the giant, while the radar remembers its last observed position. This update also fixes roaming stalls and Squid lord contact, strengthens electric-eel warnings, restores health after defeating a lord and makes torpedoes detonate more reliably near a target.
 
-[![Live Amazon gameplay from ABYSSAL v0.11.37, English interface](docs/images/abyssal_amazon_v0_11_37.png)](https://stanatny.github.io/abyssal/)
+[![Actual Hawaiian Waters gameplay with Orca, coral reefs and fish schools, English interface](docs/images/abyssal_hawaii_20261208.jpg)](https://stanatny.github.io/abyssal/)
 
 ## Start playing
 

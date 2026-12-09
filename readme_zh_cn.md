@@ -10,7 +10,7 @@
 
 声呐能够定位巨兽，小地图会保留最后一次观测到它的位置。本次还修复了巡游卡住与大王乌贼攻击领主的接触判定，加强电鳗电击预警，加入击败领主后恢复生命的奖励，并让鱼雷更容易在目标附近引爆。
 
-[![ABYSSAL v0.11.37 亚马逊实机画面，英文界面](docs/images/abyssal_amazon_v0_11_37.png)](https://stanatny.github.io/abyssal/)
+[![夏威夷海域虎鲸、珊瑚礁与鱼群的实机画面，英文界面](docs/images/abyssal_hawaii_20261208.jpg)](https://stanatny.github.io/abyssal/)
 
 ## 开始游玩
 
