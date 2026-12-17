@@ -424,9 +424,10 @@ test("authored main descent and both arch loops admit adult full bodies in both 
   ocean.dispose();
 });
 
-test("crashed research gallery admits full bodies through both open ends and its hull remains solid", () => {
+test("crashed research gallery admits full bodies through both open ends and its hull remains solid", (t) => {
   const ocean = createEuropaOcean(new THREE.Group()),
     route = ocean.researchWreck.route;
+  t.after(() => ocean.dispose());
   for (const length of [3, 16, 30])
     for (const reverse of [false, true]) {
       const points = reverse ? [...route].reverse() : route;

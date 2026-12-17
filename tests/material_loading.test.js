@@ -33,6 +33,32 @@ const slot = (name, apply = () => {}) => ({
   apply,
 });
 
+test("data-channel bitmap options leave legacy image decoding unchanged", async (t) => {
+  environment(t);
+  const calls = new Map();
+  t.mock.method(globalThis, "fetch", async (url) => ({
+    ok: true,
+    blob: async () => ({ id: url }),
+  }));
+  globalThis.createImageBitmap = async (...args) => {
+    calls.set(args[0].id, args);
+    return { close() {} };
+  };
+  const bitmapOptions = {
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  };
+  const prepare = createMaterialPreparation(
+    [slot("legacy"), { ...slot("height_channels"), bitmapOptions }],
+    () => {},
+  );
+  t.after(() => prepare.dispose());
+  assert.equal(await prepare(), true);
+  assert.equal(calls.get("legacy").length, 1);
+  assert.equal(calls.get("height_channels").length, 2);
+  assert.deepEqual(calls.get("height_channels")[1], bitmapOptions);
+});
+
 test("material loading deduplicates concurrent callers and preserves color when surface fails", async (t) => {
   environment(t);
   const requests = [],

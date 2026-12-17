@@ -6,9 +6,9 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.38**: Explore Bermuda’s rebuilt volcanic giant, steal its guarded heart and escape the rising lava in 30 seconds. A richer food chain connects the nursery, reefs and midwater. [Release notes](docs/release_v0_11_38.md).
+**v0.11.39**: Explore richer seabeds across seven ocean worlds, with HF-generated surface textures, local sand ridges and habitat-aware 3D benthic life. Bermuda’s giant also gains a refined hide. [Release notes](docs/release_v0_11_39.md).
 
-Sonar can locate the giant, while the radar remembers its last observed position. This update also fixes roaming stalls and Squid lord contact, strengthens electric-eel warnings, restores health after defeating a lord and makes torpedoes detonate more reliably near a target.
+Deep beds use sponges, branching forms or mineral debris according to depth and terrain; Europa’s fictional siphons cluster near its vents. Shared assets, distance limits and bounded detail levels keep the added scenery contained.
 
 [![Actual Hawaiian Waters gameplay with Orca, coral reefs and fish schools, English interface](docs/images/abyssal_hawaii_20261208.jpg)](https://stanatny.github.io/abyssal/)
 
@@ -96,7 +96,7 @@ npm run build
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.37](docs/release_v0_11_37.md) · [Previous release — v0.11.36](docs/release_v0_11_36.md)
+- [Current release — v0.11.39](docs/release_v0_11_39.md) · [Previous release — v0.11.38](docs/release_v0_11_38.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)

@@ -1,5 +1,6 @@
 import { troyLandHeight } from "./odyssey_coast_layout.js";
 import { WORLD } from "./world_config.js";
+import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
 
 /** 神话航路保留共享水深比例与开阔战斗尺度。 */
 export const ODYSSEY_WORLD = Object.freeze({
@@ -95,8 +96,8 @@ export const ODYSSEY_SITES = Object.freeze({
     ]),
   ),
 });
-/** 逆映射保证海岸接缝连续；向南渐深的海床由渲染、实体和栖地共同使用。 */
-export function odysseySeabedHeight(x, z) {
+/** 原扩海结果保留作支撑和栖地迁移的基准，不叠加新的局部地形。 */
+export function odysseyBaseSeabedHeight(x, z) {
   if (z >= -200) return odysseyPreviousSeabedHeight(x, z);
   const oldZ = -200 + (z + 200) / 1.4;
   const oldX = x / (1 + 0.4 * smooth(200, 700, -oldZ));
@@ -104,6 +105,78 @@ export function odysseySeabedHeight(x, z) {
     odysseyPreviousSeabedHeight(oldX, oldZ) - 230 * smooth(300, 1700, -oldZ);
   return Math.max(-1190, y);
 }
+// 机关、底座和原巡守水层保持原海床；这里只存纯坐标，避免反向导入依赖本采样器的地点模块。
+const reliefReservations = [
+  // 独眼巨人完整台基与西侧石盘、试潮石。
+  { minX: -625, maxX: -360, minZ: -1105, maxZ: -880 },
+  // 三位游荡守卫的完整战斗区域。
+  {
+    minX: ODYSSEY_SITES.karkinos[0] - 295,
+    maxX: ODYSSEY_SITES.karkinos[0] + 295,
+    minZ: ODYSSEY_SITES.karkinos[1] - 295,
+    maxZ: ODYSSEY_SITES.karkinos[1] + 295,
+  },
+  {
+    minX: ODYSSEY_SITES.scylla[0] - 190,
+    maxX: ODYSSEY_SITES.scylla[0] + 190,
+    minZ: ODYSSEY_SITES.scylla[1] - 190,
+    maxZ: ODYSSEY_SITES.scylla[1] + 190,
+  },
+  {
+    minX: ODYSSEY_SITES.charybdis[0] - 200,
+    maxX: ODYSSEY_SITES.charybdis[0] + 200,
+    minZ: ODYSSEY_SITES.charybdis[1] - 220,
+    maxZ: ODYSSEY_SITES.charybdis[1] + 180,
+  },
+  // 六首守卫的机关偏在东侧，与领地一起保留。
+  { minX: -315, maxX: 85, minZ: -1690, maxZ: -1440 },
+  // 风神像、承重拱门与最后一段回升水路。
+  { minX: -285, maxX: -45, minZ: -930, maxZ: -530 },
+  // 归航深水直段及四条原有交通洋流。
+  { minX: -124, maxX: -56, minZ: -2190, maxZ: -876 },
+  { minX: 150, maxX: 210, minZ: -2245, maxZ: -40 },
+  { minX: -290, maxX: -230, minZ: -2205, maxZ: -525 },
+  { minX: -110, maxX: -50, minZ: -1795, maxZ: -1075 },
+  { minX: 410, maxX: 470, minZ: -2195, maxZ: -1695 },
+  ...["garden", "passage", "wreck"].map((id) => ({
+    minX: ODYSSEY_SITES[id][0] - 85,
+    maxX: ODYSSEY_SITES[id][0] + 85,
+    minZ: ODYSSEY_SITES[id][1] - 85,
+    maxZ: ODYSSEY_SITES[id][1] + 85,
+  })),
+];
+const reliefRoute = [
+  [0, 75],
+  [-15, -140],
+  ODYSSEY_SITES.garden,
+  ODYSSEY_SITES.passage,
+  expandOdysseyXZ(-170, -1110),
+  expandOdysseyXZ(145, -1370),
+  expandOdysseyXZ(0, -1650),
+];
+for (let i = 1; i < reliefRoute.length; i++) {
+  const a = reliefRoute[i - 1],
+    b = reliefRoute[i];
+  reliefReservations.push({
+    minX: Math.min(a[0], b[0]) - 24,
+    maxX: Math.max(a[0], b[0]) + 24,
+    minZ: Math.min(a[1], b[1]) - 24,
+    maxZ: Math.max(a[1], b[1]) + 24,
+  });
+}
+
+/** 只给最终深水海床加入局部地形；海岸、旧迁移比例与机关路线保留。 */
+export function odysseySeabedHeight(x, z) {
+  const base = odysseyBaseSeabedHeight(x, z);
+  if (z >= -200) return base;
+  let amount = smooth(200, 248, -z);
+  for (const area of reliefReservations) {
+    amount = Math.min(amount, preserveSeabedArea(x, z, area));
+    if (!amount) return base;
+  }
+  return base + amount * seabedRelief("odyssey", x, z, base);
+}
+
 /** 旧最终栖地在此迁移一次，保持离底水层；育幼居民完全不动。 */
 export function expandOdysseyPoint([x, y, z]) {
   if (z >= -200) return [x, y, z];

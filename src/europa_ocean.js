@@ -1,3 +1,5 @@
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import { createEuropaRescue } from "./europa_rescue.js";
 import { acquireEuropaSceneryAsset } from "./europa_scenery_asset.js";
 import {
@@ -35,6 +37,7 @@ import {
 } from "./scene_preparation.js";
 import {
   EUROPA_LAYOUT_WORLD as W,
+  EUROPA_WORLD,
   EUROPA_LAYOUT_HABITATS as EUROPA_HABITATS,
   europaLayoutSeabedHeight as europaSeabedHeight,
   europaSeabedHeight as worldHeight,
@@ -99,6 +102,11 @@ export function* createEuropaOceanSteps(parent) {
   addEuropaGeologySurface(rust, "rock");
   addEuropaColonySurface(amber, colonyTime);
   try {
+    const floorMaterial = keep(
+      new THREE.MeshStandardMaterial({ color: "#526676", roughness: 0.94 }),
+    );
+    floorMaterial.name = "europa_mineral_sediment";
+    addSeabedSurface(floorMaterial, keep, "europa");
     // 地板采用较细网格，实际采样与渲染来自同一公式，按条带分片。
     for (let z = W.minZ; z < W.maxZ; z += 95) {
       const size = Math.min(95, W.maxZ - z),
@@ -111,7 +119,7 @@ export function* createEuropaOceanSteps(parent) {
       g.computeVertexNormals();
       floorStrips.push(terrainMeshHeight(g));
       transitionFloorGeometry.push(g);
-      const m = new THREE.Mesh(g, rock);
+      const m = new THREE.Mesh(g, floorMaterial);
       m.userData.terrainContact = true;
       m.name = "europa_lowest_ground";
       root.add(m);
@@ -124,6 +132,11 @@ export function* createEuropaOceanSteps(parent) {
       }
       return europaSeabedHeight(x, z);
     };
+    const transitionFloor = createEuropaTransitionFloor(
+      transitionFloorGeometry,
+    );
+    const heightAt = (x, z) =>
+      transitionFloor.heightAt(x, z) ?? worldHeight(x, z);
     // 巨型冰层的下表面与实体底面一致；压褶另有对应椭球碰撞。
     const roof = new THREE.Mesh(
       keep(new THREE.BoxGeometry(660, 30, 1200)),
@@ -585,6 +598,7 @@ export function* createEuropaOceanSteps(parent) {
     }
     const wreck = yield* createEuropaResearchWreckSteps(worldRoot, {
       heightAt: worldHeight,
+      supportHeightAt: heightAt,
       keep,
       time: colonyTime,
     });
@@ -624,7 +638,7 @@ export function* createEuropaOceanSteps(parent) {
       navigationColliders: colliders,
       barriers: [],
       obstacles: [],
-      heightAt: worldHeight,
+      heightAt,
       landmarks: EUROPA_HABITATS.map((h) => ({
         name: h.name,
         position: new THREE.Vector3(...europaWorldPoint(h.anchor)),
@@ -641,6 +655,7 @@ export function* createEuropaOceanSteps(parent) {
         reducedMotion = false,
       ) {
         if (disposed) return;
+        result.seabedDeposits?.update(cameraPosition || position, highQuality);
         result.rescue?.update(time, dt, reducedMotion);
         colonyTime.value = time;
         if (
@@ -709,7 +724,7 @@ export function* createEuropaOceanSteps(parent) {
         resources,
         chunks,
         colonyBatches,
-        floor: createEuropaTransitionFloor(transitionFloorGeometry),
+        floor: transitionFloor,
         colliders,
         rescue: result.rescue,
         wreckRoot: wreck.root,
@@ -719,6 +734,15 @@ export function* createEuropaOceanSteps(parent) {
     transitionFloorGeometry.length = 0;
     worldRoot.userData.lifeTransitions = result.lifeTransitions.stats;
     worldRoot.updateMatrixWorld(true);
+    result.seabedDeposits = createSeabedDeposits(worldRoot, {
+      keep,
+      region: "europa",
+      heightAt,
+      exactHeightAt: true,
+      world: EUROPA_WORLD,
+      colliders,
+    });
+    yield "seabed-deposits";
     return scope.finish(result);
   } finally {
     scope.close();

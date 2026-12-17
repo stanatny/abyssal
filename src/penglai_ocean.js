@@ -1,3 +1,5 @@
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import { createPenglaiBambooAsset } from "./penglai_bamboo_asset.js";
 import {
   createPenglaiGardenAsset,
@@ -572,6 +574,7 @@ export function* createPenglaiOceanSteps(parent) {
     skyMaterial.depthTest = false;
     root.add(sky);
     const terrain = keep(new THREE.MeshStandardMaterial({ roughness: 0.96 }));
+    addSeabedSurface(terrain, keep, "penglai");
     applyPenglaiGroundSurface(terrain, groundMaterials);
     applyPenglaiSummitPaths(terrain, keep, groundMaterials.rock);
     const colors = {
@@ -1132,7 +1135,23 @@ export function* createPenglaiOceanSteps(parent) {
       root.clear();
       groundStrips.length = 0;
     }
+    const seabedDeposits = createSeabedDeposits(root, {
+      keep,
+      region: "penglai",
+      heightAt: (x, z) => {
+        const index = Math.max(
+          0,
+          Math.min(groundStrips.length - 1, Math.floor((z - W.minZ) / 80)),
+        );
+        return groundStrips[index]?.(x, z) ?? penglaiHeightAt(x, z);
+      },
+      exactHeightAt: true,
+      world: W,
+      colliders,
+    });
+    yield "seabed-deposits";
     return scope.finish({
+      seabedDeposits,
       root,
       colliders,
       navigationColliders: colliders,
@@ -1166,6 +1185,7 @@ export function* createPenglaiOceanSteps(parent) {
         cameraPosition = position,
         reducedMotion = false,
       ) {
+        seabedDeposits.update(cameraPosition, highQuality);
         // 天幕随相机平移，最高空域与边角朝向也保持在球内。
         sky.position.copy(cameraPosition);
         time.value = t;

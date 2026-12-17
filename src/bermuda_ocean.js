@@ -1,3 +1,5 @@
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import * as THREE from "three";
 import {
   createTitanEscapeCurrent,
@@ -23,7 +25,6 @@ import { bermudaSeabedHeight } from "./bermuda_terrain.js";
 import { createBermudaTerrainMesh } from "./bermuda_terrain_mesh.js";
 import { createBermudaWreck } from "./bermuda_wreck.js";
 import { createBermudaWeather } from "./bermuda_weather.js";
-import { addSurfaceDetail } from "./ocean_visuals.js";
 import { createBermudaGeology } from "./bermuda_geology.js";
 import { createBermudaColonies } from "./bermuda_colonies.js";
 
@@ -45,16 +46,14 @@ export function createBermudaOcean(parent, options = {}) {
       z = p.getZ(i),
       y = bermudaSeabedHeight(x, z);
     p.setY(i, y);
-    c.set(z > -160 ? "#778c87" : "#33434a").multiplyScalar(
-      0.9 + 0.09 * Math.sin(x * 0.18 + z * 0.21),
-    );
+    c.set(z > -160 ? "#778c87" : "#33434a").multiplyScalar(0.9);
     c.toArray(colors, i * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const sand = keep(
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97 }),
   );
-  addSurfaceDetail(sand, "stone", 0.65);
+  addSeabedSurface(sand, keep, "bermuda");
   const floor = new THREE.Mesh(g, sand);
   floor.userData.terrainContact = true;
   floor.name = "bermuda_eroded_seabed";
@@ -237,10 +236,19 @@ export function createBermudaOcean(parent, options = {}) {
     ...titan.lightSources,
     ...lairLighting.lightSources,
   ];
+  const seabedDeposits = createSeabedDeposits(root, {
+    keep,
+    region: "bermuda",
+    heightAt: seabedContactSurface,
+    exactHeightAt: true,
+    world: WORLD,
+    colliders,
+  });
   return {
+    seabedDeposits,
     root,
     contactSurface,
-    heightAt: bermudaSeabedHeight,
+    heightAt: seabedContactSurface,
     waterHeightAt: (x, z, now) => WORLD.surfaceY + stormWaveHeight(x, z, now),
     colliders,
     navigationColliders: colliders,
@@ -270,6 +278,7 @@ export function createBermudaOcean(parent, options = {}) {
       reducedMotion = false,
     ) {
       if (disposed) return;
+      seabedDeposits.update(cameraPosition, highQuality);
       time.value = elapsed;
       biomes.update(elapsed, position, highQuality);
       outerBiomes.update(elapsed, position, highQuality);

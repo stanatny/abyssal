@@ -1,11 +1,14 @@
-import { seabedHeight } from "./ocean.js";
+import { seabedBaseHeight } from "./ocean.js";
+import { ATLANTIS_CITY_BOUNDS } from "./atlantis_city_plan.js";
+import { WORLD } from "./world_config.js";
+import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
 import { AGORA_EXCAVATION_SITE } from "./atlantis_exploration_agora_site.js";
 import { POSEIDON_TEMPLE_SITE } from "./atlantis_poseidon_site.js";
 
 /**
  * 亚特兰蒂斯探索层地形接口:在预留区内把共享海床下挖成平底厅堂基坑。
- * 当前港湾、市集与波塞冬神殿挖掘区之外，返回值与原
- * seabedHeight 完全相等(不经过任何算术);坑内只下挖、不抬升,边缘用坑内
+ * 城区铺装、育幼湾和完整挖掘预留区保留原支撑；外海增加局部冲刷起伏。
+ * 挖掘基于同一个自然海床，坑内只下挖、不抬升,边缘用坑内
  * 单侧平滑带过渡,最低点远高于世界下限并留足成体余量。
  */
 
@@ -147,15 +150,64 @@ export const ATLANTIS_EXCAVATION_SITES = freezeDeep([
   POSEIDON_TEMPLE_SITE,
 ]);
 
+const naturalSeabedReservations = ATLANTIS_EXCAVATION_SITES.flatMap((site) => {
+  const areas = [site.bounds];
+  if (site.trench) {
+    const t = site.trench;
+    areas.push(
+      Object.freeze({
+        minX: t.minX - t.edgeBlend,
+        maxX: t.maxX + t.edgeBlend,
+        minZ: t.minZ,
+        maxZ: t.maxZ + 2,
+      }),
+    );
+  }
+  return areas;
+});
+// 铺装顶点仍用 ±0.05m 采样法线，保护框必须包含外侧探针而非仅限可见顶点。
+const cityNormalSupport = Object.freeze({
+  minX: ATLANTIS_CITY_BOUNDS.minX - 0.1,
+  maxX: ATLANTIS_CITY_BOUNDS.maxX + 0.1,
+  minZ: ATLANTIS_CITY_BOUNDS.minZ - 0.1,
+  maxZ: ATLANTIS_CITY_BOUNDS.maxZ + 0.1,
+});
+// 城外南侧八组原沉物保留完整 5.4m 组合根座、±3m 法线探针和相邻海床网格单元。
+// 其余列已在城区保护框内；这里不把已有断柱因局部沙脊重新倾斜或平移。
+for (const [index, x] of [-248, -180, -110, -40, 40, 110, 180, 248].entries()) {
+  const z = -1112 - (index % 2) * 8;
+  naturalSeabedReservations.push({
+    minX: x - 12,
+    maxX: x + 12,
+    minZ: z - 12,
+    maxZ: z + 12,
+  });
+}
+
+/** 自然外海的起伏不进入铺装和坑口，避免不同网格密度的地板互相穿插。 */
+export function atlantisNaturalSeabedHeight(x, z) {
+  const base = seabedBaseHeight(x, z);
+  if (z >= -100) return base;
+  let amount = preserveSeabedArea(x, z, cityNormalSupport);
+  if (!amount) return base;
+  for (const area of naturalSeabedReservations) {
+    amount = Math.min(amount, preserveSeabedArea(x, z, area));
+    if (!amount) return base;
+  }
+  amount *= smooth01((-z - 100) / 48) * smooth01((base + WORLD.maxDepth) / 8);
+  if (!amount) return base;
+  return base + amount * seabedRelief("atlantis", x, z, base);
+}
+
 /**
- * 亚特兰蒂斯共享海床高度:默认与原 seabedHeight 逐点相等;
- * 仅在挖掘场地边界内部下挖(含入口沟槽),从不抬升地形。
+ * 亚特兰蒂斯共享海床高度：从同一自然海床向下挖掘。
+ * 仅在挖掘场地边界内部下挖(含入口沟槽),从不抬升自然地形。
  * @param {number} x 世界横坐标。
  * @param {number} z 世界纵坐标。
  * @returns {number} 该点海床表面 Y。
  */
 export function atlantisSeabedHeight(x, z) {
-  const base = seabedHeight(x, z);
+  const base = atlantisNaturalSeabedHeight(x, z);
   let y = base;
   for (const site of ATLANTIS_EXCAVATION_SITES) {
     const b = site.bounds;

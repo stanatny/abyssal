@@ -28,7 +28,7 @@ export const EUROPA_WRECK_SITE = Object.freeze({
 /** 坠毁科考登陆舱：真实空心通舱、贴坡支撑和分片建模，资源归属外层地图。 */
 export function* createEuropaResearchWreckSteps(
   parent,
-  { heightAt, keep, time },
+  { heightAt, supportHeightAt = heightAt, keep, time },
 ) {
   const root = new THREE.Group();
   root.name = "europa_crashed_research_lander";
@@ -946,6 +946,9 @@ export function* createEuropaResearchWreckSteps(
             footY = Math.max(
               footY,
               heightAt(worldFoot.x + offset.x, worldFoot.z + offset.z) -
+                offset.y,
+              // 船体与支脚朝向保持原样，仅抬高被实际三角床面埋住的脚盘。
+              supportHeightAt(worldFoot.x + offset.x, worldFoot.z + offset.z) -
                 offset.y,
             );
             offsets.push(offset.toArray());

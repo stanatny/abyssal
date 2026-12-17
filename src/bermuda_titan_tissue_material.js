@@ -7,7 +7,7 @@ export function detailColossusTissues({ skin, horn, lining, vents, palate }) {
     [vents, "vent"],
     [palate, "palate"],
   ]) {
-    material.customProgramCacheKey = () => "titan_tissue_" + kind;
+    material.customProgramCacheKey = () => "titan_tissue_2_" + kind;
     material.onBeforeCompile = (shader) => {
       shader.vertexShader =
         "varying vec3 tissueMeters;\n" +
@@ -78,7 +78,7 @@ export function detailColossusTissues({ skin, horn, lining, vents, palate }) {
           .replace(
             "#include <roughnessmap_fragment>",
             `#include <roughnessmap_fragment>
-          roughnessFactor=clamp(roughnessFactor*(.78+.35*tissueRidge),.24,.96);`,
+          roughnessFactor=clamp(roughnessFactor*(.94+.29*tissueRidge),.24,.96);`,
           )
           .replace(
             "#include <normal_fragment_maps>",
@@ -86,7 +86,7 @@ export function detailColossusTissues({ skin, horn, lining, vents, palate }) {
           vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
           vec3 U=cross(py,normal),V=cross(normal,px);
           float det=dot(px,U);
-          float ridgeHeight=${kind === "palm" ? ".29*(length(px)+length(py))/max(.000001,length(dFdx(tissueMeters))+length(dFdy(tissueMeters)))" : ".16"};
+          float ridgeHeight=${kind === "palm" ? ".29*(length(px)+length(py))/max(.000001,length(dFdx(tissueMeters))+length(dFdy(tissueMeters)))" : ".049"};
           vec3 bump=(U*dFdx(tissueRidge)+V*dFdy(tissueRidge))*ridgeHeight;
           if(abs(det)>.0000005) normal=normalize(normal-sign(det)*bump/abs(det));`,
           );

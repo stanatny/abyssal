@@ -6,6 +6,7 @@ import { BERMUDA_WORLD } from "../src/bermuda_config.js";
 import { REGIONS } from "../src/expedition_config.js";
 import {
   bermudaSeabedHeight,
+  bermudaBaseSeabedHeight,
   bermudaLegacySeabedHeight,
 } from "../src/bermuda_terrain.js";
 import { WRECK_BED } from "../src/bermuda_sites.js";
@@ -27,7 +28,7 @@ test("Bermuda has a dedicated 1140 by 1900 world without enlarging other default
   assert.equal(WORLD.maxZ - WORLD.minZ, 1290);
 });
 
-test("Expansion preserves the nursery, liner bed and existing central seabed", () => {
+test("Expansion base and protected nursery/liner retain their original heights", () => {
   for (const [x, z, height] of [
     [-300, 100, -38],
     [0, 75, -37.99274780093547],
@@ -39,11 +40,14 @@ test("Expansion preserves the nursery, liner bed and existing central seabed", (
     [185, -995, -650.7736092410927],
     [-300, -1150, -709.4990715618615],
   ]) {
-    assert.equal(bermudaSeabedHeight(x, z), height);
+    assert.equal(bermudaBaseSeabedHeight(x, z), height);
   }
   for (let x = -300; x <= 300; x += 10)
     for (let z = -1150; z <= 140; z += 10)
-      assert.equal(bermudaSeabedHeight(x, z), bermudaLegacySeabedHeight(x, z));
+      assert.equal(
+        bermudaBaseSeabedHeight(x, z),
+        bermudaLegacySeabedHeight(x, z),
+      );
   for (let x = -500; x <= 500; x += 10)
     for (let z = -120; z <= 140; z += 10)
       assert.equal(bermudaSeabedHeight(x, z), bermudaLegacySeabedHeight(x, z));

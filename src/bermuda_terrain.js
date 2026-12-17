@@ -1,6 +1,51 @@
 import { WRECK_BED } from "./bermuda_sites.js";
 import { BERMUDA_WORLD as WORLD } from "./bermuda_config.js";
 import { BERMUDA_TITAN_ENTRY_TERRAIN as ENTRY } from "./bermuda_cave_config.js";
+import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
+import { BERMUDA_LORD_SITES } from "./bermuda_lord_sites.js";
+
+// 完整沉船床、巨兽岩床与进出洞口不加入新起伏；外海沉积区各自保留缓冲带。
+const BERMUDA_RELIEF_RESERVATIONS = [
+  {
+    minX: WRECK_BED.minX - WRECK_BED.blend,
+    maxX: WRECK_BED.maxX + WRECK_BED.blend,
+    minZ: WRECK_BED.minZ - WRECK_BED.blend,
+    maxZ: WRECK_BED.maxZ + WRECK_BED.blend,
+  },
+  { minX: -640, maxX: 110, minZ: -1760, maxZ: -1320 },
+  { minX: -505, maxX: -355, minZ: -1150, maxZ: -990 },
+  { minX: 350, maxX: 500, minZ: -1720, maxZ: -1550 },
+  { minX: -301, maxX: -189, minZ: -403, maxZ: -327 },
+  { minX: 114, maxX: 226, minZ: -813, maxZ: -737 },
+  { minX: -500, maxX: -285, minZ: -655, maxZ: -345 },
+  { minX: 265, maxX: 500, minZ: -1240, maxZ: -870 },
+  { minX: 45, maxX: 255, minZ: -1555, maxZ: -1345 },
+  // 原 HF 机群与货船完整足迹包含法线探针；核心五米、外海二十米网格各留一整圈。
+  { minX: 170, maxX: 230, minZ: -585, maxZ: -525 },
+  { minX: 145, maxX: 190, minZ: -990, maxZ: -915 },
+  { minX: 340, maxX: 440, minZ: -900, maxZ: -800 },
+  { minX: 355, maxX: 455, minZ: -1310, maxZ: -1215 },
+  // 西侧深门旋转后沿 Z 占满一百四十四米；巢穴旧矩形未覆盖北端与完整粗网格护圈。
+  { minX: -550, maxX: -460, minZ: -1465, maxZ: -1275 },
+  // 烟囱是固定热泉地标；高度加八米包住已验收斜置网格全投影及五米支撑护圈。
+  ...Array.from({ length: 12 }, (_, i) => {
+    const x = (i % 2 ? 1 : -1) * (195 + (i % 3) * 15),
+      z = -740 - Math.floor(i / 2) * 55,
+      radius = 9 + (i % 4) * 5 + 8;
+    return {
+      minX: x - radius,
+      maxX: x + radius,
+      minZ: z - radius,
+      maxZ: z + radius,
+    };
+  }),
+  ...BERMUDA_LORD_SITES.map(({ home, radius }) => ({
+    minX: home[0] - radius - 16,
+    maxX: home[0] + radius + 16,
+    minZ: home[2] - radius - 16,
+    maxZ: home[2] + radius + 16,
+  })),
+];
 
 /** 原浅滩与沉船地形也是接缝细分的参照，不能因外海扩建改变旧支撑床。 */
 export function bermudaLegacySeabedHeight(x, z) {
@@ -45,7 +90,7 @@ export function bermudaTitanJawHollow(x, z) {
 }
 
 /** 外海礁脊、坡鞍与深盆地使用同一采样器，渲染、站位和实体导航均可读到真实起伏。 */
-export function bermudaSeabedHeight(x, z) {
+export function bermudaBaseSeabedHeight(x, z) {
   const legacy = bermudaLegacySeabedHeight(x, z),
     lateral = smooth(300, 460, Math.abs(x)) * smooth(140, 360, -z),
     southern = smooth(1150, 1300, -z);
@@ -102,4 +147,19 @@ export function bermudaSeabedHeight(x, z) {
     floor += Math.max(0, terrace - floor) * entryWeight;
   }
   return floor;
+}
+
+/** 真实外海沙脊与冲刷槽先于网格和支撑体构造，供所有地貌使用者共用。 */
+export function bermudaSeabedHeight(x, z) {
+  const base = bermudaBaseSeabedHeight(x, z);
+  if (z >= -120) return base;
+  const delta = seabedRelief("bermuda", x, z, base);
+  if (delta === 0) return base;
+  let weight = Math.min(1, (-z - 120) / 40);
+  weight = weight * weight * (3 - 2 * weight);
+  for (const bounds of BERMUDA_RELIEF_RESERVATIONS) {
+    weight = Math.min(weight, preserveSeabedArea(x, z, bounds));
+    if (weight === 0) break;
+  }
+  return base + delta * weight;
 }

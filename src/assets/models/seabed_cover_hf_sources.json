@@ -1,0 +1,205 @@
+{
+  "format": 1,
+  "source": "Accepted Microsoft TRELLIS.2-4B project meshes, offline derivative reuse",
+  "newInference": false,
+  "providerJobs": 0,
+  "modelRevision": "af44b45f2e35a493886929c6d786e563ec68364d",
+  "spaceRevision": "ebf60b20fc5a4607f90a1c11c0aab0ceeda5429d",
+  "modelLicense": "MIT",
+  "geometryMethod": "Strict UV-aware textured near reduction; welded color-only far reduction with recomputed normals; original source positions uniformly fitted, independent compact near/far buffers",
+  "atlas": {
+    "file": "seabed_cover_hf_color.webp",
+    "sha256": "653770d53906a377e4ce6f8d5bdc284c03b56363525aaad63958581ebabfa443",
+    "bytes": 336346,
+    "width": 1024,
+    "height": 1024,
+    "channels": 3,
+    "hasAlpha": false,
+    "colorSpace": "srgb",
+    "premultiplied": false,
+    "nearOnly": true,
+    "tileSize": 512,
+    "interior": 496,
+    "gutter": 8,
+    "gutterMethod": "Eight-pixel edge extrusion per tile, sample-center UV inset",
+    "decodedRgbaBytes": 4194304,
+    "estimatedRgbaMipBytes": 5592406
+  },
+  "assets": [
+    {
+      "kind": "sponge",
+      "file": "seabed_cover_hf_sponge.json",
+      "sha256": "e37bf80e878a00de2bbdd6eb3964854e394c9c07f2bdbaf784c93ff8829661e3",
+      "bytes": 58513,
+      "sourceKind": "reef_sponge",
+      "rawGlbSha256": "7a717d29e0141db8e2c37572eeddc511059becdb132756ae300881a1408db9c5",
+      "rawGlbBytes": 3136112,
+      "packedSourceSha256": "b3751de33b67213d5bacb3b825a3825e22963f6a64bd16aa397e8a37668a5df8",
+      "sourceAlbedoSha256": "792146e927395fb7dff15b03bd89507a648949c93a4f06644c9c11822d90e90d",
+      "sourceSeed": 743145,
+      "triangles": 1000,
+      "farTriangles": 600,
+      "vertices": 1216,
+      "farVertices": 303,
+      "bufferBytes": 38461,
+      "root": [0, 0, 0],
+      "bounds": {
+        "min": [-0.4175904095172882, 0, -0.4053642749786377],
+        "max": [0.4222813546657562, 0.993759036064148, 0.40579771995544434],
+        "size": [0.8398717641830444, 0.993759036064148, 0.811161994934082],
+        "root": [0, 0, 0],
+        "rootRadius": 1.0721518359283606,
+        "sphere": {
+          "center": [
+            0.002345472574234009, 0.496879518032074, 0.0002167224884033203
+          ],
+          "radius": 0.656746140490126
+        }
+      },
+      "farBounds": {
+        "min": [-0.4222813546657562, 0, -0.4053642749786377],
+        "max": [0.4208637773990631, 0.9978485107421875, 0.40579771995544434],
+        "size": [0.8431451320648193, 0.9978485107421875, 0.811161994934082],
+        "root": [0, 0, 0],
+        "rootRadius": 1.0721587562363906,
+        "sphere": {
+          "center": [
+            -0.0007087886333465576, 0.49892425537109375, 0.0002167224884033203
+          ],
+          "radius": 0.6584931601355709
+        }
+      },
+      "atlasTile": 0,
+      "uvRect": [0.00830078125, 0.00830078125, 0.49169921875, 0.49169921875]
+    },
+    {
+      "kind": "fan",
+      "file": "seabed_cover_hf_fan.json",
+      "sha256": "14ec0a125b6c12ad6beb501aed5b12a117a53550623c3e8b0939bafd1aef6a74",
+      "bytes": 218201,
+      "sourceKind": "reef_fan",
+      "rawGlbSha256": "fc8c366a262d2b02a9600fa861e737fa29a2a15edb9d54f6cd0bdd7cc956484e",
+      "rawGlbBytes": 3826736,
+      "packedSourceSha256": "72df96224b5b5d2c54c1986ec579498d5c49aa6ade540375e9b003d060ad0b0e",
+      "sourceAlbedoSha256": "11bbebbddf5d3abc30bb52f7d8145c93c90bb875b90d3a50f0b418660ef52468",
+      "sourceSeed": 743042,
+      "triangles": 3800,
+      "farTriangles": 782,
+      "vertices": 6015,
+      "farVertices": 363,
+      "bufferBytes": 148674,
+      "root": [0, 0, 0],
+      "bounds": {
+        "min": [-0.5342980027198792, 0, -0.12823253870010376],
+        "max": [0.5342980027198792, 1, 0.12823253870010376],
+        "size": [1.0685960054397583, 1, 0.2564650774002075],
+        "root": [0, 0, 0],
+        "rootRadius": 1.0258656530172057,
+        "sphere": { "center": [0, 0.5, 0], "radius": 0.5764698424444863 }
+      },
+      "farBounds": {
+        "min": [-0.5138995051383972, 0, -0.12433478981256485],
+        "max": [0.5259168744087219, 1, 0.11977957934141159],
+        "size": [1.0398163795471191, 1, 0.24411436915397644],
+        "root": [0, 0, 0],
+        "rootRadius": 1.0189004156916053,
+        "sphere": {
+          "center": [0.0060086846351623535, 0.5, -0.0022776052355766296],
+          "radius": 0.567453617587034
+        }
+      },
+      "atlasTile": 1,
+      "uvRect": [0.50830078125, 0.00830078125, 0.99169921875, 0.49169921875]
+    },
+    {
+      "kind": "siphon",
+      "file": "seabed_cover_hf_siphon.json",
+      "sha256": "d83f353ef5d24d39f37e7703efe932df9f68fe5e15cc4d09e3aaa8231114696b",
+      "bytes": 147900,
+      "sourceKind": "europa_siphon",
+      "rawGlbSha256": "2f7e63852a62cac13477a3dca6bc44aad0e58e41601751a4a835fd20fc92b452",
+      "rawGlbBytes": 4063736,
+      "packedSourceSha256": "27b37aa9903e66c14feab16a4d10c6954fc99fb701d9336df4c8bf4f8169a919",
+      "sourceAlbedoSha256": "13ce49feee184dc941079282462a724cd50ce6ea82e6baf184b094196bba5400",
+      "sourceSeed": 746062,
+      "triangles": 2616,
+      "farTriangles": 468,
+      "vertices": 4080,
+      "farVertices": 209,
+      "bufferBytes": 99995,
+      "root": [0, 0, 0],
+      "bounds": {
+        "min": [-0.42170149087905884, 0, -0.42085713148117065],
+        "max": [0.42170149087905884, 0.993972659111023, 0.42085713148117065],
+        "size": [0.8434029817581177, 0.993972659111023, 0.8417142629623413],
+        "root": [0, 0, 0],
+        "rootRadius": 1.0209091896628693,
+        "sphere": {
+          "center": [0, 0.4969863295555115, 0],
+          "radius": 0.6613047417048485
+        }
+      },
+      "farBounds": {
+        "min": [-0.3746377229690552, 0, -0.41733795404434204],
+        "max": [0.3442528247833252, 0.9940794706344604, 0.38262131810188293],
+        "size": [0.7188905477523804, 0.9940794706344604, 0.799959272146225],
+        "root": [0, 0, 0],
+        "rootRadius": 1.0148547515069164,
+        "sphere": {
+          "center": [
+            -0.01519244909286499, 0.4970397353172302, -0.017358317971229553
+          ],
+          "radius": 0.6546413682431232
+        }
+      },
+      "atlasTile": 2,
+      "uvRect": [0.00830078125, 0.50830078125, 0.49169921875, 0.99169921875]
+    },
+    {
+      "kind": "stone",
+      "file": "seabed_cover_hf_stone.json",
+      "sha256": "b418f64b9b9f6529aeb47c3238a3c265de627ec4136003ed53b3a9f09acdde93",
+      "bytes": 24372,
+      "sourceKind": "bermuda_rock",
+      "rawGlbSha256": "50212fcc1b412578ad9c02b35d3e7a5645a42184b066d22a4d6e1e8490d1d9a1",
+      "rawGlbBytes": 3146596,
+      "packedSourceSha256": "cfbd5cb30b8dba4176b6b827b3fb41535517653bd3684c263f2783a6e9690f3e",
+      "sourceAlbedoSha256": "dce6c5337aaaf7cc58cb56c735f2a1a3246f17ace706c001f8413966735ced54",
+      "sourceSeed": 744243,
+      "triangles": 460,
+      "farTriangles": 80,
+      "vertices": 555,
+      "farVertices": 46,
+      "bufferBytes": 14659,
+      "root": [0, 0, 0],
+      "bounds": {
+        "min": [-0.20680776238441467, 0, -0.18352685868740082],
+        "max": [0.20850613713264465, 0.2171163409948349, 0.1821642369031906],
+        "size": [0.4153138995170593, 0.2171163409948349, 0.36569109559059143],
+        "root": [0, 0, 0],
+        "rootRadius": 0.23847482221603242,
+        "sphere": {
+          "center": [
+            0.0008491873741149902, 0.10855817049741745, -0.0006813108921051025
+          ],
+          "radius": 0.22471308331864404
+        }
+      },
+      "farBounds": {
+        "min": [-0.203500434756279, 0, -0.1772565394639969],
+        "max": [0.20921485126018524, 0.2199999988079071, 0.17510800063610077],
+        "size": [0.41271528601646423, 0.2199999988079071, 0.35236454010009766],
+        "root": [0, 0, 0],
+        "rootRadius": 0.23839566570227405,
+        "sphere": {
+          "center": [
+            0.002857208251953125, 0.10999999940395355, -0.001074269413948059
+          ],
+          "radius": 0.22691175664204116
+        }
+      },
+      "atlasTile": 3,
+      "uvRect": [0.50830078125, 0.50830078125, 0.99169921875, 0.99169921875]
+    }
+  ]
+}

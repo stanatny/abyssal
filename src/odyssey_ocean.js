@@ -1,3 +1,5 @@
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import {
   createWindTrialRuntime,
   FITTED_WIND_GATES,
@@ -69,7 +71,7 @@ export function* createOdysseyOceanSteps(parent) {
       new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97 }),
     );
     floorMaterial.name = "sand_limestone_and_abyss_strata";
-    addSurfaceDetail(floorMaterial, "stone", 0.37);
+    addSeabedSurface(floorMaterial, keep, "odyssey");
     finishTroyStone(floorMaterial, { terrain: true });
     finishOdysseyShallows(floorMaterial);
     const sand = new THREE.Color("#c9bda3"),
@@ -125,11 +127,7 @@ export function* createOdysseyOceanSteps(parent) {
             .lerp(stone, Math.min(1, descent * 2.2))
             .lerp(deep, Math.max(0, (descent - 0.36) / 0.64));
           if (y > 2) color.set(y < 14 ? 0x9b916d : 0xa28f69);
-          color.multiplyScalar(
-            0.88 +
-              0.09 * Math.sin(x * 0.065 + zz * 0.043) +
-              0.035 * Math.cos(x * 0.18 - zz * 0.13),
-          );
+          color.multiplyScalar(0.88);
           color.toArray(colors, i * 3);
         }
         g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -437,7 +435,17 @@ export function* createOdysseyOceanSteps(parent) {
     scope.own(windEnvironment);
     root.add(windEnvironment.group);
     colliders.push(...windEnvironment.colliders);
+    const seabedDeposits = createSeabedDeposits(root, {
+      keep,
+      region: "odyssey",
+      heightAt: contactSurface,
+      exactHeightAt: true,
+      world: W,
+      colliders,
+    });
+    yield "seabed-deposits";
     const result = {
+      seabedDeposits,
       root,
       windTrial,
       windEnvironment,
@@ -476,6 +484,7 @@ export function* createOdysseyOceanSteps(parent) {
         cameraPosition = position,
       ) {
         if (disposed) return;
+        seabedDeposits.update(cameraPosition, highQuality);
         time.value = t;
         windEnvironment.update(dt, t, {
           gates: windTrial.state.gates,

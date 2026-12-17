@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { WORLD } from "../src/world_config.js";
-import { seabedHeight } from "../src/ocean.js";
+
 import {
   ATLANTIS_EXCAVATION_SITES,
   atlantisSeabedHeight,
+  atlantisNaturalSeabedHeight as seabedHeight,
 } from "../src/atlantis_terrain.js";
 
 const reservations = [

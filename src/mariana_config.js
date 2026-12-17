@@ -1,5 +1,13 @@
 import { WORLD } from "./world_config.js";
 import { marianaPitContour } from "./mariana_pit_profile.js";
+import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
+
+const MARIANA_REFUGE_BED = {
+  minX: -95,
+  maxX: 95,
+  minZ: -550,
+  maxZ: -350,
+};
 
 /** 海沟地图的边界与四个独立关卡；其他海域不继承深度扩展。 */
 export const MARIANA_WORLD = Object.freeze({
@@ -100,7 +108,13 @@ export function marianaSeabedHeight(x, z) {
       (1 + Math.sin(angle * 3) * 0.04 + Math.cos(angle * 5) * 0.03),
     edge = Math.max(0, Math.min(1, (1.1 - footprint) / 0.18)),
     t = entry * entry * (3 - 2 * entry) * edge * edge * (3 - 2 * edge);
-  return shelf + (floor - shelf) * t;
+  const base = shelf + (floor - shelf) * t;
+  // 起伏只落在最深沉积盆底，保留入口、陡峭沟壁、上层关卡与避难所通路。
+  if (base > -2600 || z >= -120) return base;
+  const delta = seabedRelief("mariana", x, z, base);
+  const deep = Math.min(1, (-base - 2600) / 100);
+  const weight = deep * deep * (3 - 2 * deep);
+  return base + delta * weight * preserveSeabedArea(x, z, MARIANA_REFUGE_BED);
 }
 
 /** 下潜目标始终来自关卡状态，击败不同守卫才能依次打开通道。 */

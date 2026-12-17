@@ -28,7 +28,7 @@ export function createMaterialPreparation(slots, onReady) {
   let task,
     retryAfter = 0,
     disposed = false;
-  const load = async ({ name, url, colorSpace, apply }) => {
+  const load = async ({ name, url, colorSpace, bitmapOptions, apply }) => {
     if (loaded.has(name)) return true;
     for (let attempt = 0; attempt < 2 && !disposed; attempt++) {
       const controller = new AbortController();
@@ -38,7 +38,10 @@ export function createMaterialPreparation(slots, onReady) {
       try {
         const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw Error("Material texture unavailable");
-        bitmap = await createImageBitmap(await response.blob());
+        const blob = await response.blob();
+        bitmap = bitmapOptions
+          ? await createImageBitmap(blob, bitmapOptions)
+          : await createImageBitmap(blob);
         if (disposed) {
           bitmap.close();
           return false;

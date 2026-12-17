@@ -1,3 +1,5 @@
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import * as THREE from "three";
 import { groundedArchGeometry } from "./grounded_arch.js";
 import { terrainMeshHeight } from "./terrain_mesh_height.js";
@@ -13,12 +15,50 @@ import { WORLD } from "./world_config.js";
 import { createBeachEnvironment, islandHeight } from "./beach_environment.js";
 import { createOceanExtra, LANDMARK_CLEARINGS } from "./ocean_extra.js";
 import { createHawaiiSeabedLife } from "./hawaii_seabed_life.js";
+import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
+
+const HAWAII_ARCHES = [
+  { x: -3, z: 9, radius: 15, tube: 3.3, angle: -0.12 },
+  { x: 31, z: -104, radius: 19, tube: 4, angle: 0.37 },
+  { x: -39, z: -226, radius: 23, tube: 5, angle: -0.3 },
+  { x: 93, z: -445, radius: 28, tube: 5, angle: 0.27 },
+  { x: -122, z: -701, radius: 33, tube: 6, angle: -0.24 },
+  { x: -174, z: -1030, radius: 39, tube: 7, angle: 0.18 },
+];
+const HAWAII_VOLCANOES = [
+  { x: -42, z: -555, radius: 18, height: 24 },
+  { x: 137, z: -728, radius: 24, height: 34 },
+  { x: -61, z: -942, radius: 33, height: 47 },
+  { x: 153, z: -1091, radius: 27, height: 39 },
+];
+// 地标完整底座、岩拱开口与熔岩浅池保留原床面，局部沙脊在外缘平滑淡出。
+const HAWAII_RELIEF_RESERVATIONS = [
+  ...LANDMARK_CLEARINGS.map(({ x, z, radius }) => ({
+    minX: x - radius,
+    maxX: x + radius,
+    minZ: z - radius,
+    maxZ: z + radius,
+  })),
+  ...HAWAII_ARCHES.map(({ x, z, radius, tube, angle }) => ({
+    minX: x - radius - tube - 8,
+    maxX: x + radius + tube + 8,
+    minZ: z - Math.abs(Math.sin(angle) * radius) - tube - 12,
+    maxZ: z + Math.abs(Math.sin(angle) * radius) + tube + 12,
+  })),
+  ...HAWAII_VOLCANOES.map(({ x, z, radius }) => ({
+    minX: x - radius * 2.2 - 8,
+    maxX: x + radius * 2.2 + 8,
+    minZ: z - radius * 2.2 - 8,
+    maxZ: z + radius * 2.2 + 8,
+  })),
+  { minX: -50, maxX: 50, minZ: -333, maxZ: -215 },
+];
 
 /**
  * seabedHeight 返回海床高度，供游泳边界、AI 与场景共用。
  * 参数：x、z 为世界坐标；返回对应位置的海床 Y 坐标。
  */
-export function seabedHeight(x, z) {
+export function seabedBaseHeight(x, z) {
   const slope = THREE.MathUtils.clamp(
     z >= -200 ? -40 + z * 0.5 : -140 + (z + 200) * 0.72,
     -WORLD.maxDepth,
@@ -28,6 +68,21 @@ export function seabedHeight(x, z) {
   const ridges = Math.sin(x * 0.077) * Math.cos(z * 0.041) * 2.1;
   const trenchWall = Math.max(0, Math.abs(x) - 94) * 0.16;
   return islandHeight(x, z, slope + shelf + ridges + trenchWall);
+}
+
+/** 原地貌上叠加局部沉积起伏；安全浅滩与固定地标底面保持原样。 */
+export function seabedHeight(x, z) {
+  const base = seabedBaseHeight(x, z);
+  if (z >= -120) return base;
+  const delta = seabedRelief("hawaii", x, z, base);
+  if (delta === 0) return base;
+  let weight = Math.min(1, (-z - 120) / 40);
+  weight = weight * weight * (3 - 2 * weight);
+  for (const bounds of HAWAII_RELIEF_RESERVATIONS) {
+    weight = Math.min(weight, preserveSeabedArea(x, z, bounds));
+    if (weight === 0) break;
+  }
+  return base + delta * weight;
 }
 
 /**
@@ -85,7 +140,7 @@ export function createOcean(scene) {
     const shallowMix = THREE.MathUtils.smoothstep(-z, 15, 130);
     const deepMix = THREE.MathUtils.smoothstep(-z, 190, 350);
     color.copy(sand).lerp(shelfRock, shallowMix).lerp(abyssRock, deepMix);
-    color.multiplyScalar(0.85 + Math.sin(x * 0.05 + z * 0.08) * 0.1);
+    color.multiplyScalar(0.9);
     terrainColors.push(color.r, color.g, color.b);
   }
   terrainGeometry.setAttribute(
@@ -102,43 +157,9 @@ export function createOcean(scene) {
       metalness: 0,
     }),
   );
-  terrainMaterial.onBeforeCompile = (shader) => {
-    shader.uniforms.oceanTime = worldUniforms.oceanTime;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nvarying vec3 vOceanWorld;",
-      )
-      .replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nvOceanWorld = (modelMatrix * vec4(position, 1.0)).xyz;",
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nuniform float oceanTime;\nvarying vec3 vOceanWorld;",
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        vec2 sandUv = vOceanWorld.xz;
-        float ripple = sin(sandUv.x * 2.3 + sin(sandUv.y * 0.24) * 3.0);
-        float detail = sin(sandUv.x * 17.0 + sandUv.y * 23.0) * sin(sandUv.y * 14.0);
-        float shallow = 1.0 - smoothstep(35.0, 110.0, -vOceanWorld.y);
-        diffuseColor.rgb *= 0.93 + ripple * 0.05 * shallow + detail * 0.022;
-        float c1 = sin(sandUv.x * 0.92 + oceanTime * 0.5 + sin(sandUv.y * 0.53));
-        float c2 = cos(sandUv.y * 1.05 - oceanTime * 0.33 + cos(sandUv.x * 0.46));
-        float caustic = pow(max(0.0, 1.0 - abs(c1 + c2)), 15.0);
-        float d1 = sin(sandUv.x * 3.2 + oceanTime * 0.82 + sin(sandUv.y * 2.1));
-        float d2 = cos(sandUv.y * 2.8 - oceanTime * 0.58 + cos(sandUv.x * 1.8));
-        float fine = pow(max(0.0, 1.0 - abs(d1 + d2)), 9.0);
-        diffuseColor.rgb += vec3(0.50, 0.64, 0.45) * (caustic * 0.12 + fine * 0.075) * shallow;
-      `,
-      );
-  };
-  // 海床的细粒、岩层与凹坑改变法线而非游泳边界；发光仅来自独立海洋元素。
-  addSurfaceDetail(terrainMaterial, "stone", 1.1);
-  terrainMaterial.customProgramCacheKey = () => "abyssal_hawaii_terrain_v3";
+  addSeabedSurface(terrainMaterial, track, "hawaii", {
+    time: worldUniforms.oceanTime,
+  });
   const terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
   terrain.userData.terrainContact = true;
   terrain.receiveShadow = true;
@@ -225,14 +246,7 @@ export function createOcean(scene) {
   root.add(rocks);
 
   // 岩拱用连续胶囊段包住拱身，保留中央逃生通道；旧遮挡球继续供 NPC 使用。
-  const arches = [
-    { x: -3, z: 9, radius: 15, tube: 3.3, angle: -0.12 },
-    { x: 31, z: -104, radius: 19, tube: 4, angle: 0.37 },
-    { x: -39, z: -226, radius: 23, tube: 5, angle: -0.3 },
-    { x: 93, z: -445, radius: 28, tube: 5, angle: 0.27 },
-    { x: -122, z: -701, radius: 33, tube: 6, angle: -0.24 },
-    { x: -174, z: -1030, radius: 39, tube: 7, angle: 0.18 },
-  ];
+  const arches = HAWAII_ARCHES;
   for (const arch of arches) {
     const baseY = seabedHeight(arch.x, arch.z) + 1.5;
     const grounded = groundedArchGeometry(arch, baseY, sceneryHeight);
@@ -550,12 +564,7 @@ export function createOcean(scene) {
     }),
   );
   addSurfaceDetail(basaltMaterial, "stone", 1.8);
-  const volcanoes = [
-    { x: -42, z: -555, radius: 18, height: 24 },
-    { x: 137, z: -728, radius: 24, height: 34 },
-    { x: -61, z: -942, radius: 33, height: 47 },
-    { x: 153, z: -1091, radius: 27, height: 39 },
-  ];
+  const volcanoes = HAWAII_VOLCANOES;
   const ventSources = [];
   for (const volcano of volcanoes) {
     const { x, z, radius, height } = volcano;
@@ -721,14 +730,31 @@ export function createOcean(scene) {
   // 新增的实心石脚最后登记，保留既有实体/随机序列的原始前缀。
   colliders.push(...archFeet.colliders);
   obstacles.push(...archFeet.obstacles);
+  const seabedDeposits = createSeabedDeposits(root, {
+    keep: track,
+    region: "hawaii",
+    heightAt: sceneryHeight,
+    exactHeightAt: true,
+    world: WORLD,
+    colliders,
+  });
   return {
+    seabedDeposits,
     root,
+    heightAt: sceneryHeight,
     obstacles,
     colliders,
     landmarks: extra.landmarks,
     seabedLife,
     reef,
-    update(time, playerPosition) {
+    update(
+      time,
+      playerPosition,
+      dt = 0,
+      highQuality = true,
+      cameraPosition = playerPosition,
+    ) {
+      seabedDeposits.update(cameraPosition, highQuality);
       worldUniforms.oceanTime.value = time;
       let nearest = -1,
         next = -1,

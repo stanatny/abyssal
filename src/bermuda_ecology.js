@@ -2,7 +2,8 @@ import { wreckWorldPoint, WRECK_BED } from "./bermuda_sites.js";
 import { BERMUDA_WORLD } from "./bermuda_config.js";
 import { initialSpeciesAnchor } from "./ecosystem_population.js";
 import { isNursery } from "./nursery_rules.js";
-import { bermudaSeabedHeight } from "./bermuda_terrain.js";
+// 静态名册沿用已验收基床，避免新增视觉沙脊重排旧居民；实际出生与行动仍由最终海床拟合。
+import { bermudaBaseSeabedHeight as bermudaSeabedHeight } from "./bermuda_terrain.js";
 import { BERMUDA_CAVE_SITES } from "./bermuda_cave_config.js";
 import { BERMUDA_LORD_SITES } from "./bermuda_lord_sites.js";
 /** 地图只提供生态数据，行动、营养、复活和安全区沿用共享规则。 */

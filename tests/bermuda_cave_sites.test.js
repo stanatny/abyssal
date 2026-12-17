@@ -23,6 +23,7 @@ import {
   oceanCurrentRoutes,
 } from "../src/ocean_current_rules.js";
 import { createBermudaTerrainMesh } from "../src/bermuda_terrain_mesh.js";
+import { bermudaPreReliefHeight } from "./helpers/bermuda_relief_reference.js";
 import { createTerrainSurface } from "../src/terrain_surface.js";
 import { createBermudaOuterBiomes } from "../src/bermuda_outer_biomes.js";
 import { createBermudaWreck } from "../src/bermuda_wreck.js";
@@ -202,8 +203,22 @@ test("Final terrain preserves both strict side caves, the 288 plant root locatio
       },
     }),
     outer = createBermudaOuterBiomes(root, { heightAt }),
-    wreck = createBermudaWreck(root, { heightAt });
+    wreck = createBermudaWreck(root, { heightAt }),
+    originalRoot = new T.Group(),
+    originalGeometry = createBermudaTerrainMesh({
+      heightAt: bermudaPreReliefHeight,
+    }),
+    originalMaterial = new T.MeshBasicMaterial(),
+    originalFloor = new T.Mesh(originalGeometry, originalMaterial);
+  originalFloor.userData.terrainContact = true;
+  originalRoot.add(originalFloor);
+  const originalHeight = createTerrainSurface(originalRoot),
+    originalOuter = createBermudaOuterBiomes(originalRoot, {
+      heightAt: originalHeight,
+    });
   try {
+    // 历史全姿态继续对独立旧采样器核验；新增起伏仅允许原根点重贴地，不能重排根点或移动固定地标。
+    assertRegroundedFields(outer, originalOuter, heightAt);
     const colonies = outer.reefFields.batches.flatMap((batch) =>
       batch.rows
         .filter((row) => row.kind.startsWith("reef_"))
@@ -226,7 +241,7 @@ test("Final terrain preserves both strict side caves, the 288 plant root locatio
       "all four accepted current corridors are still present",
     );
     // 基线来自本轮前已核验源 ada783bf.../f2af6837...，逐项排除获准迁位，并非新输出重录。
-    const plantRoots = outer.reefFields.placements
+    const plantRoots = originalOuter.reefFields.placements
       .filter((r) => r.kind.startsWith("reef_"))
       .map((r) => ({
         id: r.id,
@@ -272,7 +287,7 @@ test("Final terrain preserves both strict side caves, the 288 plant root locatio
         id.startsWith("outer_gate_south_deep_") ||
         id.startsWith("outer_southern_return_grove_rock_2_") ||
         id.startsWith("outer_southern_return_grove_spire_7_"),
-      fixedContacts = outer.colliders
+      fixedContacts = originalOuter.colliders
         .filter((r) => !approvedMove(r.id))
         .map((r) => ({
           id: r.id,
@@ -389,6 +404,11 @@ test("Final terrain preserves both strict side caves, the 288 plant root locatio
           );
     }
   } finally {
+    originalOuter.dispose();
+    originalHeight.dispose();
+    originalGeometry.dispose();
+    originalMaterial.dispose();
+    originalRoot.clear();
     outer.dispose();
     wreck.dispose();
     heightAt.dispose();
@@ -397,6 +417,103 @@ test("Final terrain preserves both strict side caves, the 288 plant root locatio
     root.clear();
   }
 });
+
+function assertRegroundedFields(current, original, heightAt) {
+  const prior = new Map(
+      original.reefFields.placements.map((row) => [row.id, row]),
+    ),
+    point = new T.Vector3(),
+    scale = new T.Vector3(),
+    oldScale = new T.Vector3(),
+    rotation = new T.Quaternion();
+  assert.equal(current.reefFields.placements.length, prior.size);
+  for (const batch of current.reefFields.batches) {
+    for (const row of batch.rows) {
+      const old = prior.get(row.id);
+      for (const key of [
+        "id",
+        "kind",
+        "fieldId",
+        "x",
+        "z",
+        "height",
+        "width",
+        "yaw",
+      ])
+        assert.equal(
+          row[key],
+          old[key],
+          `${row.id}/${key}: original root and form`,
+        );
+      if (batch.geological) {
+        for (let i = 0; i < 16; i++)
+          if (i !== 13)
+            assert.equal(
+              row.matrix.elements[i],
+              old.matrix.elements[i],
+              `${row.id}: a terrain-following rock may change only its height`,
+            );
+      } else {
+        row.matrix.decompose(point, rotation, scale);
+        old.matrix.decompose(point, rotation, oldScale);
+        assert.ok(
+          scale.distanceTo(oldScale) < 1e-10,
+          `${row.id}: original scale`,
+        );
+      }
+      let highestFoot = -Infinity;
+      for (const geometry of [batch.asset.geometry, batch.asset.farGeometry]) {
+        const position = geometry.attributes.position,
+          ids = geometry.index
+            ? new Set(geometry.index.array)
+            : Array.from({ length: position.count }, (_, i) => i);
+        let minimum = Infinity,
+          maximum = -Infinity;
+        for (const i of ids) {
+          minimum = Math.min(minimum, position.getY(i));
+          maximum = Math.max(maximum, position.getY(i));
+        }
+        const ceiling =
+          minimum + (maximum - minimum) * (batch.geological ? 0.035 : 0.12);
+        for (const i of ids) {
+          if (position.getY(i) > ceiling) continue;
+          point.fromBufferAttribute(position, i).applyMatrix4(row.matrix);
+          highestFoot = Math.max(
+            highestFoot,
+            point.y - heightAt(point.x, point.z),
+          );
+        }
+      }
+      const embedded = batch.geological ? 0.35 : 0.15;
+      assert.ok(
+        Math.abs(highestFoot + embedded) < 1e-8,
+        `${row.id}: actual near/far basal vertices remain fitted to final triangles`,
+      );
+    }
+  }
+  const oldContacts = new Map(original.colliders.map((c) => [c.id, c]));
+  assert.equal(current.colliders.length, oldContacts.size);
+  for (const contact of current.colliders) {
+    const old = oldContacts.get(contact.id);
+    if (/^outer_.+_(rock|spire)_\d+_\d+$/.test(contact.id)) {
+      const { y, ...form } = contact,
+        { y: oldY, ...oldForm } = old;
+      assert.deepEqual(
+        form,
+        oldForm,
+        `${contact.id}: unchanged rock contact form`,
+      );
+      assert.ok(
+        Math.abs(y - oldY) < 4,
+        `${contact.id}: bounded relief re-seat`,
+      );
+    } else
+      assertNumericReference(contact, old, {
+        label: `${contact.id}: immutable fixed landmark contact`,
+        toleranceFor: bermudaGeometryTolerance,
+      });
+  }
+}
 
 test("The continuous west den reserves a genuine wide join and an in-world hidden rear", () => {
   const annex = BERMUDA_TITAN_REAR_ANNEX;

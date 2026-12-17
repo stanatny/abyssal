@@ -8,9 +8,10 @@ import {
 } from "../src/atlantis_poseidon_site.js";
 import {
   ATLANTIS_EXCAVATION_SITES,
+  atlantisNaturalSeabedHeight,
   atlantisSeabedHeight,
 } from "../src/atlantis_terrain.js";
-import { seabedHeight } from "../src/ocean.js";
+import { seabedBaseHeight } from "../src/ocean.js";
 import {
   bodyRadius,
   castSegment,
@@ -25,7 +26,11 @@ test("Poseidon frozen excavation and reservation preserve the real seabed and wo
   assert.ok(ATLANTIS_EXCAVATION_SITES.includes(SITE));
   assert.ok(Object.isFrozen(SITE) && Object.isFrozen(SITE.shaft));
   assert.equal(atlantisSeabedHeight(0, -922), SITE.floorY);
-  assert.equal(atlantisSeabedHeight(85, -922), seabedHeight(85, -922));
+  assert.equal(atlantisSeabedHeight(85, -922), seabedBaseHeight(85, -922));
+  assert.equal(
+    atlantisNaturalSeabedHeight(85, -922),
+    seabedBaseHeight(85, -922),
+  );
   assert.ok(SITE.floorY >= -WORLD.maxDepth + 30);
   assert.equal(isPoseidonTempleReserved(-55, -881, 22.56, 23.5), true);
   assert.equal(isPoseidonTempleReserved(26, -930, 3.42, 3.42), true);
@@ -73,7 +78,11 @@ test("Poseidon both routes permit complete bodies, fast motion, continuous pitch
     SITE.routes.every(
       (r) =>
         r.waypoints.at(-1).y <
-        seabedHeight(r.waypoints.at(-1).x, r.waypoints.at(-1).z) - 15,
+        atlantisNaturalSeabedHeight(
+          r.waypoints.at(-1).x,
+          r.waypoints.at(-1).z,
+        ) -
+          15,
     ),
   );
 });

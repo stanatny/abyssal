@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import originalWreckSupports from "./fixtures/europa_wreck_supports_1769bd9.json" with { type: "json" };
 import * as THREE from "three";
 import {
   createEuropaOcean,
@@ -10,6 +11,7 @@ import { createTerrainSurface } from "../src/terrain_surface.js";
 import {
   EUROPA_EXPANSE_SCALE as S,
   europaLayoutSeabedHeight,
+  europaWorldPoint,
 } from "../src/europa_config.js";
 
 const arches = [
@@ -17,6 +19,50 @@ const arches = [
   [115, -390, 135],
   [-110, -595, 205],
 ];
+
+// 从原始工厂提取，先独立复现完整 822 个实体的 38b0685f… 哈希。
+// 新海床仅允许这些贴地岩层平移；其他实体的高程、尺寸、旋转与顺序仍逐位锁定。
+const originalGroundedFoldY = {
+  europa_fold_65: -685.63030915691,
+  europa_fold_120: -228.23060203583825,
+  europa_fold_121: -206.06648996860318,
+  europa_fold_126: -451.0445640327448,
+  europa_fold_127: -432.0570002891137,
+  europa_fold_128: -409.5075739065728,
+  europa_fold_129: -401.68893549159475,
+  europa_fold_130: -381.50969782248603,
+  europa_fold_131: -358.45280759190405,
+  europa_fold_132: -712.942714799603,
+  europa_fold_138: -1017.8947822245806,
+  europa_fold_139: -996.2681400432301,
+  europa_fold_140: -971.2018107444352,
+  europa_fold_144: -1307.0188534941196,
+  europa_fold_145: -1290.7335011589716,
+  europa_fold_146: -1272.9531690548692,
+  europa_fold_147: -1271.4345988459645,
+  europa_fold_148: -1248.2219699843602,
+  europa_fold_149: -1224.4206670648723,
+  europa_fold_153: -1254.0698625164327,
+  europa_fold_154: -1240.3098625164328,
+};
+// 原解析床面与真实三角床面不同；只允许这四块液压脚盘抬高到真实床面。
+const originalWreckFootY = {
+  europa_wreck_foot_1: -567.4494808270358,
+  europa_wreck_foot_2: -554.4582892328681,
+  europa_wreck_foot_3: -813.1366320295681,
+  europa_wreck_foot_4: -817.3017373698017,
+};
+const digest = (value) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+function originalSolidTopology(solids) {
+  return JSON.parse(JSON.stringify(solids)).map((c) => {
+    delete c.y;
+    if (c.a) delete c.a.y;
+    if (c.b) delete c.b.y;
+    return c;
+  });
+}
 
 function originalArch(x, z, h) {
   const g = new THREE.TorusGeometry(85, 13, 12, 60, Math.PI);
@@ -52,13 +98,80 @@ test("Europa keeps all original arch curves and solids, closing only exposed fee
     assert.equal(originalSolids.length, 822);
     assert.ok(rescueSolids.size > 0);
     assert.ok([...rescueSolids].every((c) => ocean.colliders.includes(c)));
+    let restoredStruts = 0;
+    const topologySolids = originalSolids.map((c) => {
+      const before = originalWreckSupports.struts.find(
+        (old) => old.id === c.id,
+      );
+      if (!before) return c;
+      const index = Number(c.id.split("_").at(-1)) - 432;
+      const footId = `europa_wreck_foot_${Math.floor(index / 2) + 1}`;
+      const foot = originalSolids.find((part) => part.id === footId);
+      const rise = foot.y - originalWreckFootY[footId];
+      assert.equal(c.type, before.type);
+      assert.equal(c.radius, before.radius);
+      assert.deepEqual(Object.keys(c).sort(), Object.keys(before).sort());
+      for (const axis of ["x", "y", "z"]) {
+        assert.ok(Math.abs(c.a[axis] - before.a[axis]) < 1e-9, c.id);
+        const expected =
+          before.b[axis] + (axis === "y" ? rise * (index % 2 ? 0.62 : 1) : 0);
+        assert.ok(Math.abs(c.b[axis] - expected) < 1e-9, c.id);
+      }
+      restoredStruts++;
+      return before;
+    });
+    assert.equal(restoredStruts, 8);
     assert.equal(
-      createHash("sha256").update(JSON.stringify(originalSolids)).digest("hex"),
+      digest(originalSolidTopology(topologySolids)),
+      "d982ed8601549e4a6424eafbc7d0e19273f5e42b0ffbefce6d6ab68028405065",
+      "All original solid shapes, rotations and planar coordinates remain exact",
+    );
+    let shiftedFolds = 0;
+    const restoredElevations = topologySolids.map((c) => {
+      if (Object.hasOwn(originalWreckFootY, c.id)) {
+        const originalY = originalWreckFootY[c.id];
+        assert.ok(c.y >= originalY && c.y - originalY <= 2, c.id);
+        return { ...c, y: originalY };
+      }
+      if (!Object.hasOwn(originalGroundedFoldY, c.id)) return c;
+      const originalY = originalGroundedFoldY[c.id];
+      assert.ok(Number.isFinite(c.y));
+      assert.ok(
+        Math.abs(c.y - originalY) <= 1.5,
+        `${c.id}: original grounding displacement exceeds bounded seabed relief`,
+      );
+      if (Math.abs(c.y - originalY) > 1e-6) shiftedFolds++;
+      return { ...c, y: originalY };
+    });
+    assert.ok(shiftedFolds > 0, "Actual relief moves the attached rock strata");
+    assert.equal(
+      digest(restoredElevations),
       "38b0685f78ace5a23cf81179bfd749b8c07157fde1814b14ce9f089952352127",
+      "Only the explicitly recorded grounded folds and four fitted foot elevations may change",
     );
     assert.deepEqual(ocean.colliders.slice(0, 822), originalSolids);
     assert.equal(feetSolids.length, 54);
     for (const [x, z, h] of arches) {
+      const archBase = europaLayoutSeabedHeight(x, z);
+      for (let i = 0; i <= 16; i++) {
+        const a = (i / 16) * Math.PI,
+          collider = originalSolids.find(
+            (c) => c.id === `europa_arch_${z}_${i}`,
+          ),
+          center = europaWorldPoint([
+            x + Math.cos(a) * 85,
+            archBase + Math.sin(a) * h,
+            z,
+          ]);
+        assert.ok(collider, `${z}: missing original arch collider ${i}`);
+        assert.equal(collider.type, "ellipsoid");
+        assert.deepEqual([collider.x, collider.y, collider.z], center);
+        assert.deepEqual(collider.axes.toArray(), [
+          13 * S,
+          ((13 * h) / 85) * S,
+          26 * S,
+        ]);
+      }
       const mesh = ocean.root.getObjectByName(`europa_continuous_arch_${z}`),
         g = mesh.geometry,
         original = originalArch(x, z, h),

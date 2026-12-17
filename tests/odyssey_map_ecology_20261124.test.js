@@ -5,6 +5,7 @@ import baseline from "./fixtures/odyssey_ecology_48355ee.json" with { type: "jso
 import { getRegionSpecies } from "../src/region_ecology.js";
 import {
   ODYSSEY_WORLD as W,
+  odysseyBaseSeabedHeight,
   odysseySeabedHeight as floor,
 } from "../src/odyssey_config.js";
 import { ODYSSEY_BOSS_INSTANCES as bosses } from "../src/odyssey_lords.js";
@@ -98,8 +99,15 @@ test("ordinary stock grows with actual wet area rather than just bounding area",
   for (const s of roster)
     assertPriorTideAnchors(
       s.spawnAnchors.slice(0, oldAnchors(s).length),
-      oldAnchors(s),
-      `${s.kind}: all prior665 anchors preserved`,
+      oldAnchors(s).map(([x, y, z]) => [
+        x,
+        // 原锚点只跟随新床面改变同量高程；固定 XZ、数量、顺序和离底水层不变。
+        z >= -200
+          ? y
+          : Math.min(-8, y + floor(x, z) - odysseyBaseSeabedHeight(x, z)),
+        z,
+      ]),
+      `${s.kind}: all prior665 anchors preserve horizontal homes and floor clearance`,
     );
   assert.ok(wetArea > baseline.grid.wetArea * 1.7);
   assert.ok(stock / wetArea >= oldStock / baseline.grid.wetArea);

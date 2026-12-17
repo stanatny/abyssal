@@ -1,4 +1,5 @@
 import { WORLD } from "./world_config.js";
+import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
 
 /** 蓬莱保留浅水，并开放区域独有的云海飞行空间。 */
 export const PENGLAI_WORLD = Object.freeze({
@@ -28,6 +29,12 @@ export const PENGLAI_DEEP_BASIN = Object.freeze({
   guardianCeiling: -130,
   guardianRadius: 220,
 });
+const deepBasinSupport = Object.freeze({
+  minX: PENGLAI_DEEP_BASIN.x - 60,
+  maxX: PENGLAI_DEEP_BASIN.x + 60,
+  minZ: PENGLAI_DEEP_BASIN.z - 60,
+  maxZ: PENGLAI_DEEP_BASIN.z + 60,
+});
 /** 原地图北方水域的同源不规则边界，玄武仍与四象一起围绕道观。 */
 export function penglaiDeepBasinRadius(x, z) {
   const b = PENGLAI_DEEP_BASIN,
@@ -52,8 +59,8 @@ export const PENGLAI_PEAKS = Object.freeze([
 export function penglaiBasinRadius(x, z) {
   return penglaiDeepBasinRadius(x, z);
 }
-/** 最低地面与可见山体使用同一采样器；浅水航线不依赖不可见代理。 */
-export function penglaiHeightAt(x, z) {
+/** 原山体、平台和深潭形状作为同源地形的基准。 */
+export function penglaiBaseHeight(x, z) {
   // 环山围绕主观展开：宽阔青绿山肩承接桃林，石峰具有不规则脊线。
   const ring = (x / 435) ** 2 + ((z + 650) / 480) ** 2;
   let y = -63 + 104 * Math.exp(-ring * 1.35);
@@ -101,6 +108,17 @@ export function penglaiHeightAt(x, z) {
   y += (205 - y) * shoulder * shoulder * (3 - 2 * shoulder);
   return y;
 }
+/** 只改变育幼湾之外的浸水床面；陆地、山径、岸线和平台逐点保留。 */
+export function penglaiHeightAt(x, z) {
+  const base = penglaiBaseHeight(x, z);
+  if (base >= -18 || z >= -150) return base;
+  // 保留玄武正下方的完整原支撑区域，池中其余开阔床面可出现冲刷和沉积。
+  const amount =
+    THREE_SMOOTH((-z - 150) / 48) * preserveSeabedArea(x, z, deepBasinSupport);
+  if (!amount) return base;
+  return base + amount * seabedRelief("penglai", x, z, base);
+}
+
 function THREE_SMOOTH(value) {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);

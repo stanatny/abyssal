@@ -4,9 +4,12 @@ import * as THREE from "three";
 import { createAtlantisCity } from "../src/atlantis_city.js";
 import { createAtlantisUnderways } from "../src/atlantis_underways.js";
 import { AGORA_EXCAVATION_SITE } from "../src/atlantis_exploration_agora_site.js";
-import { atlantisSeabedHeight } from "../src/atlantis_terrain.js";
+import {
+  atlantisNaturalSeabedHeight,
+  atlantisSeabedHeight,
+} from "../src/atlantis_terrain.js";
 import { bodyRadius, castSegment } from "../src/collision.js";
-import { seabedHeight } from "../src/ocean.js";
+import { seabedBaseHeight } from "../src/ocean.js";
 import { resolveIndexedMotion } from "../src/static_collider_grid.js";
 import { MAX_SWIM_PITCH } from "../src/steering_rules.js";
 import { WORLD } from "../src/world_config.js";
@@ -26,8 +29,8 @@ test("Agora complete routes and endpoint turns obey body, terrain and world limi
   for (const route of SITE.routes) {
     const start = route.waypoints[0];
     const end = route.waypoints.at(-1);
-    assert.ok(start.y > seabedHeight(start.x, start.z));
-    assert.ok(end.y < seabedHeight(end.x, end.z));
+    assert.ok(start.y > atlantisNaturalSeabedHeight(start.x, start.z));
+    assert.ok(end.y < atlantisNaturalSeabedHeight(end.x, end.z));
     assert.ok(end.y > lower.floorY && end.y < lower.ceilingY);
     for (const length of LENGTHS)
       for (const reverse of [false, true])
@@ -239,7 +242,8 @@ test("Agora deck and vault block high-speed complete adult bodies from both side
 
 test("Agora excavation preserves all six complete bridge foundations and raised geometry", () => {
   const before = createAtlantisUnderways(new THREE.Group(), {
-    heightAt: seabedHeight,
+    // 古城自然床面独立于夏威夷新起伏；这里只检验挖掘前后，而非跨海域比较。
+    heightAt: atlantisNaturalSeabedHeight,
   });
   const after = createAtlantisUnderways(new THREE.Group(), {
     heightAt: atlantisSeabedHeight,
@@ -260,7 +264,7 @@ test("Agora excavation preserves all six complete bridge foundations and raised 
             const pz = z - 5.5 + iz * 0.5;
             assert.equal(
               atlantisSeabedHeight(px, pz),
-              seabedHeight(px, pz),
+              seabedBaseHeight(px, pz),
               `Bridge footing ground changed at ${px}, ${pz}`,
             );
           }

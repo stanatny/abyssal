@@ -1,3 +1,5 @@
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import {
   constructionScope,
   finishScenePreparation,
@@ -102,7 +104,12 @@ export function* createMarianaOceanSteps(parent) {
     for (let i = 0; i < fp.count; i++)
       fp.setY(i, marianaSeabedHeight(fp.getX(i), fp.getZ(i)));
     floorGeo.computeVertexNormals();
-    const floor = new THREE.Mesh(floorGeo, pale);
+    const sediment = keep(
+      new THREE.MeshStandardMaterial({ color: 0x9caaa0, roughness: 0.96 }),
+    );
+    sediment.name = "pelagic_floor_sediment";
+    addSeabedSurface(sediment, keep, "mariana");
+    const floor = new THREE.Mesh(floorGeo, sediment);
     floor.userData.terrainContact = true;
     floor.name = "mariana_lowest_ground";
     const lowestGround = terrainMeshHeight(floorGeo);
@@ -408,7 +415,17 @@ export function* createMarianaOceanSteps(parent) {
       barriers.splice(0, barriers.length, ...seals.map((s) => s.barrier));
       for (const s of seals) s.membrane.visible = true;
     }
+    const seabedDeposits = createSeabedDeposits(root, {
+      keep,
+      region: "mariana",
+      heightAt: (x, z) => lowestGround(x, z) ?? marianaSeabedHeight(x, z),
+      exactHeightAt: true,
+      world: W,
+      colliders,
+    });
+    yield "seabed-deposits";
     return scope.finish({
+      seabedDeposits,
       root,
       rockyBoundarySides: true,
       colliders,
@@ -464,6 +481,7 @@ export function* createMarianaOceanSteps(parent) {
         cameraPosition = position,
       ) {
         if (disposed) return;
+        seabedDeposits.update(cameraPosition, highQuality);
         time.value = elapsed;
         waterMat.opacity = cameraPosition.y > 4 ? 0.91 : 0.58;
         for (const { g, y } of chunks)

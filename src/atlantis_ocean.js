@@ -1,3 +1,6 @@
+import { ATLANTIS_CITY_BOUNDS } from "./atlantis_city_plan.js";
+import { createSeabedDeposits } from "./seabed_deposits.js";
+import { addSeabedSurface } from "./seabed_material.js";
 import { createAtlantisMuralPath } from "./atlantis_mural_path.js";
 import { createAtlantisLightSeal } from "./atlantis_light_seal.js";
 import { createAtlantisWaterwheel } from "./atlantis_waterwheel.js";
@@ -116,7 +119,17 @@ export function* createAtlantisOceanSteps(scene) {
       );
     }
     configureMechanism();
+    const seabedDeposits = createSeabedDeposits(root, {
+      keep,
+      region: "atlantis",
+      heightAt: seabedHeight,
+      world: WORLD,
+      colliders,
+      reservedAreas: [ATLANTIS_CITY_BOUNDS],
+    });
+    yield "seabed-deposits";
     return scope.finish({
+      seabedDeposits,
       root,
       heightAt: seabedHeight,
       city,
@@ -152,6 +165,7 @@ export function* createAtlantisOceanSteps(scene) {
         cameraPosition = position,
       ) {
         if (disposed) return;
+        seabedDeposits.update(cameraPosition, highQuality);
         time.value = elapsed;
         mechanism.update(
           elapsed,
@@ -223,7 +237,7 @@ function* createSeabedSteps(keep, time) {
     const cityDistance = Math.max(Math.abs(x) / 280, Math.abs(z + 590) / 500);
     const cityStone = 1 - THREE.MathUtils.smoothstep(cityDistance, 0.45, 1.2);
     color.lerp(marble, cityStone * 0.52);
-    color.multiplyScalar(0.94 + Math.sin(x * 0.042 + z * 0.061) * 0.045);
+    color.multiplyScalar(0.94);
     color.toArray(colors, index * 3);
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
@@ -234,31 +248,7 @@ function* createSeabedSteps(keep, time) {
       metalness: 0.035,
     }),
   );
-  addSurfaceDetail(material, "stone", 0.22);
-  const previous = material.onBeforeCompile;
-  material.onBeforeCompile = (shader, renderer) => {
-    previous.call(material, shader, renderer);
-    shader.uniforms.atlantisTime = time;
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        "#include <common>\nuniform float atlantisTime;",
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        vec2 sandPoint = vSurfaceDetail.xz;
-        float sandNear = 1.0 - smoothstep(0.4, 2.4, max(length(dFdx(sandPoint)), length(dFdy(sandPoint))));
-        float shallow = 1.0 - smoothstep(45.0, 105.0, -vSurfaceDetail.y);
-        float ripples = sin(sandPoint.x * 2.1 + sin(sandPoint.y * 0.17) * 2.7);
-        diffuseColor.rgb *= 1.0 + ripples * shallow * sandNear * 0.028;
-        float gleamA = sin(sandPoint.x * 0.75 + sin(sandPoint.y * 0.48) + atlantisTime * 0.19);
-        float gleamB = cos(sandPoint.y * 0.83 + cos(sandPoint.x * 0.55) - atlantisTime * 0.14);
-        float moonCaustic = pow(max(0.0, 1.0 - abs(gleamA + gleamB)), 16.0);
-        diffuseColor.rgb += vec3(0.11, 0.17, 0.23) * moonCaustic * shallow * sandNear * 0.2;`,
-      );
-  };
-  material.customProgramCacheKey = () => "atlantis_pearl_slate_seabed_v1";
+  addSeabedSurface(material, keep, "atlantis", { time });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.userData.terrainContact = true;
   mesh.name = "atlantis_pearl_slate_seabed";

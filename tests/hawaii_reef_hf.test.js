@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import * as THREE from "three";
-import { createOcean } from "../src/ocean.js";
+import { createOcean, seabedBaseHeight, seabedHeight } from "../src/ocean.js";
 import baseline from "./fixtures/hawaii_colliders_5cea32f.json" with { type: "json" };
 import { acquireHawaiiReefAsset } from "../src/hawaii_reef_asset.js";
 import { createHawaiiReefDecorations } from "../src/hawaii_reef_decorations.js";
@@ -82,9 +82,22 @@ test("reef redraw retains pre-redraw colony anchors and static collision layout"
     // 快照来源和数量不能跟着当前实现重新生成后静默接受。
     assert.equal(hash(baseline.colliders), baseline.originalSha256);
     assert.equal(baseline.colliders.length, 646);
+    const groundedReference = baseline.colliders.map((source) => {
+      const row = structuredClone(source);
+      // 新起伏只允许原礁石与细热泉整件重贴床面；尺寸、旋转、XZ、顺序均继续冻结。
+      if (row.kind === "reef")
+        row.y += seabedHeight(row.x, row.z) - seabedBaseHeight(row.x, row.z);
+      if (["vent", "chimney"].includes(row.kind)) {
+        const delta =
+          seabedHeight(row.a.x, row.a.z) - seabedBaseHeight(row.a.x, row.a.z);
+        row.a.y += delta;
+        row.b.y += delta;
+      }
+      return row;
+    });
     compare(
       ocean.colliders.filter((c) => c.kind !== "arch_foot"),
-      baseline.colliders,
+      groundedReference,
     );
     assert.ok(ocean.colliders.some((c) => c.kind === "arch_foot"));
     t.diagnostic(`Collider snapshot maximum numeric delta: ${maxDelta}`);

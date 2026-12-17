@@ -113,6 +113,8 @@ export function applyPenglaiGroundSurface(material, kit, kind = "terrain") {
         `
         }
         float pgRelief=dot(pgRock,vec3(.2126,.7152,.0722))*.055;
+        ${kind === "terrain" ? "pgRelief*=smoothstep(-8.,1.,pgP.y);" : ""}
+
       `,
       )
       .replace(

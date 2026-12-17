@@ -7,7 +7,9 @@ import {
 import { BERMUDA_WORLD } from "./bermuda_config.js";
 
 /** 只加密沉船支撑床的过渡坡，沿高度折线选择对角线，防止拐角三角面跨过凹槽。 */
-export function createBermudaTerrainMesh() {
+export function createBermudaTerrainMesh({
+  heightAt = bermudaSeabedHeight,
+} = {}) {
   const positions = [],
     normals = [],
     uv = [],
@@ -17,10 +19,9 @@ export function createBermudaTerrainMesh() {
     const key = `${x}:${z}`;
     if (vertices.has(key)) return vertices.get(key);
     const id = positions.length / 3;
-    positions.push(x, bermudaSeabedHeight(x, z), z);
-    const nx =
-        bermudaSeabedHeight(x - 0.05, z) - bermudaSeabedHeight(x + 0.05, z),
-      nz = bermudaSeabedHeight(x, z - 0.05) - bermudaSeabedHeight(x, z + 0.05),
+    positions.push(x, heightAt(x, z), z);
+    const nx = heightAt(x - 0.05, z) - heightAt(x + 0.05, z),
+      nz = heightAt(x, z - 0.05) - heightAt(x, z + 0.05),
       l = Math.hypot(nx, 0.1, nz);
     normals.push(nx / l, 0.1 / l, nz / l);
     uv.push((x + 340) / 680, (z + 1230) / 1450);
@@ -57,7 +58,7 @@ export function createBermudaTerrainMesh() {
             b = vertex(x0 + step, z0),
             c = vertex(x0, z0 + step),
             d = vertex(x0 + step, z0 + step);
-          const center = bermudaSeabedHeight(x0 + step / 2, z0 + step / 2);
+          const center = heightAt(x0 + step / 2, z0 + step / 2);
           const ad = Math.abs(
               (positions[a * 3 + 1] + positions[d * 3 + 1]) / 2 - center,
             ),
@@ -105,15 +106,15 @@ export function createBermudaTerrainMesh() {
         const x = triangle.reduce((n, p, j) => n + p[0] * weights[j], 0),
           z = triangle.reduce((n, p, j) => n + p[1] * weights[j], 0),
           y = triangle.reduce((n, p, j) => n + p[2] * weights[j], 0);
-        result = Math.max(result, Math.abs(y - bermudaSeabedHeight(x, z)));
+        result = Math.max(result, Math.abs(y - heightAt(x, z)));
       }
     return result;
   }
   function cell(x, z, w, h) {
-    const a = [x, z, bermudaSeabedHeight(x, z)],
-      b = [x + w, z, bermudaSeabedHeight(x + w, z)],
-      c = [x, z + h, bermudaSeabedHeight(x, z + h)],
-      d = [x + w, z + h, bermudaSeabedHeight(x + w, z + h)];
+    const a = [x, z, heightAt(x, z)],
+      b = [x + w, z, heightAt(x + w, z)],
+      c = [x, z + h, heightAt(x, z + h)],
+      d = [x + w, z + h, heightAt(x + w, z + h)];
     const ad = error([
         [a, c, d],
         [a, d, b],

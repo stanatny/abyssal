@@ -10,8 +10,9 @@ import { bermudaSeabedHeight as heightAt } from "../src/bermuda_terrain.js";
 import { isPositionBlocked } from "../src/collision.js";
 
 const options = { heightAt };
-test("Bermuda natural-art replacement preserves non-geology/non-vent contacts and old population points", () => {
+test("Bermuda natural-art replacement preserves non-geology/non-vent contacts and old population points", (t) => {
   const b = createBermudaBiomes(new THREE.Group(), options);
+  t.after(() => b.dispose());
   const signature = JSON.stringify(
     b.colliders.filter(
       (c) => !/^(vent_|reef_arch_|trench_arch_|bermuda_spire_)/.test(c.id),
@@ -33,11 +34,16 @@ test("Bermuda natural-art replacement preserves non-geology/non-vent contacts an
   b.dispose();
 });
 
-test("Reused reef leases survive independent Bermuda nursery/deep and Hawaii ownership", () => {
+test("Reused reef leases survive independent Bermuda nursery/deep and Hawaii ownership", (t) => {
   const parent = new THREE.Group(),
     hawaii = acquireHawaiiReefAsset("reef_branch"),
     a = createBermudaColonies(parent, options),
     n = createBermudaColonies(parent, { ...options, nursery: true });
+  t.after(() => {
+    a.dispose();
+    n.dispose();
+    hawaii.release();
+  });
   assert.equal(n.placements.reef_branch.length, 64);
   assert.equal(a.assets[0].geometry, hawaii.geometry);
   assert.equal(n.assets[0].geometry, hawaii.geometry);
@@ -52,10 +58,14 @@ test("Reused reef leases survive independent Bermuda nursery/deep and Hawaii own
   assert.equal(parent.children.length, 0);
 });
 
-test("Reef detail transitions retain every transform, use hysteresis, and do not affect another instance", () => {
+test("Reef detail transitions retain every transform, use hysteresis, and do not affect another instance", (t) => {
   const a = createBermudaColonies(new THREE.Group(), options),
     b = createBermudaColonies(new THREE.Group(), options),
     point = new THREE.Vector3().setFromMatrixPosition(a.batches[0].matrices[0]);
+  t.after(() => {
+    a.dispose();
+    b.dispose();
+  });
   a.update(0, point);
   assert.equal(a.batches[0].close[0], 1);
   assert.equal(b.batches[0].close[0], 0);
@@ -81,11 +91,12 @@ test("Reef detail transitions retain every transform, use hysteresis, and do not
   b.dispose();
 });
 
-test("All mineral chimney surfaces have fitted blocking bands and complete seabed support", () => {
+test("All mineral chimney surfaces have fitted blocking bands and complete seabed support", (t) => {
   const a = createBermudaVents(new THREE.Group(), options),
     p = a.asset.geometry.attributes.position,
     m = new THREE.Matrix4(),
     v = new THREE.Vector3();
+  t.after(() => a.dispose());
   assert.ok(a.asset.geometry.index.count / 3 < 6000);
   assert.equal(a.asset.material.transparent, false);
   for (let j = 0; j < 12; j++) {
