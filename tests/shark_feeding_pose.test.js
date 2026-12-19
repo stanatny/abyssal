@@ -8,6 +8,7 @@ import { createCreature } from "../src/creatures.js";
 import { createZombieMinion } from "../src/zombie_minion.js";
 import { createPlayer } from "../src/simulation.js";
 import { isMechanicalAirAim } from "../src/mechanical_aim_direction.js";
+import { frameBermudaWreckPass } from "../src/bermuda_wreck_framing.js";
 
 const kinds = ["mechanical_shark", "zombie_shark"];
 const bodyOf = (root) =>
@@ -148,12 +149,15 @@ function rearFollowCamera(kind) {
       "isMechanicalAirAim",
       "floorAt",
       "shortenCamera",
+      "ocean",
+      "reducedMotionQuery",
+      "frameBermudaWreckPass",
       source.slice(node.start, node.end) + "\nreturn followCameraPose();",
     ),
     pose = readPose(
       THREE,
       THREE.MathUtils.clamp,
-      { length: 8 },
+      { length: 8, characterId: kind },
       new THREE.Vector3(),
       new THREE.Vector3(0, 0, -1),
       { matches: false },
@@ -172,6 +176,9 @@ function rearFollowCamera(kind) {
       isMechanicalAirAim,
       () => -1000,
       () => {},
+      {},
+      { matches: false },
+      frameBermudaWreckPass,
     );
   camera.position.copy(pose.position);
   camera.lookAt(pose.target);

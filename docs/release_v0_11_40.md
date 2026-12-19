@@ -17,3 +17,7 @@ Publication uses the existing [Pages workflow](https://github.com/stanatny/abyss
 - [Storm water, shared guardian and pickup review](bermuda_spectacle_20261218.md)
 
 The local shelf recording uses a staged 6 m orca, fixed 30 Hz gameplay frames and an offline render of the game's mixer at the recorded event times. Earlier synthetic trajectory tests and that recording retain their documented limits. Phone performance, speaker response and a complete unassisted expedition remain unverified.
+
+## Release regression check
+
+The initial complete local run records 3,872 passes, one failure and one existing Bermuda lava TODO. The failed rear-camera feeding test evaluates the actual camera function in an isolated fixture. The newer giant framing dependencies were absent from that fixture. Supply an empty open-water ocean, the reduced-motion setting and the real framing helper. Keep the original requirement for at least eight additional visible head pixels during feeding. This correction changes the test fixture only. Runtime inputs and the reviewed build remain identical. The first failed log is retained in the local release evidence.
