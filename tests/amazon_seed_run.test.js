@@ -15,6 +15,7 @@ import {
   amazonSurfaceHeight,
 } from "../src/amazon_config.js";
 import { t } from "../src/i18n.js";
+import { amazonSeedHudPresentation } from "../src/amazon_seed_hud.js";
 import {
   seedRiverBearing,
   seedRegionRiverDistance,
@@ -182,6 +183,47 @@ function reachEddy(values) {
   position.copy(run.target);
   return fixture;
 }
+
+test("all four second-bed approaches guide the swimmer up and around the bend before giving depth", () => {
+  for (const bank of [0.1, 0.9])
+    for (const layout of [0.1, 0.9]) {
+      const { run, position, step } = reachEddy([bank, layout, 0.1]);
+      const [first, final] = run.state.beds;
+      const centre = (z) =>
+        amazonChannels(z).find((c) => c.side === run.state.destinationSide)
+          .center;
+      position.copy(first);
+      const view = (locale = "zh-CN") =>
+        amazonSeedHudPresentation(run, position, AMAZON_WORLD, locale);
+      assert.equal(run.target, final);
+      assert.equal(view().instruction, run.hint(position));
+      assert.equal(view().instruction, run.bendHint(position));
+      assert.match(view().instruction, /先上浮到河心，过弯再下潜/);
+      assert.match(view("en").instruction, /Rise to midstream/);
+      assert.doesNotMatch(view().distance, /目标深度/);
+      assert.equal(view().depth, "");
+      position.set(centre(first.z), -28, first.z);
+      assert.match(view().instruction, /沿河心过弯/);
+      assert.match(view("en").instruction, /Stay midstream/);
+      assert.equal(view().timing.visible, false);
+      position.set(centre(final.z), -28, final.z);
+      assert.equal(run.bendHint(position), "");
+      assert.match(view().distance, /目标深度/);
+      assert.match(view().depth, /下方/);
+      assert.equal(view().arrived, false);
+      position.copy(final);
+      step(0.05);
+      assert.equal(view().arrived, true);
+      assert.equal(view().timing.ready, false);
+      assert.equal(run.target, final);
+      position.copy(first);
+      run.dropOnHit(position);
+      assert.equal(run.bendHint(position), "");
+      assert.equal(view().step, "lost");
+      run.reset();
+      assert.equal(run.bendHint(position), "");
+    }
+});
 
 test("the eddy keeps the seed on early or mistimed release and accepts exactly one release in a displayed lull", () => {
   for (const bank of [0.1, 0.9])

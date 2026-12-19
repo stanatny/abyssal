@@ -111,13 +111,7 @@ export function createBermudaOcean(parent, options = {}) {
     heightAt: bermudaSeabedHeight,
     titan,
     onStart() {
-      // 复用有限水流拟音，不改变探索/战斗音乐的真实触发。
-      options.audio?.bossAbility("leviathan", "water", {
-        owner: wreckPass,
-        distance: 100,
-        duration: 4,
-        strength: 0.45,
-      });
+      options.audio?.bermudaPass?.(wreckPass);
     },
   });
   const wreckLight = createWreckLight(root, wreckPass, keep);
@@ -350,7 +344,7 @@ export function createBermudaOcean(parent, options = {}) {
       });
     },
     reset() {
-      options.audio?.stopBossAbility(wreckPass);
+      options.audio?.stopBermudaPass?.(wreckPass);
       wreckPass.reset();
       weather.reset();
       lairPursuer.reset();
@@ -361,7 +355,7 @@ export function createBermudaOcean(parent, options = {}) {
     dispose() {
       if (disposed) return;
       disposed = true;
-      options.audio?.stopBossAbility(wreckPass);
+      options.audio?.stopBermudaPass?.(wreckPass);
       wreckLight?.dispose();
       wreckPass.dispose();
       lairPursuer.reset();

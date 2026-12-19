@@ -432,3 +432,32 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+
+/* 过弯提示与窄幅英文地名借用海图原有两行，保证箭头和高差可读。 */
+.minimap[data-route-caption="site"] .minimap-caption {
+  container-type: inline-size;
+}
+.minimap[data-route-caption="bend"]:not([data-boundary="true"])
+  .minimap-home-label {
+  display: none;
+}
+.minimap[data-route-caption="bend"]:not([data-boundary="true"])
+  .minimap-depth-label {
+  grid-row: 1 / 3;
+  align-self: center;
+  white-space: normal;
+  text-wrap: balance;
+}
+@container (max-width: 115px) {
+  .minimap[data-route-caption="site"]:not([data-boundary="true"])
+    .minimap-home-label {
+    display: none;
+  }
+  .minimap[data-route-caption="site"]:not([data-boundary="true"])
+    .minimap-depth-label {
+    grid-row: 1 / 3;
+    align-self: center;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}

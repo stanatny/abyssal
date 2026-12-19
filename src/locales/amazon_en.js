@@ -186,8 +186,8 @@ export const AMAZON_EN = Object.freeze({
   "收集落果 · 在两处泥床播种": "Gather fallen fruit and seed two silt beds",
   "洪水漫进亚马逊森林时，吃果实的鱼会把种子带往别处，种子可在退水后发芽。在游戏中，嫩苗出现表示播种成功。每次远征，东岸或西岸的一处果树会结果。跟随雷达果实标记，在水面下接住漂来的红果；错过一批可以等下一批。":
     "Fruit-eating fish disperse seeds through the flooded Amazon forest. Seeds can germinate after the water recedes. Here, a seedling marks a successful planting. On each expedition, fruit ripens on the east or west bank. Follow the fruit marker and catch the drifting red cluster underwater. If you miss it, another batch will fall.",
-  "一簇红果有两粒种子，携带数量会持续显示。小地图上的固定标记表示当前目的地，并显示水平距离和目标深度；它不是穿过林岛的直线路线。沿河道绕过林岛，前往远处对岸的播种区，再下潜到目标深度。第一处对准积叶进水口按冲刺，冲开后到泥床按住缓游播种。随后继续沿河道，把最后一粒带到第二处回流泥床。到达后按住缓游稳住种子，绿色水纹亮起时松开缓游，嫩苗长出才算完成。太早松手仍保留种子，可以重试。运送或播种时受击，未播种的种子会掉落；先按小地图的掉落标记游回拾取，再继续运送。用空格冲刺、K缓游，或用屏幕上的同名按钮。成长至30米、播种两处并击败四位领主可完成亚马逊远征。":
-    "One fruit cluster contains two seeds, and your carried count stays on screen. The fixed radar marker shows the current destination, horizontal range and target depth; it is not a straight path through the island. Follow the river around the island to the distant opposite bank, then dive to the marked depth. At the first inlet, sprint through the leaf jam, then hold Slow over the exposed bed. Carry the remaining seed along the river to the second, eddy bed. Hold Slow to steady it, then release when the ring turns green; the seedling confirms success. An early release keeps the seed for another attempt. Hits drop all unplanted seeds. Recover them at the lost-seed marker before continuing. Use Space for Sprint and K for Slow, or the matching on-screen buttons. Reach 30 m, sow both beds and defeat all four lords to finish the Amazon expedition.",
+  "一簇红果有两粒种子，携带数量会持续显示。跟随小地图的固定标记，沿河道绕行，靠近泥床时再按提示调整深度。绕过林岛，前往对岸的播种区。第一处对准积叶进水口按冲刺，冲开后到泥床按住缓游播种。第一粒播下后，先上浮到河心，过弯再下潜到第二处回流泥床。到达后按住缓游稳住种子，绿色水纹亮起时松开缓游，嫩苗长出才算完成。太早松手仍保留种子，可以重试。运送或播种时受击，未播种的种子会掉落；先按小地图的掉落标记游回拾取，再继续运送。用空格冲刺、K缓游，或用屏幕上的同名按钮。成长至30米、播种两处并击败四位领主可完成亚马逊远征。":
+    "One fruit cluster contains two seeds, and your carried count stays on screen. Follow the fixed radar marker around the island to the far bank. Match the indicated depth near each bed. At the first inlet, sprint through the leaf jam, then hold Slow over the exposed bed. After sowing the first seed, rise to midstream and follow the bend before diving to the eddy bed. Hold Slow to steady it, then release when the ring turns green; the seedling confirms success. An early release keeps the seed for another attempt. Hits drop all unplanted seeds. Recover them at the lost-seed marker before continuing. Use Space for Sprint and K for Slow, or the matching on-screen buttons. Reach 30 m, sow both beds and defeat all four lords to finish the Amazon expedition.",
   "成长至30米，击败四位河道主宰，并把落果种子播到两处泥床。":
     "Reach 30 m, defeat four river lords and sow seeds in both silt beds.",
   "四位河道领主已被征服，两处泥床已播种，亚马逊远征完成。":
@@ -293,8 +293,8 @@ export const AMAZON_EN = Object.freeze({
   终点泥床: "Final seed bed",
   "泥床 {0} · 已播种": "Bed {0} · Sown",
   "泥床 {0} · 待播种": "Bed {0} · Not sown",
-  "第一处播种成功 1/2 · 前往②回流泥床，运送最后一粒":
-    "First bed sown 1/2 · Carry the last seed to ② Eddy bed",
+  "第一处播种成功 1/2 · 先上浮到河心，过弯再下潜":
+    "First bed sown 1/2 · Rise to midstream. Dive past the bend.",
   "播种任务完成 2/2 · 继续成长至30米，并击败四位领主":
     "Seed run complete 2/2 · Reach 30m and defeat all four lords",
   "{0} · {1}m": "{0} · {1}m",

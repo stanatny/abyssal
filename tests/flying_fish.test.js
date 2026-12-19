@@ -71,6 +71,20 @@ function run(entity, context = water, dt = 1 / 60, duration = 10) {
   return { started, events, trace, now };
 }
 
+test("the nursery can defer the first launch without consuming a cooldown or interrupting flight", () => {
+  const fish = specimen(),
+    threat = hunter(fish),
+    hold = { ...water, allowLaunch: false };
+  assert.equal(stepFlyingFish(fish, 1 / 60, 1, threat, hold), false);
+  assert.ok(!fish.flightReadyAt);
+  assert.equal(
+    stepFlyingFish(fish, 1 / 60, 2, threat, { ...water, allowLaunch: true }),
+    true,
+  );
+  assert.equal(stepFlyingFish(fish, 1 / 60, 2.02, threat, hold), true);
+  assert.equal(fish.flight.phase, "runup");
+});
+
 test("a live pursuit accelerates underwater, breaches, glides and returns to a legal swimming layer", () => {
   const entity = specimen(),
     { started, events, trace } = run(entity);

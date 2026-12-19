@@ -309,30 +309,54 @@ export function createEuropaRescueEncounters({
     return true;
   }
   function snapshot() {
-    const slot = slots.find((s) => !["pending", "cleared"].includes(s.phase));
-    const visible = slot || [...ambient.values()][0];
+    // 征用集合还负责六秒退场动作。雷达和拦截提示只跟踪正在锁定或攻击的猎手。
+    const slot = slots.find(
+      (s) =>
+        selected.has(s.entity) &&
+        live(s.entity) &&
+        !["pending", "cleared"].includes(s.phase),
+    );
+    const threats = [];
+    let ambientCount = 0;
+    for (const entity of selected) {
+      const entry =
+        ambient.get(entity) || slots.find((s) => s.entity === entity);
+      if (!live(entity) || !["warning", "active"].includes(entry?.phase))
+        continue;
+      if (entry.index < 0) ambientCount++;
+      threats.push({
+        position: entity.mesh.position.clone(),
+        name: entity.species.label || entity.species.kind,
+        phase: entry.phase,
+        index: entry.index + 1,
+        warningRemaining:
+          entry.phase === "warning"
+            ? Math.max(0, R.warningSeconds - entry.timer)
+            : 0,
+      });
+    }
+    // 先显示已进入进攻状态的目标；其余按锁定余时排序，余时相同保留征用顺序。
+    if (threats.length > 1)
+      threats.sort((a, b) => a.warningRemaining - b.warningRemaining);
+    const visible = threats[0];
     return {
-      index: slot
-        ? slot.index + 1
-        : (slots.find((s) => s.phase === "pending")?.index ??
-            slots.length - 1) + 1,
+      index:
+        visible?.index ||
+        (slot
+          ? slot.index + 1
+          : (slots.find((s) => s.phase === "pending")?.index ??
+              slots.length - 1) + 1),
       total: slots.length,
       phase:
         visible?.phase ||
+        slot?.phase ||
         (slots.length && slots.every((s) => s.phase === "cleared")
           ? "cleared"
           : "pending"),
-      threatCount: selected.size,
-      ambientCount: ambient.size,
-      warningRemaining:
-        visible?.phase === "warning"
-          ? Math.max(0, R.warningSeconds - visible.timer)
-          : 0,
-      threats: [...selected].map((e) => ({
-        position: e.mesh.position.clone(),
-        name: e.species.label || e.species.kind,
-        phase: intent(e)?.phase,
-      })),
+      threatCount: threats.length,
+      ambientCount,
+      warningRemaining: visible?.warningRemaining ?? 0,
+      threats,
       cleared: slots.filter((s) => s.phase === "cleared").length,
     };
   }

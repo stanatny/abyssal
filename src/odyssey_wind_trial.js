@@ -19,7 +19,7 @@ import { odysseyText as t } from "./odyssey_species.js";
 const NAMES = {
   pillar_gate: t("石柱之门", "Pillar Gate"),
   reef_gate: t("浅礁之门", "Reef Gate"),
-  echo_gate: t("回声之门", "Echo Gate"),
+  echo_gate: t("回声风门", "Echo Gate"),
   vortex_gate: t("涡心之门", "Vortex Gate"),
 };
 const COPY = {
@@ -391,12 +391,15 @@ export function createWindTrialRuntime({ seed } = {}) {
       ]);
     },
     waypoints() {
+      const nearby = this.nearPuzzle?.state;
       return state.unlocked
         ? [
             {
               x: HOMEWARD_FINISH.center[0],
               y: HOMEWARD_FINISH.center[1],
               z: HOMEWARD_FINISH.center[2],
+              name: "归航拱门",
+              homeward: true,
               final: true,
               open: false,
             },
@@ -405,7 +408,10 @@ export function createWindTrialRuntime({ seed } = {}) {
             x: layouts[index].origin[0],
             y: layouts[index].origin[1],
             z: layouts[index].origin[2],
-            mechanism: true,
+            name: g.name,
+            windGate: true,
+            ready: state.gates[g.id].defeated,
+            nearby: nearby === state.gates[g.id],
             open: state.gates[g.id].solved,
           }));
     },

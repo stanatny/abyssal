@@ -119,3 +119,21 @@ function freezeRecord(value) {
     if (child && typeof child === "object") freezeRecord(child);
   return Object.freeze(value);
 }
+export const HAWAII_LAGOON_ARCH = Object.freeze({
+  x: -3,
+  z: 9,
+  radius: 15,
+  tube: 3.3,
+  angle: -0.12,
+});
+
+// 第一群沙丁鱼从右侧浅滩斜向拱门入口，随后回到原栖息点。只改游动目标，
+// 不搬动鱼体，仍由正常的觅食、避障和受惊逃逸逻辑决定实际位置。
+export function guideLagoonSchool(target, time) {
+  if (time <= 0 || time >= 26) return;
+  const t = Math.min(1, time / 7, (26 - time) / 12);
+  const blend = t * t * (3 - 2 * t);
+  target.x += (HAWAII_LAGOON_ARCH.x - target.x) * blend;
+  target.y += (-23 - target.y) * blend;
+  target.z += (HAWAII_LAGOON_ARCH.z + 7 - target.z) * blend;
+}

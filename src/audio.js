@@ -16,6 +16,7 @@ import { HumanVoiceBank } from "./human_voice_assets.js";
 import { createFeedingSound } from "./feeding_audio.js";
 import { createWaterAmbience } from "./water_ambience.js";
 import { AtlantisMusic, ATLANTIS_SCORE } from "./music_atlantis.js";
+import { BermudaPassAudio } from "./bermuda_pass_audio.js";
 import { BermudaTitanSnoreAudio } from "./bermuda_titan_snore_audio.js";
 import { BermudaTitanAwakenAudio } from "./bermuda_titan_awaken_audio.js";
 
@@ -48,6 +49,7 @@ export class OceanAudio {
     this.mapinguariSounds = new MapinguariSoundBank();
     this.titanAwakenAudio = titanAwakenAudio;
     this.titanSnoreAudio = new BermudaTitanSnoreAudio();
+    this.passAudio = new BermudaPassAudio();
     this.zombieSoundState = "idle";
     this.zombieSoundPreparation = null;
     this.zombieBuffers = new Map();
@@ -118,6 +120,7 @@ export class OceanAudio {
     void this.prepareZombieSounds();
     void this.preparePlayerActionSounds();
     void this.prepareTitanAwakenSound();
+    if (this.regionId === "bermuda") this.passAudio.prepare(this.context);
     if (this.regionId === "amazon")
       void this.mapinguariSounds.prepare(this.context);
     void this.recordedMusic.setRegion(this.regionId);
@@ -185,7 +188,10 @@ export class OceanAudio {
     this.replaceMusicRoom(now);
     this.nextStep = now + 0.14;
     if (next === "atlantis") this.ensureAtlantisMusic().reset(now);
-    if (next === "bermuda") this.ensureBermudaMusic().reset(now);
+    if (next === "bermuda") {
+      this.ensureBermudaMusic().reset(now);
+      this.passAudio.prepare(this.context);
+    }
     if (next === "mariana") this.ensureMarianaMusic().reset(now);
     if (next === "europa") this.ensureEuropaMusic().reset(now);
     if (next === "penglai") this.ensurePenglaiMusic().reset(now);
@@ -221,8 +227,18 @@ export class OceanAudio {
   /** 真实拿宝边沿触发一次；苏醒不是第五个领主，也不改变战斗配乐资格。 */
   titanAwaken() {
     if (this.regionId !== "bermuda") return false;
+    this.stopBermudaPass();
     this.titanSnoreAudio.stop();
     return this.titanAwakenAudio.play(this);
+  }
+
+  /** 远景巨兽只在现身时呼唤一次，不触发追击或领主配乐。 */
+  bermudaPass(owner) {
+    return this.regionId === "bermuda" && this.passAudio.play(this, owner);
+  }
+
+  stopBermudaPass(owner) {
+    this.passAudio.stop(owner);
   }
 
   titanSnore(strength = 1) {
@@ -254,6 +270,7 @@ export class OceanAudio {
     return this.questPreparation;
   }
   stopQuestSounds() {
+    this.stopBermudaPass();
     this.titanSnoreAudio.stop();
     for (const voice of this.questVoices) {
       try {
@@ -1632,6 +1649,7 @@ export class OceanAudio {
 
   /** victory 播放温暖而舒展的终局和声；无参数，无返回值。 */
   victory() {
+    this.stopBermudaPass();
     if (!this.effectReady("victory", 2)) return;
     const at = this.context.currentTime + 0.025;
     [62, 66, 69, 74, 78, 81].forEach((pitch, index) => {

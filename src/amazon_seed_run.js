@@ -19,6 +19,8 @@ export const SEED_RUN_RULES = Object.freeze({
   plugRadius: 10,
   slowSeconds: 0.7,
   eddyRadius: 22,
+  eddyApproach: 66,
+  bendDepth: 40,
   steadySeconds: 0.45,
   pulseSeconds: 4,
   calmStart: 1.65,
@@ -42,7 +44,7 @@ export const SEED_RUN_GUIDE = Object.freeze({
   effect: "收集落果 · 在两处泥床播种",
   text: "洪水漫进亚马逊森林时，吃果实的鱼会把种子带往别处，种子可在退水后发芽。在游戏中，嫩苗出现表示播种成功。每次远征，东岸或西岸的一处果树会结果。跟随雷达果实标记，在水面下接住漂来的红果；错过一批可以等下一批。",
   counter:
-    "一簇红果有两粒种子，携带数量会持续显示。小地图上的固定标记表示当前目的地，并显示水平距离和目标深度；它不是穿过林岛的直线路线。沿河道绕过林岛，前往远处对岸的播种区，再下潜到目标深度。第一处对准积叶进水口按冲刺，冲开后到泥床按住缓游播种。随后继续沿河道，把最后一粒带到第二处回流泥床。到达后按住缓游稳住种子，绿色水纹亮起时松开缓游，嫩苗长出才算完成。太早松手仍保留种子，可以重试。运送或播种时受击，未播种的种子会掉落；先按小地图的掉落标记游回拾取，再继续运送。用空格冲刺、K缓游，或用屏幕上的同名按钮。成长至30米、播种两处并击败四位领主可完成亚马逊远征。",
+    "一簇红果有两粒种子，携带数量会持续显示。跟随小地图的固定标记，沿河道绕行，靠近泥床时再按提示调整深度。绕过林岛，前往对岸的播种区。第一处对准积叶进水口按冲刺，冲开后到泥床按住缓游播种。第一粒播下后，先上浮到河心，过弯再下潜到第二处回流泥床。到达后按住缓游稳住种子，绿色水纹亮起时松开缓游，嫩苗长出才算完成。太早松手仍保留种子，可以重试。运送或播种时受击，未播种的种子会掉落；先按小地图的掉落标记游回拾取，再继续运送。用空格冲刺、K缓游，或用屏幕上的同名按钮。成长至30米、播种两处并击败四位领主可完成亚马逊远征。",
 });
 
 // 四条路线的落果水面、漂流带和播种水层按成年体长、八个朝向与实际河岸碰撞挑选。
@@ -429,6 +431,28 @@ export function createAmazonSeedRun(random = Math.random) {
       return close ? "missed" : undefined;
     }
   }
+  // 终点在河心外约 56–61 米。离第二床还远时先引导走河心上层，避免向泥脊下潜。
+  function crossingBend(position) {
+    if (
+      state?.phase !== "plant" ||
+      !state.plugCleared ||
+      state.planted !== 1 ||
+      nearBed ||
+      !position
+    )
+      return false;
+    const bed = state.beds[1];
+    return (
+      (position.x - bed.x) ** 2 + (position.z - bed.z) ** 2 >
+      rules.eddyApproach ** 2
+    );
+  }
+  function bendHint(position) {
+    if (!crossingBend(position)) return "";
+    return position.y < -rules.bendDepth
+      ? "先上浮到河心，过弯再下潜"
+      : "沿河心过弯，靠近②再下潜";
+  }
   function hint(position) {
     if (!state || state.phase === "complete") return "";
     if (state.phase === "dropped") return "种子掉落 · 跟随雷达，游近种子拾回";
@@ -450,7 +474,11 @@ export function createAmazonSeedRun(random = Math.random) {
           ? "位于第一处泥床 · 按住缓游（K）播种"
           : "前往第一处泥床 · 沿河道游近，再调整到目标深度";
       }
-      if (!nearBed) return "携带最后一粒 · 沿河道前往终点，再调整到目标深度";
+      if (!nearBed)
+        return (
+          bendHint(position) ||
+          "携带最后一粒 · 沿河道前往终点，再调整到目标深度"
+        );
       if (state.hold > 0) {
         if (state.hold < rules.steadySeconds)
           return "稳住最后一粒 · 继续按住缓游（K）";
@@ -474,6 +502,7 @@ export function createAmazonSeedRun(random = Math.random) {
     dropOnHit,
     step,
     hint,
+    bendHint,
     get state() {
       return state;
     },

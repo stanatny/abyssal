@@ -15,10 +15,11 @@ import { WORLD } from "./world_config.js";
 import { createBeachEnvironment, islandHeight } from "./beach_environment.js";
 import { createOceanExtra, LANDMARK_CLEARINGS } from "./ocean_extra.js";
 import { createHawaiiSeabedLife } from "./hawaii_seabed_life.js";
+import { HAWAII_LAGOON_ARCH } from "./hawaii_ecology.js";
 import { preserveSeabedArea, seabedRelief } from "./seabed_relief.js";
 
 const HAWAII_ARCHES = [
-  { x: -3, z: 9, radius: 15, tube: 3.3, angle: -0.12 },
+  HAWAII_LAGOON_ARCH,
   { x: 31, z: -104, radius: 19, tube: 4, angle: 0.37 },
   { x: -39, z: -226, radius: 23, tube: 5, angle: -0.3 },
   { x: 93, z: -445, radius: 28, tube: 5, angle: 0.27 },

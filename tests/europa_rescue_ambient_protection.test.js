@@ -13,6 +13,8 @@ import {
 } from "../src/europa_rescue_encounters.js";
 import { selectEuropaEscortHunters } from "../src/europa_rescue_escort.js";
 import { createEuropaOcean } from "../src/europa_ocean.js";
+import { europaRescueNavigationPresentation } from "../src/europa_rescue_navigation.js";
+import { setLanguage } from "../src/i18n.js";
 
 const forward = new THREE.Vector3(1, 0, 0);
 const species = getRegionSpecies("europa");
@@ -163,10 +165,27 @@ test("actual decoded-core frontal sprint contact repels an ambient hunter for si
   assert.equal(director.repel(actor), true);
   assert.equal(director.intent(actor).phase, "repelled");
   assert.equal(director.intent(actor).canAttack, false);
+  assert.equal(director.snapshot().threatCount, 0);
+  assert.equal(director.snapshot().ambientCount, 0);
+  assert.deepEqual(director.snapshot().threats, []);
   assert.ok(director.intent(actor).target.distanceTo(actor.mesh.position) > 20);
   assert.deepEqual(pose(actor), before);
   director.step(5.99, options);
   assert.equal(director.selected.has(actor), true);
+  const encounter = director.snapshot();
+  assert.equal(encounter.threatCount, 0);
+  assert.equal(encounter.ambientCount, 0);
+  const view = europaRescueNavigationPresentation(
+    {
+      active: true,
+      stage: "evacuating",
+      target: options.capsule.position,
+      encounter,
+    },
+    { position: actor.mesh.position, forward },
+  );
+  assert.doesNotMatch(view.action, /冲刺|Sprint/);
+  assert.doesNotMatch(view.encounterText, /周边|incoming|锁定/i);
   director.step(0.02, options);
   assert.equal(director.intent(actor), null);
   assert.equal(director.snapshot().ambientCount, 0);
@@ -186,6 +205,55 @@ test("actual decoded-core frontal sprint contact repels an ambient hunter for si
     true,
     "A new rescue may recruit the same living resident",
   );
+});
+
+test("Two live bearings stay separate from route guidance and a repelled hunter drops out immediately", () => {
+  const actor = resident("rift_reaver", 0),
+    second = resident("rift_reaver", 1),
+    { director, options } = setup(actor);
+  const origin = options.capsule.position;
+  actor.mesh.position.copy(origin).add(new THREE.Vector3(0, 10, -20));
+  second.mesh.position.copy(origin).add(new THREE.Vector3(0, -10, 20));
+  options.entities.push(second);
+  director.registerAmbient([second]);
+  const navigation = (heading = forward) =>
+    europaRescueNavigationPresentation(
+      {
+        active: true,
+        stage: "evacuating",
+        target: origin.clone().addScaledVector(forward, 35),
+        encounter: director.snapshot(),
+      },
+      { position: origin, forward: heading },
+    );
+  assert.equal(director.snapshot().threatCount, 2);
+  try {
+    setLanguage("zh-CN");
+    const both = navigation();
+    assert.equal(both.arrow, "↑");
+    assert.match(both.encounterText, /左侧 \/ 上方.*锁定剩余 3秒/);
+    assert.match(both.encounterText, /右侧 \/ 下方.*锁定剩余 3秒/);
+    assert.equal(director.repel(actor), true);
+    assert.equal(director.snapshot().threatCount, 1);
+    assert.equal(director.snapshot().phase, "warning");
+    assert.equal(director.snapshot().ambientCount, 1);
+    assert.equal(director.snapshot().threats.length, 1);
+    const remaining = navigation();
+    assert.doesNotMatch(remaining.encounterText, /左侧|驱退/);
+    assert.match(remaining.encounterText, /右侧 \/ 下方/);
+    assert.match(remaining.action, /按住冲刺/);
+    setLanguage("en");
+    const rotated = navigation(forward.clone().negate());
+    assert.match(rotated.encounterText, /Left \/ Below.*Lock in 3s/);
+    assert.doesNotMatch(rotated.encounterText, /[\u3400-\u9fff]/u);
+    assert.equal(director.repel(second), true);
+    assert.equal(director.selected.size, 2);
+    assert.equal(director.snapshot().threatCount, 0);
+    assert.equal(navigation().encounterText, "");
+    assert.doesNotMatch(navigation().action, /Sprint/);
+  } finally {
+    setLanguage("zh-CN");
+  }
 });
 
 test("an already committed natural windup or charge is not cancelled by ambient recruitment", () => {
@@ -367,6 +435,29 @@ test("public rescue admits an ambient bite only after warning and a real active 
       80,
       "Shared protection must prevent same-frame repeated loss",
     );
+    // 单独验证导航读取与前端扫掠的同帧衔接。真实运动下的冲刺接触由上面的测试覆盖。
+    const markers = () =>
+      rescue.navigation(hero).markers.filter((m) => m.role === "ambush");
+    assert.equal(markers().length, 1);
+    const center = actor.mesh.position;
+    assert.ok(
+      rescue.intercept(actor, {
+        sprinting: true,
+        speed: 32,
+        playerLength: 25,
+        forward,
+        playerPosition: center.clone().addScaledVector(forward, -16),
+        noseStart: center.clone().addScaledVector(forward, -32),
+        noseEnd: center,
+        predatorPrevious: center,
+        predatorPosition: center,
+        blocked,
+      }),
+    );
+    assert.equal(rescue.intent(actor).phase, "repelled");
+    assert.equal(markers().length, 0);
+    assert.equal(rescue.navigation(hero).encounter.threatCount, 0);
+    assert.equal(rescue.state.integrity, 80);
     player.dead = true;
     frame(hero, [actor]);
     assert.equal(rescue.intent(actor), null);

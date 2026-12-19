@@ -1,3 +1,4 @@
+import { SHELF_PASS } from "./bermuda_shelf_pass.js";
 import { BERMUDA_WRECK } from "./bermuda_sites.js";
 import { BERMUDA_WORLD } from "./bermuda_config.js";
 
@@ -40,9 +41,10 @@ export function canTriggerBermudaWreckPass(position, previous, forward) {
   );
 }
 
-/** 水平曲线前段横穿视野，后段向深水退去；不依赖游戏碰撞或导航。 */
+/** 前段横穿视野，外礁路线出弯后沿末端切线向巢穴下潜；不依赖游戏碰撞或导航。 */
 export function sampleBermudaWreckPass(plan, phase, sample = {}) {
-  const u = clamp(phase, 0, 1),
+  const t = clamp(phase, 0, 1) / (plan.shelf ? SHELF_PASS.turn : 1),
+    u = Math.min(1, t),
     v = 1 - u,
     p = (sample.position ??= [0, 0, 0]),
     d = (sample.direction ??= [0, 0, 0]),
@@ -58,6 +60,7 @@ export function sampleBermudaWreckPass(plan, phase, sample = {}) {
       6 * v * u * (points[2][axis] - points[1][axis]) +
       3 * u * u * (points[3][axis] - points[2][axis]);
   }
+  if (t > 1) for (let i = 0; i < 3; i++) p[i] += (t - 1) * d[i];
   const size = Math.hypot(...d) || 1;
   for (let axis = 0; axis < 3; axis++) d[axis] /= size;
   return sample;
@@ -72,12 +75,18 @@ export function bermudaWreckPassClear(plan, heightAt) {
     sampleBermudaWreckPass(plan, step / 48, sample);
     const [x, y, z] = sample.position,
       [dx, , dz] = sample.direction;
-    if (y + r.halfHeight >= BERMUDA_WORLD.surfaceY - 10) return false;
+    const rise = Math.abs(sample.direction[1]) * r.halfLength;
+    if (y + r.halfHeight + rise >= BERMUDA_WORLD.surfaceY - 10) return false;
     for (let along = -1; along <= 1.001; along += 0.125)
       for (let side = -1; side <= 1.001; side += 0.5) {
         const px = x + dx * along * r.halfLength - dz * side * r.halfWidth,
           pz = z + dz * along * r.halfLength + dx * side * r.halfWidth,
-          bottom = y - r.halfHeight;
+          bottom = y - r.halfHeight - rise;
+        if (
+          plan.shelf &&
+          (pz < BERMUDA_WORLD.minZ + 5 || pz > BERMUDA_WORLD.maxZ - 5)
+        )
+          return false;
         if (px < BERMUDA_WORLD.minX + 5 || px > BERMUDA_WORLD.maxX - 5)
           return false;
         const floor = heightAt(px, pz);

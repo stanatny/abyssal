@@ -114,8 +114,8 @@ export const MARIANA_EN = Object.freeze({
   "2600、4000、5500与8600米关卡": "Gates at 2,600, 4,000, 5,500 and 8,600m",
   "本海域从15米起步。四位深渊领主依次解锁下降通道。达到25米后，从侧面完成三次独立咬击；击败守卫会永久开启本局的压力帘，可沿原路返航。达到30米、突破全部四关并抵达最深处秘境才能在本海域获胜。":
     "Start this expedition at 15m. Four Abyss Lords unlock the descent in order. At 25m, land three separate flank bites to defeat each guardian and open its seal for the rest of the expedition. Retreat remains possible. To win here, reach 30m, clear all four gates and arrive at the deepest refuge.",
-  "首关前沿岩壁寻找11～20米的猎物，长到25米后在首层深水挑战海德拉，再依次挑战克拉肯、格兰玛雅和利维坦。雷达首先指向海德拉并提示上浮或下潜距离，之后标记下降通道。预留战斗补给。":
-    "Seek 11–20m prey along the upper walls. At 25m, defeat Hydra in the first deep canyon, then face Kraken, Gran Maja and Leviathan in order. Radar first marks Hydra with an ascent or descent hint, then the descent passages. Reserve food for combat.",
+  "首关前沿岩壁寻找11～20米的猎物，长到25米后在首层深水挑战海德拉，再依次挑战克拉肯、格兰玛雅和利维坦。雷达先指向海德拉。每次开门后，顺着洞缘的微光下潜，穿过岩层后雷达才会切到下一个目标。预留战斗补给。":
+    "Seek 11–20m prey along the upper walls. At 25m, defeat Hydra in the first deep canyon, then face Kraken, Gran Maja and Leviathan in order. Radar points to Hydra first. When a seal opens, follow the glow along the rim and dive through the shelf. Radar then switches to the next target. Reserve food for combat.",
   万米秘境: "The deepest refuge",
   海盗藏宝地: "The Captain’s Hoard",
   探索彩蛋: "Hidden discovery",

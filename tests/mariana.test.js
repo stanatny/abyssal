@@ -210,6 +210,85 @@ test("Four ordered guardians persist independently and victory requires the deep
   applyNutrition(standard, { nutrition: 1, growth: 0.1 });
   assert.equal(standard.won, true);
 });
+test("Radar stays on the opened lip until clear, including the last descent and a return through older openings", () => {
+  ocean.reset();
+  const player = { length: 30, bossesDefeated: 4 },
+    bosses = [],
+    at = (gate, below) =>
+      ocean.updateProgress(
+        player,
+        { x: gate.x, y: -gate.depth - below, z: gate.z },
+        bosses,
+        () => {},
+      );
+  assert.equal(ocean.progress.passage, null);
+  for (const [i, gate] of G.entries()) {
+    bosses.push({ id: gate.id, enabled: true, state: { defeated: true } });
+    for (const below of [-20, 0, 16, 39, 44.9]) {
+      at(gate, below);
+      assert.equal(ocean.progress.passage, gate);
+      assert.equal(ocean.progress.next, G[i + 1] ?? null);
+      assert.equal(ocean.barriers.length, G.length - i - 1);
+      assert.equal(player.won, false);
+    }
+    for (const below of [46, 42, 2, -2, 40, 55]) {
+      at(gate, below);
+      assert.equal(ocean.progress.passage, null);
+    }
+  }
+  at(G[1], -24);
+  assert.equal(ocean.progress.passage, G[1]);
+  assert.equal(ocean.progress.opened, 4);
+  assert.equal(ocean.barriers.length, 0);
+  at(G[1], 60);
+  assert.equal(ocean.progress.passage, G[2]);
+  ocean.updateProgress(player, MARIANA_REFUGE, bosses, () => {});
+  assert.equal(ocean.progress.passage, null);
+  assert.equal(player.won, true);
+  ocean.reset();
+  assert.equal(ocean.progress.passage, null);
+  assert.equal(ocean.progress.passed, 0);
+  assert.equal(ocean.barriers.length, G.length);
+});
+test("A pressure seal leaves one fading wake on the game clock without keeping a barrier or replaying on return", () => {
+  const gate = G[0],
+    origin = new THREE.Vector3(gate.x, -gate.depth + 20, gate.z);
+  const get = (prefix) =>
+    ocean.root.getObjectByName(`pressure_${prefix}_${gate.id}`);
+  const open = () =>
+    ocean.updateProgress(
+      { length: 30 },
+      origin,
+      [{ id: gate.id, enabled: true, state: { defeated: true } }],
+      () => {},
+    );
+  ocean.reset();
+  const seal = get("seal");
+  assert.equal(get("wake"), undefined);
+  open();
+  const wake = get("wake");
+  assert.equal(wake.geometry, seal.geometry);
+  assert.equal(wake.material, seal.material);
+  assert.equal(seal.visible, false);
+  assert.equal(ocean.barriers.length, 3);
+  ocean.update(1.5, origin, 1.5);
+  const y = wake.position.y;
+  assert.ok(y < -gate.depth);
+  open();
+  ocean.update(1.5, origin, 0);
+  assert.equal(get("wake").position.y, y);
+  ocean.update(3.3, origin, 1.8);
+  assert.equal(get("wake"), undefined);
+  open();
+  assert.equal(get("wake"), undefined);
+  ocean.reset();
+  open();
+  ocean.update(1.5, origin, 1.5, false, origin, true);
+  assert.equal(get("wake").position.y, -gate.depth);
+  ocean.reset();
+  assert.equal(get("wake"), undefined);
+  assert.equal(seal.visible, true);
+});
 test("Closed gates stop an adult at high speed; opened passages allow two-way vertical traversal", () => {
   for (const gate of G)
     for (const length of [3, 16, 30])

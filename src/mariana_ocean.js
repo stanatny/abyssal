@@ -413,7 +413,7 @@ export function* createMarianaOceanSteps(parent) {
       defeated.clear();
       progress = marianaProgress(defeated, { x: 0, y: 0, z: 0 });
       barriers.splice(0, barriers.length, ...seals.map((s) => s.barrier));
-      for (const s of seals) s.membrane.visible = true;
+      for (const s of seals) s.reset();
     }
     const seabedDeposits = createSeabedDeposits(root, {
       keep,
@@ -452,19 +452,17 @@ export function* createMarianaOceanSteps(parent) {
             MARIANA_GATES.some((g) => g.id === boss.id)
           )
             defeated.add(boss.id);
-        const next = marianaProgress(defeated, position);
-        if (next.opened > progress.opened)
+        const next = marianaProgress(defeated, position, progress);
+        if (next.opened > progress.opened) {
+          for (let i = progress.opened; i < next.opened; i++) seals[i].open();
           notify("守卫已败 · 压力帘消散，下一水层开启", 5);
-        const changed = next.opened !== progress.opened;
-        progress = next;
-        if (changed)
           barriers.splice(
             0,
             barriers.length,
-            ...seals.slice(progress.opened).map((s) => s.barrier),
+            ...seals.slice(next.opened).map((s) => s.barrier),
           );
-        for (let i = 0; i < seals.length; i++)
-          seals[i].membrane.visible = i >= progress.opened;
+        }
+        progress = next;
         player.expeditionComplete = progress.arrived;
         player.won =
           !player.dead &&
@@ -479,10 +477,12 @@ export function* createMarianaOceanSteps(parent) {
         dt = 0,
         highQuality = true,
         cameraPosition = position,
+        reducedMotion = false,
       ) {
         if (disposed) return;
         seabedDeposits.update(cameraPosition, highQuality);
         time.value = elapsed;
+        for (const seal of seals) seal.update(dt, reducedMotion);
         waterMat.opacity = cameraPosition.y > 4 ? 0.91 : 0.58;
         for (const { g, y } of chunks)
           g.visible = Math.abs(position.y - y) < (highQuality ? 430 : 330);

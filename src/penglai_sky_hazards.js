@@ -5,6 +5,8 @@ import {
   createPenglaiWeather,
   stepPenglaiWeather,
   weatherDischarge,
+  weatherWarning,
+  stormCharge,
   weatherOpacity,
   penglaiWeatherContact,
 } from "./penglai_sky_hazard_rules.js";
@@ -12,6 +14,28 @@ import {
 const noise = `float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){return noise2(p)*.57+noise2(p*2.07+17.)*.28+noise2(p*4.11-9.)*.15;}`;
 const output =
   "\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n";
+
+function exposedToWeather(a, b, e, length, blocked, heightAt) {
+  const contact = penglaiWeatherContact(
+    a,
+    b,
+    e,
+    Math.min(3, Math.max(0.6, length * 0.08)),
+  );
+  if (!contact) return false;
+  const source =
+    e.kind === "thunder"
+      ? { x: contact.x, y: e.y + 90, z: contact.z }
+      : {
+          x: e.x - Math.sin(e.yaw) * 105,
+          y: contact.y,
+          z: e.z - Math.cos(e.yaw) * 105,
+        };
+  return (
+    !blocked(source, contact) &&
+    !deepHazardTerrainBlocked(source, contact, heightAt)
+  );
+}
 /** 有界天气池：软云以三维分布的朝向相机云絮合成，风幕使用完整立体涡流。 */
 export function createPenglaiSkyHazards(
   parent,
@@ -38,7 +62,11 @@ export function createPenglaiSkyHazards(
         }),
       );
     const billboardVertex = `varying vec2 vUv;varying float vSeed;uniform float weatherTime,seed;\n#include <fog_pars_vertex>\nvoid main(){vUv=uv;vec4 center=instanceMatrix*vec4(0,0,0,1);vSeed=center.x*.11+center.z*.19+seed;vec4 mvPosition=modelViewMatrix*center;float sx=length(instanceMatrix[0].xyz),sy=length(instanceMatrix[1].xyz);mvPosition.xy+=position.xy*vec2(sx,sy);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}`;
-    const billboardFragment = `varying vec2 vUv;varying float vSeed;uniform float weatherTime,opacity,storm;\n#include <fog_pars_fragment>\n${noise}\nvoid main(){vec2 p=(vUv-.5)*2.;float n=fbm(p*2.2+vec2(vSeed,weatherTime*.035));float density=smoothstep(.02,.72,(1.-dot(p,p))*.75+n*.65-.30);float shade=clamp(.22+vUv.y*.46+n*.32,0.,1.);vec3 dark=mix(vec3(.20,.34,.35),vec3(.055,.09,.13),storm);vec3 light=mix(vec3(.70,.79,.76),vec3(.43,.51,.57),storm);gl_FragColor=vec4(mix(dark,light,shade),density*opacity);${output}}`;
+    // 蓄电时照亮云絮内部，给下方的雨幕留出清晰的亮度变化。
+    const billboardFragment = `varying vec2 vUv;varying float vSeed;uniform float weatherTime,opacity,storm,charge;\n#include <fog_pars_fragment>\n${noise}\nvoid main(){vec2 p=(vUv-.5)*2.;float n=fbm(p*2.2+vec2(vSeed,weatherTime*.035));float density=smoothstep(.02,.72,(1.-dot(p,p))*.75+n*.65-.30);float shade=clamp(.22+vUv.y*.46+n*.32,0.,1.);vec3 dark=mix(vec3(.20,.34,.35),vec3(.055,.09,.13),storm);vec3 light=mix(vec3(.70,.79,.76),vec3(.43,.51,.57),storm);vec3 color=mix(dark,light,shade);
+  float inner = density * (1. - smoothstep(.12, .83, dot(p,p)));
+  color += vec3(.32,.64,.95) * inner * charge;
+  gl_FragColor=vec4(color,density*opacity);${output}}`;
     const plane = keep(new T.PlaneGeometry(1, 1)),
       transform = new T.Object3D();
     function mist(group, count, storm) {
@@ -48,6 +76,7 @@ export function createPenglaiSkyHazards(
           seed: { value: 0 },
           opacity: { value: 0 },
           storm: { value: storm },
+          charge: { value: 0 },
         },
         billboardVertex,
         billboardFragment,
@@ -195,41 +224,30 @@ export function createPenglaiSkyHazards(
         stepPenglaiWeather(pool, dt, b);
         const events = [];
         for (const e of pool.slots) {
-          if (e.phase === "quiet") continue;
+          if (e.phase === "quiet" || e.phase === "fading") continue;
           const near =
             b.y >= 60 && Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z) < 250;
-          if (near && !e.announced) {
-            events.push({ warning: e.profile.warning, site: e });
-            e.announced = true;
-          }
           const pulse = weatherDischarge(e);
-          if (pulse < 0 || e.hitPulse === pulse) continue;
-          const contact = penglaiWeatherContact(
-            a,
-            b,
-            e,
-            Math.min(3, Math.max(0.6, length * 0.08)),
-          );
-          if (!contact) continue;
-          const source =
-            e.kind === "thunder"
-              ? { x: contact.x, y: e.y + 90, z: contact.z }
-              : {
-                  x: e.x - Math.sin(e.yaw) * 105,
-                  y: contact.y,
-                  z: e.z - Math.cos(e.yaw) * 105,
-                };
+          // 首次进入时若已经命中，只播报脱离提示，避免同帧出现两条通知。
           if (
-            blocked(source, contact) ||
-            deepHazardTerrainBlocked(source, contact, heightAt)
-          )
-            continue;
-          e.hitPulse = pulse;
-          events.push({
-            damage: e.profile.damage,
-            message: e.profile.hit,
-            site: e,
-          });
+            pulse >= 0 &&
+            e.hitPulse !== pulse &&
+            exposedToWeather(a, b, e, length, blocked, heightAt)
+          ) {
+            e.hitPulse = pulse;
+            e.announced = true;
+            events.push({
+              damage: e.profile.damage,
+              message: e.profile.hit,
+              site: e,
+            });
+          } else if (near && !e.announced) {
+            const warning = weatherWarning(e);
+            if (warning) {
+              events.push({ warning, site: e });
+              e.announced = true;
+            }
+          }
         }
         return events;
       },
@@ -254,10 +272,12 @@ export function createPenglaiSkyHazards(
             (e.kind === "thunder" ? 0.78 : 0.24) *
             (e.kind === "thunder" ? 30 / art.cloud.count : 1);
           if (art.core) {
+            const charge = stormCharge(e);
+            art.cloud.material.uniforms.charge.value = charge;
             art.core.visible = discharge;
             art.rainMat.uniforms.weatherTime.value = time;
             art.rainMat.uniforms.opacity.value =
-              alpha * (e.phase === "active" ? 0.27 : 0.09);
+              alpha * (e.phase === "active" ? 0.27 + charge * 0.44 : 0.09);
           } else {
             art.windMaterial.uniforms.weatherTime.value = time;
             art.windMaterial.uniforms.opacity.value =

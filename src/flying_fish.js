@@ -35,7 +35,11 @@ export function stepFlyingFish(entity, dt, now, threat, context = {}) {
     return false;
   }
   if (!entity.flight) {
-    if (!canLaunch(entity, now, threat, context)) return false;
+    if (
+      context.allowLaunch === false ||
+      !canLaunch(entity, now, threat, context)
+    )
+      return false;
     const source = threat.position ?? threat;
     let x = point.x - source.x,
       z = point.z - source.z;

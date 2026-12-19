@@ -123,6 +123,11 @@ test("Conch keys use constructed public-gallery coordinates, not juvenile homes;
     r.keyArt.getPoint("colonnade_west").toArray(),
     [191, -225, -469.5],
   );
+  const rim = r.keyArt.root.getObjectByName("conch_entrance_glimmer");
+  assert.equal(rim.visible, false);
+  assert.equal(rim.material.depthTest, true);
+  assert.equal(rim.material.depthWrite, false);
+  const geometries = new Set();
   for (const s of r.keyArt.locations) {
     r.setState({
       keySiteId: s.id,
@@ -132,6 +137,27 @@ test("Conch keys use constructed public-gallery coordinates, not juvenile homes;
     });
     r.update(1, r.keyArt.getPoint(s.id));
     assert.equal(r.keyArt.key.visible, true);
+    assert.equal(rim.visible, false);
+    const pos = new THREE.Vector3().copy(s.guidance);
+    r.setState({
+      keySiteId: s.id,
+      clueRead: true,
+      keyCollected: false,
+      relicUnlocked: false,
+      relicCollected: false,
+    });
+    r.update(2, pos, true);
+    assert.equal(rim.visible, true);
+    assert.ok(rim.position.distanceTo(pos) < 50, s.id);
+    assert.ok(rim.position.distanceTo(s.point) > 20, s.id);
+    geometries.add(rim.geometry);
+    const opacity = rim.material.opacity;
+    r.update(3, pos, true);
+    assert.equal(rim.material.opacity, opacity);
+    r.update(4, pos.clone().addScalar(200));
+    assert.equal(rim.visible, false);
+    r.update(5, pos);
+    assert.equal(rim.visible, true);
     assert.equal(r.root.getObjectByName("sacred_pearl").visible, false);
   }
   r.setState({
@@ -142,6 +168,11 @@ test("Conch keys use constructed public-gallery coordinates, not juvenile homes;
   });
   r.update(2, r.keyArt.getPoint(r.keyArt.locations[0].id));
   assert.equal(r.keyArt.key.visible, false);
+  assert.equal(rim.visible, false);
+  assert.equal(geometries.size, 2);
+  let released = 0;
+  for (const geometry of geometries)
+    geometry.addEventListener("dispose", () => released++);
   const lid = r.root.getObjectByName("sacred_chest_lid"),
     a = lid.rotation.x;
   r.update(2, r.keyArt.getPoint(r.keyArt.locations[0].id));
@@ -151,5 +182,6 @@ test("Conch keys use constructed public-gallery coordinates, not juvenile homes;
   assert.equal(r.keyArt.key.visible, false);
   r.dispose();
   r.dispose();
+  assert.equal(released, 2);
   assert.equal(scene.children.length, 0);
 });

@@ -8,6 +8,8 @@ import {
   createPenglaiWeather,
   stepPenglaiWeather,
   weatherDischarge,
+  stormCharge,
+  weatherWarning,
   weatherOpacity,
   penglaiWeatherContact,
 } from "../src/penglai_sky_hazard_rules.js";
@@ -149,6 +151,93 @@ test("Storm charging separates brief discharges; wind permits one pulse per even
   }
   assert.equal(weatherDischarge(p.slots[1]), 0);
 });
+test("weather warnings match the current stage, are silent in retreat and never duplicate a first-contact hit", () => {
+  const p = make();
+  try {
+    for (const kind of ["thunder", "wind"]) {
+      const e = stage(p, kind);
+      const enter = (phase) => {
+        Object.assign(e, { phase, announced: false, hitPulse: -1 });
+        return p.onMovement(player, player, 0);
+      };
+      const forming = enter("forming");
+      assert.deepEqual(
+        forming.map((x) => x.warning),
+        [e.profile.warning],
+      );
+      assert.deepEqual(p.onMovement(player, player, 0), []);
+      assert.deepEqual(enter("fading"), []);
+      assert.equal(e.announced, false);
+      const strike = enter("active");
+      assert.equal(strike.length, 1);
+      assert.equal(strike[0].damage, 18);
+      assert.equal(strike[0].warning, undefined);
+      assert.equal(strike[0].message, e.profile.hit);
+      assert.deepEqual(p.onMovement(player, player, 0), []);
+      Object.assign(e, { announced: false, hitPulse: -1, age: 1 });
+      const near = { ...player, x: 160 };
+      const active = p.onMovement(near, near, 0);
+      assert.deepEqual(
+        active.map((x) => x.warning),
+        [e.profile.activeWarning],
+      );
+      assert.doesNotMatch(t(active[0].warning, [], "en"), /[\u3400-\u9fff]/u);
+      e.phase = "quiet";
+    }
+  } finally {
+    p.dispose();
+  }
+});
+
+test("the cloud and rain brighten 0.7 seconds before each real strike, even with motion reduced", () => {
+  const p = make();
+  try {
+    const e = stage(p, "thunder");
+    const { cloud, core, rainMat } = e.art;
+    for (const reduced of [false, true]) {
+      for (const strike of [3, 8, 13]) {
+        e.hitPulse = -1;
+        for (const [offset, level] of [
+          [-0.71, 0],
+          [-0.35, 0.5],
+          [0, 1],
+          [0.7, 1],
+          [0.9, 0],
+        ]) {
+          e.age = strike + offset;
+          const hits = p.onMovement(player, player, 0);
+          p.update(0, player, reduced, !reduced);
+          assert.ok(
+            Math.abs(cloud.material.uniforms.charge.value - level) < 1e-8,
+          );
+          assert.ok(
+            Math.abs(rainMat.uniforms.opacity.value - (0.27 + 0.44 * level)) <
+              1e-8,
+          );
+          assert.equal(core.visible, level === 1);
+          assert.deepEqual(
+            hits.map((x) => x.damage),
+            offset === 0 ? [18] : [],
+          );
+        }
+      }
+      for (const age of [14, 17.3, 17.9, 17.999]) {
+        e.age = age;
+        assert.equal(stormCharge(e), 0);
+        assert.equal(weatherWarning(e), "");
+      }
+      e.phase = "fading";
+      e.age = 2.9;
+      p.update(0, player, reduced);
+      assert.equal(core.visible, false);
+      assert.equal(cloud.material.uniforms.charge.value, 0);
+      e.phase = "active";
+    }
+  } finally {
+    p.dispose();
+  }
+});
+
 test("Broad three-dimensional storm and wind volumes allow safe altitude and side bypasses", () => {
   const p = make();
   try {

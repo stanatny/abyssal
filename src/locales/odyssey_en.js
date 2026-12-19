@@ -1,4 +1,9 @@
 export const ODYSSEY_UI_EN = {
+  "{0} · 同层": "{0} · Level",
+  "{0} ↑ {1}m": "{0} ↑ {1}m",
+  "{0} ↓ {1}m": "{0} ↓ {1}m",
+  "{0} · 继续下潜": "{0} · Dive",
+  归航拱门: "Homeward Arch",
   "1.8秒蓄势时先让开投石路线，最后0.6秒出现锁定闪环和四角标记后立即闪避。投掷后有3秒收势期，25米起只有攻击真实独眼才造成伤害，身体和侧背均不受伤，每轮只计一次眼部命中。":
     "Leave the throw lane during the 1.8-second windup; dodge immediately when the final 0.6-second lock flash and brackets appear. In the 3-second post-throw recovery, only the actual single eye takes damage from 25 m. Body and flanks are armored; only one eye hit counts per cycle.",
   "观察巨手抬石与落点预告，锁定后立刻闪避；只有收势时攻击独眼才有效":
@@ -41,10 +46,6 @@ export const ODYSSEY_UI_EN = {
   "这里是伊萨卡育幼湾 · 沿海草与贝园觅食\n25米后先击败守卫，再接通风路并试潮；解开四门，30米后沿金色水路归航":
     "Ithacan nursery · Feed among seagrass and shell gardens\nAt 25 m defeat guardians, connect the pipe stones and test the tide. Solve four gates; follow the golden homeward current at 30 m.",
 
-  石柱之门: "Pillar Gate",
-  浅礁之门: "Reef Gate",
-  回声之门: "Echo Gate",
-  涡心之门: "Vortex Gate",
   "石盘已转动 · 连通全部四个风纹后，触碰试潮石提交":
     "Wheel turned · Connect all four glyphs, then touch the test stone",
   "石盘尚在转动 · 等待刻度停稳再试潮":
@@ -100,7 +101,7 @@ export const ODYSSEY_UI_EN = {
     "Read the tail during the2.6-second warning. Change depth or take pillar cover, then counter a flank during4.5seconds of recovery.",
   石柱之门: "Pillar Gate",
   浅礁之门: "Reef Gate",
-  回声之门: "Echo Gate",
+  回声风门: "Echo Gate",
   涡心之门: "Vortex Gate",
   "逆流 · 在门外避流湾慢游等待":
     "Adverse flow · Circle slowly in the sheltered approach",

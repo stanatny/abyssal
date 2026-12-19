@@ -21,6 +21,35 @@ const directions = [
   "左前方",
 ];
 
+function bearingIndex(relative) {
+  return relative === null
+    ? -1
+    : (Math.round(relative / (Math.PI / 4)) + 8) % 8;
+}
+
+/** 护航航向仍然指向救生舱或下一站。来袭方向另按玩家的朝向和高度计算。 */
+function incomingText(threat, origin, heading, total) {
+  const p = point(threat.position),
+    dx = p.x - origin.x,
+    dz = p.z - origin.z,
+    dy = p.y - origin.y,
+    index =
+      Math.hypot(dx, dz) > 0.1
+        ? bearingIndex(Math.atan2(dx, -dz) - heading)
+        : -1,
+    direction = index < 0 ? "" : `${t(directions[index])} / `,
+    level = t(Math.abs(dy) <= 3 ? "同层" : dy > 0 ? "上方" : "下方"),
+    source =
+      threat.index > 0
+        ? t("伏击 {0}/{1}", [threat.index, total])
+        : t("周边猎手"),
+    phase =
+      threat.phase === "warning"
+        ? t("锁定剩余 {0}秒", [Math.ceil(threat.warningRemaining)])
+        : t("来袭");
+  return `${source} · ${direction}${level} · ${phase}`;
+}
+
 /** 雷达与护航面板共用同一显示米制和相对方位，不能各自指向不同目标。 */
 export function europaRescueNavigationPresentation(
   navigation,
@@ -49,8 +78,7 @@ export function europaRescueNavigationPresentation(
       bearing === null
         ? null
         : Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading)),
-    index =
-      relative === null ? -1 : (Math.round(relative / (Math.PI / 4)) + 8) % 8,
+    index = bearingIndex(relative),
     arrow = index < 0 ? "●" : arrows[index],
     direction = t(index < 0 ? "同一水平位置" : directions[index]),
     horizontalDistance = Math.round(horizontal * scale),
@@ -94,7 +122,13 @@ export function europaRescueNavigationPresentation(
     encounterPhase = encounter?.phase || "pending",
     ambientCount = Math.max(0, encounter?.ambientCount || 0);
   let encounterText = "";
-  if (navigation.stage === "evacuating" && encounter?.total > 0) {
+  const incoming =
+    navigation.stage === "evacuating" && encounter?.threats?.length > 0;
+  if (incoming) {
+    encounterText = encounter.threats
+      .map((threat) => incomingText(threat, origin, heading, encounter.total))
+      .join("\n");
+  } else if (navigation.stage === "evacuating" && encounter?.total > 0) {
     const number = Math.max(1, encounter.index || 1),
       total = encounter.total;
     encounterText = t(
@@ -114,7 +148,7 @@ export function europaRescueNavigationPresentation(
       [number, total, encounter.threatCount || 0],
     );
   }
-  if (navigation.stage === "evacuating" && ambientCount > 0)
+  if (!incoming && navigation.stage === "evacuating" && ambientCount > 0)
     encounterText = [encounterText, t("周边来袭猎手 {0}", [ambientCount])]
       .filter(Boolean)
       .join(" · ");

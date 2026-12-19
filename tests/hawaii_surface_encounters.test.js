@@ -12,6 +12,10 @@ import {
   schoolSlot,
 } from "../src/ecosystem_population.js";
 import { isPositionBlocked } from "../src/collision.js";
+import {
+  guideLagoonSchool,
+  HAWAII_LAGOON_ARCH,
+} from "../src/hawaii_ecology.js";
 
 const hawaii = getRegionSpecies("hawaii"),
   jelly = hawaii.find((s) => s.kind === "moon_jelly"),
@@ -65,6 +69,24 @@ test("Hawaii keeps small real jellies in nine discoverable loose groups without 
   } finally {
     o.dispose();
   }
+});
+
+test("the lead sardines approach the first arch and return to their undisturbed habitat", () => {
+  const anchor = initialSchoolAnchor(hawaii.find((s) => s.kind === "sardine"));
+  const target = anchor.clone(),
+    prior = anchor.clone();
+  for (let i = 0; i <= 26 * 30; i++) {
+    target.copy(anchor);
+    guideLagoonSchool(target, i / 30);
+    assert.ok(target.distanceTo(prior) < 0.2);
+    if (i === 30 * 10) {
+      assert.equal(target.x, HAWAII_LAGOON_ARCH.x);
+      assert.ok(target.z > HAWAII_LAGOON_ARCH.z && target.z < anchor.z);
+      assert.ok(target.y > seabedHeight(target.x, target.z) + 3);
+    }
+    prior.copy(target);
+  }
+  assert.deepEqual(target, anchor);
 });
 
 test("thirty flying fish populate four fixed surface schools, including the departure route", () => {

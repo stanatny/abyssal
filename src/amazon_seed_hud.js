@@ -76,6 +76,10 @@ export function amazonSeedHudPresentation(
     nearFirst = step === "first-bed" && run.nearBed === true,
     nearFinal = step === "final-eddy" && run.nearBed === true,
     arrived = nearFirst || nearFinal,
+    bend =
+      step === "final-eddy" && known && !arrived
+        ? run.bendHint?.(position)
+        : "",
     steady = hold >= SEED_RUN_RULES.steadySeconds,
     ready = nearFinal && steady && run.calm === true,
     retry = nearFinal && hold === 0 && state.retryFlash > 0;
@@ -87,6 +91,7 @@ export function amazonSeedHudPresentation(
   };
   let instruction;
   if (step === "inlet" || step === "lost") instruction = run.hint(position);
+  else if (bend) instruction = bend;
   else if (!arrived) instruction = "尚未进入可播种区域 · 靠近泥床并对齐深度";
   else instruction = "已到可播种位置";
   const timingLabel = nearFirst
@@ -123,18 +128,20 @@ export function amazonSeedHudPresentation(
           locale,
         )
       : t("携带 {0} 粒 · 已播 {1}/2", [carried, planted], locale),
-    route: t("冲开叶塞 → 按住播① → 等绿播②", [], locale),
+    route: bend ? "" : t("冲开叶塞 → 按住播① → 等绿播②", [], locale),
     target: t(names[step], [], locale),
-    distance: known
-      ? t(
-          "水平 {0}m · 目标深度 {1}m",
-          [horizontalDistance, targetDepth],
-          locale,
-        )
-      : t("等待目的地信息", [], locale),
+    distance: bend
+      ? t("距②水平 {0}m", [horizontalDistance], locale)
+      : known
+        ? t(
+            "水平 {0}m · 目标深度 {1}m",
+            [horizontalDistance, targetDepth],
+            locale,
+          )
+        : t("等待目的地信息", [], locale),
     depth: arrived
       ? t("已进入泥床范围", [], locale)
-      : !known
+      : !known || bend
         ? ""
         : depthDelta > 0
           ? t("标记还在下方 {0}m", [depthDelta], locale)

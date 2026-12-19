@@ -518,7 +518,10 @@ export function createEuropaRescue(ocean) {
         if (repairHold) return "救生舱停靠维修站 · 靠近进行一次自动维修";
         if (pausedForEscort)
           return message`救生舱正在等候 · 返回${R.escortRadius * (EUROPA_WORLD.displayDepthScale || 4)}米护航范围`;
-        if (routeEncounters.holdCapsule())
+        if (
+          routeEncounters.holdCapsule() &&
+          routeEncounters.snapshot().threatCount > 0
+        )
           return "前方猎食者伏击 · 冲刺迎头拦截，保护救生舱";
         if (escort.snapshot().remainingDistance < 0.1)
           return "已抵达撤离接应站 · 靠近救生舱完成接应";

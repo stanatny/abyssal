@@ -1,6 +1,9 @@
 import { ATLANTIS_KEY_SITES } from "./atlantis_key_sites.js";
 import { message } from "./i18n.js";
 
+const ENTRANCE_VERTICAL_TOLERANCE = 8;
+const ENTRANCE_HORIZONTAL_TOLERANCE = 24;
+
 // 只描述可辨认的建筑与公开入口，不包含室内藏点、答案或新碰撞。
 const buildings = {
   harbor_sanctuary: {
@@ -65,8 +68,9 @@ export function nearAtlantisKeyEntrance(
 ) {
   return (
     !!entry &&
-    Math.abs(position.y - entry.y) <= 8 &&
-    Math.hypot(position.x - entry.x, position.z - entry.z) <= 24 &&
+    Math.abs(position.y - entry.y) <= ENTRANCE_VERTICAL_TOLERANCE &&
+    Math.hypot(position.x - entry.x, position.z - entry.z) <=
+      ENTRANCE_HORIZONTAL_TOLERANCE &&
     !blockedBetween(position, entry)
   );
 }
@@ -108,11 +112,11 @@ export function atlantisKeyNavigation(entry, position, depthScale = 4) {
   const delta = entry.y - position.y;
   return {
     horizontal:
-      horizontalDistance <= 24
+      horizontalDistance <= ENTRANCE_HORIZONTAL_TOLERANCE
         ? "入口就在附近"
         : message`${direction} · 平距 ${distance}m`,
     vertical:
-      Math.abs(delta) <= 8
+      Math.abs(delta) <= ENTRANCE_VERTICAL_TOLERANCE
         ? "入口 · 同层"
         : delta > 0
           ? message`入口 ↑ ${Math.round(delta * depthScale)}m`

@@ -638,6 +638,37 @@ test("the current ocean has reachable adult knobs, a fully submerged fitted stat
       homewardAvailable: true,
     });
     assert.equal(e.state.homewardReady, true);
+    const beads = e.group.getObjectByName("aeolus_homeward_direction_beads");
+    assert.equal(beads.count, 84);
+    const trial = {
+      gates: Object.fromEntries(
+        Array.from({ length: 4 }, (_, i) => [i, { solved: true }]),
+      ),
+      homewardAvailable: true,
+      reducedMotion: true,
+    };
+    e.update(0, 27, trial);
+    const freeze = beads.instanceMatrix.array.slice();
+    e.update(1, 28, trial);
+    assert.deepEqual(beads.instanceMatrix.array, freeze);
+    const m = new THREE.Matrix4(),
+      p = new THREE.Vector3();
+    for (const start of [64, 74]) {
+      let width = 28;
+      for (let i = start; i < start + 10; i++) {
+        beads.getMatrixAt(i, m);
+        p.setFromMatrixPosition(m);
+        assert.ok(p.y < -15 && p.y > -21 && p.z > -638 && p.z < -588);
+        assert.ok(Math.abs(p.x + 160) < width);
+        width = Math.abs(p.x + 160);
+      }
+    }
+    trial.reducedMotion = false;
+    e.update(0.1, 28.1, trial);
+    const moving = beads.instanceMatrix.array.slice();
+    assert.notDeepEqual(moving.slice(64 * 16), freeze.slice(64 * 16));
+    e.update(0, 101, trial);
+    assert.deepEqual(beads.instanceMatrix.array, moving);
     for (let i = 1; i < HOMEWARD_PATH.length; i++)
       assert.equal(
         castSegment(

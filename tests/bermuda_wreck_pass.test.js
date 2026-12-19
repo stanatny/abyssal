@@ -536,7 +536,7 @@ test("predicted pursuit fades before contact and does not reverse after a turn o
   }
 });
 
-test("a 30 m sprinter turning up gets a continuous exit while a level crossing stays visible", async () => {
+test("a 30 m sprinter passes below the retreating giant even when pitching up", async () => {
   for (const fps of [30, 60]) {
     const pass = createBermudaWreckPass(new THREE.Group(), {
       heightAt: bermudaSeabedHeight,
@@ -592,11 +592,87 @@ test("a 30 m sprinter turning up gets a continuous exit while a level crossing s
         prior = alpha;
       }
       assert.ok(peak > 0.85, "a readable approach precedes the turn");
-      assert.equal(pass.state.stage, turnUp ? "complete" : "passing");
-      assert.equal(pass.state.visibility, turnUp ? 0 : 1);
+      assert.equal(pass.state.stage, "passing");
+      assert.equal(pass.state.visibility, 1);
+      assert.ok(pass.state.lift > 40 && pass.state.rate > 1);
+      assert.ok(
+        pass.model.position.y - p.y > BERMUDA_WRECK_PASS.halfHeight + 15,
+      );
     }
     pass.dispose();
   }
+});
+
+test("the liner approach stays readable through a sprint and late climbs fade continuously", async () => {
+  const pass = createBermudaWreckPass(new THREE.Group(), {
+    heightAt: bermudaSeabedHeight,
+    createModel: fakeModel,
+  });
+  await pass.prepare();
+  for (const fps of [30, 60])
+    for (const startAt of [3, 6, 7]) {
+      pass.reset();
+      assert.equal(pass.state.rate, 1);
+      assert.equal(pass.state.lift, 0);
+      const dt = 1 / fps,
+        p = new THREE.Vector3(-65, -239, -319.5),
+        forward = north.clone(),
+        cameraPosition = p.clone().add(new THREE.Vector3(0, 5.58, 15.3)),
+        options = frame({ forward, cameraPosition }),
+        movement = characterMovement("orca", true),
+        goal = startAt === 3 ? 0.45 : 0.68;
+      let prior = 0,
+        pitch = 0,
+        speed = 12,
+        risen = false;
+      pass.update(dt, 0, p, options);
+      for (let i = 0; i < fps * 22; i++) {
+        const time = i / fps,
+          boost = time >= startAt;
+        speed = THREE.MathUtils.damp(
+          speed,
+          boost ? movement.sprintSpeed : movement.cruiseSpeed,
+          3,
+          dt,
+        );
+        pitch = stepSteering(
+          { pitch, yaw: 0 },
+          {
+            x: 0,
+            y: boost
+              ? Math.min(1, (goal - pitch) / (movement.pitchRate * dt))
+              : 0,
+          },
+          movement,
+          dt,
+        ).pitch;
+        forward.set(0, Math.sin(pitch), -Math.cos(pitch));
+        p.addScaledVector(forward, speed * dt);
+        pass.update(dt, time, p, options);
+        cameraPosition.lerp(
+          new THREE.Vector3(0, 5.58, 15.3)
+            .applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch * 0.35)
+            .add(p),
+          1 - Math.exp(-3.5 * dt),
+        );
+        pass.guardCamera(cameraPosition);
+        const { visibility, lift, stage } = pass.state;
+        if (time < startAt) assert.equal(lift, 0);
+        if (lift > 10) risen = true;
+        if (time >= 3.1 && time < startAt + 0.5) assert.equal(visibility, 1);
+        if (startAt === 3 && time >= 4 && time < 6.5)
+          assert.equal(visibility, 1);
+        assert.ok(prior - visibility < 5 / fps);
+        if (stage === "complete") {
+          assert.ok(prior < 0.03);
+          break;
+        }
+        prior = visibility;
+      }
+      assert.ok(risen);
+      assert.equal(pass.state.stage, "complete");
+    }
+  pass.dispose();
 });
 
 test("reduced motion keeps an unaided portrait view of the approach", () => {

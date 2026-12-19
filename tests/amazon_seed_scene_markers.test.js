@@ -89,6 +89,50 @@ test("one and two countable seed rings distinguish the destinations without rely
   }
 });
 
+test("one soft ripple follows each actual sowing, never mere steadiness, and respects pause and reduced motion", (t) => {
+  const f = fixture(t),
+    state = f.run.state;
+  const ripple = f.parent.getObjectByName("seed_sowing_ripple");
+  assert.equal(
+    ripple.geometry.attributes.color.count,
+    ripple.geometry.attributes.position.count,
+  );
+  state.phase = "plant";
+  state.plugCleared = true;
+  const [first, final] = state.beds;
+  const step = (position, dt, slow) =>
+    f.run.step(dt, { position, player: {}, blocked: () => false, slow });
+  f.update(0, first, false);
+  assert.equal(ripple.visible, false);
+  assert.equal(step(first, SEED_RUN_RULES.slowSeconds, true), "planted");
+  f.update(1, first, false);
+  assert.equal(ripple.visible, true);
+  assert.deepEqual(ripple.position, first);
+  const start = ripple.scale.x;
+  f.update(1.45, first, false);
+  const halfway = ripple.scale.x;
+  assert.ok(halfway > start);
+  f.update(1.45, first, false);
+  assert.equal(ripple.scale.x, halfway);
+  f.update(2, first, false);
+  assert.equal(ripple.visible, false);
+  step(final, SEED_RUN_RULES.steadySeconds, true);
+  f.update(3, final, false);
+  assert.equal(ripple.visible, false);
+  step(final, SEED_RUN_RULES.calmStart, true);
+  f.update(4, final, false);
+  assert.equal(ripple.visible, false);
+  assert.equal(step(final, 0.01, false), "restored");
+  f.update(5, final, false);
+  assert.equal(ripple.visible, true);
+  assert.deepEqual(ripple.position, final);
+  f.update(5.1, final, true);
+  assert.equal(ripple.visible, false);
+  f.run.reset();
+  f.update(0, first, false);
+  assert.equal(ripple.visible, false);
+});
+
 test("both completed beds keep a rooted plant, boundary and raised completed form after the short growth effect", (t) => {
   const f = fixture(t),
     state = f.run.state;

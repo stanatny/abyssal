@@ -171,6 +171,7 @@
 }
 #europa-rescue-navigation .rescue-nav-encounter {
   color: #c6d5a8;
+  white-space: pre-line;
 }
 #europa-rescue-navigation:is(
     [data-encounter="warning"],

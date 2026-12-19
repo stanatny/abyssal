@@ -1,8 +1,73 @@
 import * as THREE from "three";
 import { resolveAtlantisKeySites } from "./atlantis_key_sites.js";
+import { ATLANTIS_EXCAVATION_SITES } from "./atlantis_terrain.js";
 import { atlantisKeyGuide } from "./atlantis_key_guidance.js";
 import { addSurfaceDetail } from "./ocean_visuals.js";
 import { acquireAtlantisQuestAsset } from "./atlantis_quest_asset.js";
+
+// 航点是可游过的身体中心。微光另贴在实际门楣、拱圈或下潜井沿，绝不用钥匙藏点定位。
+function placeEntryGlimmer(mesh, site, records) {
+  const building = records.find((r) => r.id === site.buildingId);
+  if (building) {
+    const { x, y, z } = building;
+    const rear = building.variant === "terrace";
+    if (site.level === "upper") {
+      // 圣所正门和纪念圣厅背门的横梁下缘。
+      mesh.position.set(x, y + (rear ? 29.6 : 32.6), z + (rear ? -50.2 : 43.2));
+      mesh.scale.set(rear ? 40 : 46, 1.1, 1);
+    } else {
+      // 下层门楣沿半径 38 米的石拱内侧展开。
+      mesh.position.set(x, y - 44, z + 48.65);
+      mesh.scale.set(1, 1, 1);
+      return "arch";
+    }
+  } else {
+    const { entrance, secondExit } = ATLANTIS_EXCAVATION_SITES.find(
+      (r) => r.id === site.buildingId,
+    );
+    const { top, clearWidth, gateClearHeight } = entrance;
+    if (entrance.kind === "ritual_well") {
+      mesh.position.set(top.x, top.y + 0.42, entrance.roofOpening.maxZ + 0.7);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.scale.set(clearWidth * 0.8, 1.2, 1);
+    } else if (entrance.kind === "south_gate_channel") {
+      mesh.position.set(top.x, secondExit.topY - 0.25, secondExit.z - 1.45);
+      mesh.scale.set(clearWidth, 0.8, 1);
+    } else {
+      mesh.position.set(top.x, top.y + gateClearHeight - 0.15, top.z + 1.1);
+      mesh.scale.set(clearWidth, 0.85, 1);
+    }
+  }
+  return "line";
+}
+
+// 共享一条两端变细的柔光带，顶点颜色控制截面衰减，不增加纹理或灯光。
+function entryGlimmerGeometry(arched) {
+  const xyz = [],
+    colors = [],
+    indices = [];
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 12 - 1,
+      fade = 1 - u * u;
+    for (let j = -1; j <= 1; j++) {
+      const v = j * (0.25 + 0.75 * fade);
+      if (arched) {
+        const radius = 38 + v;
+        xyz.push(Math.sin(u * 0.6) * radius, Math.cos(u * 0.6) * radius, 0);
+      } else xyz.push(u * 0.5, v, 0);
+      const a = j === 0 ? fade : 0;
+      colors.push(a, a, a);
+    }
+    if (i > 0)
+      for (let k = i * 3; k < i * 3 + 2; k++)
+        indices.push(k - 3, k, k + 1, k - 3, k + 1, k - 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(xyz, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
 
 /**
  * 在真实公共建筑下层悬挂钥匙与铭文，不使用幼体专用住宅或新碰撞。
@@ -99,6 +164,26 @@ export function createAtlantisKeyArt(parent, records = []) {
   glow.position.y = -1.2;
   glow.scale.set(6.6, 7.5, 1);
   key.add(glow);
+  const rims = {
+    line: keep(entryGlimmerGeometry(false)),
+    arch: keep(entryGlimmerGeometry(true)),
+  };
+  const rimMaterial = keep(
+    new THREE.MeshBasicMaterial({
+      color: glowMaterial.color,
+      transparent: true,
+      vertexColors: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      forceSinglePass: true,
+    }),
+  );
+  const rim = new THREE.Mesh(rims.line, rimMaterial);
+  rim.name = "conch_entrance_glimmer";
+  rim.visible = false;
+  root.add(rim);
   const chain = new THREE.Group();
   chain.name = "key_roof_suspension";
   root.add(chain);
@@ -125,6 +210,7 @@ export function createAtlantisKeyArt(parent, records = []) {
   });
   let selected = null,
     collected = false,
+    guiding = false,
     disposed = false,
     suspended = false;
   return {
@@ -142,6 +228,8 @@ export function createAtlantisKeyArt(parent, records = []) {
       const site = locations.find((s) => s.id === state.keySiteId);
       if (site && selected !== site.id) {
         selected = site.id;
+        rim.rotation.set(0, 0, 0);
+        rim.geometry = rims[placeEntryGlimmer(rim, site, records)];
         key.position.copy(site.point);
         chain.position.copy(site.point);
         suspended = Number.isFinite(site.roofY);
@@ -150,6 +238,8 @@ export function createAtlantisKeyArt(parent, records = []) {
         chainMesh.position.y = 0.9 + height / 2;
       }
       collected = !!state.keyCollected;
+      guiding = !!site && !!state.clueRead && !collected;
+      if (!guiding) rim.visible = false;
     },
     update(time, position, reducedMotion) {
       const visible =
@@ -157,6 +247,12 @@ export function createAtlantisKeyArt(parent, records = []) {
         !collected &&
         key.position.distanceToSquared(position) < 200 ** 2;
       key.visible = visible;
+      rim.visible =
+        guiding && rim.position.distanceToSquared(position) < 135 ** 2;
+      if (rim.visible)
+        rimMaterial.opacity = reducedMotion
+          ? 0.64
+          : 0.64 + 0.1 * Math.sin(time * 1.3);
       chain.visible = visible && suspended;
       // 接触点保持固定，只摆动饰纹与材质，不让钥匙游出建筑。
       keyModel.rotation.z = reducedMotion ? 0 : Math.sin(time * 0.6) * 0.025;
@@ -172,7 +268,7 @@ export function createAtlantisKeyArt(parent, records = []) {
     reset() {
       selected = null;
       collected = false;
-      key.visible = chain.visible = false;
+      guiding = rim.visible = key.visible = chain.visible = false;
     },
     dispose() {
       if (disposed) return;

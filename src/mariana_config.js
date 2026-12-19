@@ -117,14 +117,19 @@ export function marianaSeabedHeight(x, z) {
   return base + delta * weight * preserveSeabedArea(x, z, MARIANA_REFUGE_BED);
 }
 
-/** 下潜目标始终来自关卡状态，击败不同守卫才能依次打开通道。 */
-export function marianaProgress(defeatedIds, position) {
+/** 击败守卫即开门；雷达等角色穿过岩唇后再切换到更深的目标。 */
+export function marianaProgress(defeatedIds, position, previous) {
   let opened = 0;
   while (
     opened < MARIANA_GATES.length &&
     defeatedIds.has(MARIANA_GATES[opened].id)
   )
     opened++;
+  // 喉口处的岩唇最厚 39.2 个世界单位，留出身体半径。返程须明显浮出洞口才恢复提示。
+  let passed = Math.min(previous?.passed ?? 0, opened);
+  const depth = -position.y;
+  while (passed < opened && depth >= MARIANA_GATES[passed].depth + 45) passed++;
+  while (passed > 0 && depth <= MARIANA_GATES[passed - 1].depth - 12) passed--;
   const arrived =
     opened === MARIANA_GATES.length &&
     Math.hypot(
@@ -132,5 +137,11 @@ export function marianaProgress(defeatedIds, position) {
       position.y - MARIANA_REFUGE.y,
       position.z - MARIANA_REFUGE.z,
     ) < MARIANA_REFUGE.radius;
-  return { opened, arrived, next: MARIANA_GATES[opened] || null };
+  return {
+    opened,
+    passed,
+    passage: passed < opened ? MARIANA_GATES[passed] : null,
+    arrived,
+    next: MARIANA_GATES[opened] || null,
+  };
 }

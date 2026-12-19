@@ -90,6 +90,30 @@ export function createAmazonSeedScene(parent, resources) {
     return loop;
   }
   const ripple = ring(rippleMat, 8, 48);
+  // 两处泥床共用一圈柔边水纹。只有真正播下种子才扩散，稳住第二粒时不抢绿环的信号。
+  const pulseGeo = keep(new THREE.RingGeometry(0.81, 1, 48, 4));
+  pulseGeo.rotateX(-Math.PI / 2);
+  const colors = [];
+  for (const alpha of [0, 0.32, 1, 0.42, 0]) {
+    for (let i = 0; i <= pulseGeo.parameters.thetaSegments; i++)
+      colors.push(0.66, 0.94, 1, alpha);
+  }
+  pulseGeo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  const pulse = new THREE.Mesh(
+    pulseGeo,
+    keep(
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    ),
+  );
+  pulse.material.forceSinglePass = true;
+  pulse.name = "seed_sowing_ripple";
+  pulse.visible = false;
+  group.add(pulse);
   // 复用落果果皮上的斑点。收尖的种仁上留一道浅色种脐，让它和树上的整簇果实容易区分。
   const kernel = keep(new THREE.SphereGeometry(1, 24, 16));
   const { position: skin, uv } = kernel.attributes;
@@ -467,7 +491,8 @@ export function createAmazonSeedScene(parent, resources) {
     const state = run.state;
     group.visible = !!state;
     if (!state) return;
-    if (previous !== state) {
+    const newRun = previous !== state;
+    if (newRun) {
       previous = state;
       fitBeds(state);
     }
@@ -526,6 +551,7 @@ export function createAmazonSeedScene(parent, resources) {
         ? 0.45 * Math.min(1, state.retryFlash * 2)
         : 0.7 + 0.22 * crest;
     }
+    pulse.visible = false;
     for (let i = 0; i < beds.length; i++) {
       const bed = beds[i],
         {
@@ -539,8 +565,17 @@ export function createAmazonSeedScene(parent, resources) {
       const distanceSq = position.distanceToSquared(state.beds[i]),
         near = distanceSq < 185 ** 2;
       const rooted = i < state.planted;
-      if (rooted && bed.rootedAt === null) bed.rootedAt = time;
+      if (rooted && bed.rootedAt === null)
+        bed.rootedAt = newRun ? -Infinity : time;
       const rootAge = rooted ? time - bed.rootedAt : Infinity;
+      if (!reducedMotion && near && rootAge >= 0 && rootAge < 0.9) {
+        const age = rootAge / 0.9;
+        pulse.visible = true;
+        pulse.position.copy(state.beds[i]);
+        pulse.position.y += age * 1.5;
+        pulse.scale.setScalar(1.5 + 11 * age * (2 - age));
+        pulse.material.opacity = 0.94 * (1 - age * age);
+      }
       const active = !seeking && state.planted === i;
       marker.visible = distanceSq < 310 ** 2 && (active || rooted);
       highGrowth.visible = rooted;

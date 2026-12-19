@@ -1,4 +1,5 @@
 export const UI_EN = Object.freeze({
+  "穿过{0} · 沿微光继续下潜": "Swim through {0} · Follow the glow down",
   已发现领主据点: "Discovered lord territory",
   已击败领主据点: "Defeated lord territory",
   "领主据点：已发现 {0}，已击败 {1}":
@@ -384,7 +385,7 @@ export const UI_EN = Object.freeze({
     "Reach 30m and earn an abyssal mark to win.",
   "耳机体验更佳 · 推荐电脑全屏游玩":
     "Best with headphones · Desktop fullscreen recommended",
-  "海洋远征 / v0.11.39": "Ocean Expeditions / v0.11.39",
+  "海洋远征 / v0.11.40": "Ocean Expeditions / v0.11.40",
   生存状态: "Survival status",
   深度: "Depth",
   "m / 深度": "m / depth",

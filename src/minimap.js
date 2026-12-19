@@ -25,6 +25,37 @@ import "./minimap.css";
 let nextMapId = 0;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
+// 风门没有固定解谜顺序。在当前石盘附近保留当地提示，远处先找已解锁的石盘。
+function nextWaypoint(waypoints, position) {
+  let next,
+    bestRank = Infinity,
+    bestDistance = Infinity;
+  for (const w of waypoints) {
+    if (w.open) continue;
+    if (!w.windGate) return w;
+    const d = Math.hypot(w.x - position.x, w.y - position.y, w.z - position.z);
+    const rank = w.nearby ? 0 : w.ready ? 1 : 2;
+    if (rank < bestRank || (rank === bestRank && d < bestDistance)) {
+      next = w;
+      bestRank = rank;
+      bestDistance = d;
+    }
+  }
+  return next;
+}
+
+function waypointDepth(next, position, world) {
+  const dy = next.y - position.y;
+  // 开启的岩台仍需向下穿过，不能让玩家在洞内逆向回游。
+  if (next.passage && dy >= -3) return tr`${next.name} · 继续下潜`;
+  const gap = Math.round(Math.abs(dy) * world.displayDepthScale);
+  return Math.abs(dy) <= 3
+    ? tr`${next.name} · 同层`
+    : dy > 0
+      ? tr`${next.name} ↑ ${gap}m`
+      : tr`${next.name} ↓ ${gap}m`;
+}
+
 /**
  * 创建固定北向的海域雷达，主循环负责更新，不创建计时器或独立动画循环。
  * @param {HTMLElement} container 容器；外部HUD负责位置及宽度。
@@ -181,6 +212,7 @@ export function createMinimap(container) {
     container.dataset.sonarActive = "false";
     container.dataset.contacts = "0";
     for (const key of [
+      "routeCaption",
       "heading",
       "homeBearing",
       "homeRelativeBearing",
@@ -263,6 +295,7 @@ export function createMinimap(container) {
       const keyEntry = waypoints.find((w) => w.key && !w.open);
       keyHint.hidden = !keyEntry;
       keyMarker.setAttribute("visibility", keyEntry ? "visible" : "hidden");
+      let keyDepth;
       if (keyEntry) {
         const point = projectMinimapPosition(keyEntry, world);
         keyMarker.setAttribute("transform", `translate(${point.x} ${point.y})`);
@@ -271,6 +304,7 @@ export function createMinimap(container) {
           position,
           world.displayDepthScale,
         );
+        keyDepth = t(guidance.vertical);
         [
           keyEntry.name,
           keyEntry.entry,
@@ -535,6 +569,18 @@ export function createMinimap(container) {
                 : "落果岸";
         snapshot.homeLabel = tr`${destination} · ${snapshot.horizontalDistance}m`;
       }
+      const next = nextWaypoint(waypoints, position);
+      const named = next?.passage || next?.windGate || next?.homeward;
+      const bendHint = !rescueGuide && seedRun?.bendHint?.(position);
+      container.dataset.routeCaption = bendHint
+        ? "bend"
+        : named && !nursery && !rescueGuide
+          ? "site"
+          : "";
+      if (bendHint) snapshot.depthLabel = t(bendHint);
+      else if (!nursery && named)
+        snapshot.depthLabel = waypointDepth(next, position, world);
+      else if (!nursery && next?.key) snapshot.depthLabel = keyDepth;
       if (rescueGuide) {
         snapshot.homeLabel = rescueGuide.horizontalLabel;
         snapshot.depthLabel = rescueGuide.vertical;
@@ -620,8 +666,7 @@ export function createMinimap(container) {
       homeLabel.textContent = t(snapshot.homeLabel);
       container.dataset.nursery = String(nursery);
       depthLabel.textContent = t(nursery ? nurseryLabel : snapshot.depthLabel);
-      const next = waypoints.find((w) => !w.open);
-      if (next && !nursery && !rescueGuide)
+      if (next && !nursery && !rescueGuide && !named && !next.key)
         depthLabel.textContent = t(
           next.rescue
             ? message`${next.name} · ${Math.round(Math.abs(next.y - position.y) * world.displayDepthScale)}m深度差`
@@ -649,21 +694,15 @@ export function createMinimap(container) {
                     : next.light
                       ? tr`光照镜塔 ${next.index}`
                       : "机关 · 市集柱廊北段下层"
-                  : next.key
+                  : next.relic
                     ? Math.abs(next.y - position.y) <= 3
-                      ? "钥匙建筑 · 同层"
+                      ? "圣珠 · 同层"
                       : next.y > position.y
-                        ? tr`钥匙建筑 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
-                        : tr`钥匙建筑 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
-                    : next.relic
-                      ? Math.abs(next.y - position.y) <= 3
-                        ? "圣珠 · 同层"
-                        : next.y > position.y
-                          ? tr`圣珠 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
-                          : tr`圣珠 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
-                      : next.final
-                        ? tr`秘境 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`
-                        : tr`关卡 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`,
+                        ? tr`圣珠 ↑ ${Math.round((next.y - position.y) * world.displayDepthScale)}m`
+                        : tr`圣珠 ↓ ${Math.round((position.y - next.y) * world.displayDepthScale)}m`
+                    : next.final
+                      ? tr`秘境 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`
+                      : tr`关卡 ↓ ${Math.max(0, Math.round((position.y - next.y) * world.displayDepthScale))}m`,
         );
       if (travelling || seedRun?.target)
         depthLabel.textContent = t(snapshot.depthLabel);

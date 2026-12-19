@@ -114,6 +114,7 @@ import { createWorldBoundary, WORLD_EDGE_INSET } from "./world_boundary.js";
 import { needsIceRecovery, stepIceSteering } from "./ice_steering.js";
 import { stepSteering } from "./steering_rules.js";
 import { MARIANA_GATES, MARIANA_REFUGE } from "./mariana_config.js";
+import { guideLagoonSchool } from "./hawaii_ecology.js";
 import { initializeLanguage, setLanguageEnabled } from "./i18n.js";
 import { t, tr, message, setMarkup, onLanguageChange } from "./i18n.js";
 import * as THREE from "three";
@@ -1358,7 +1359,8 @@ function updateSonar() {
                     Math.hypot(b.x - position.x, b.z - position.z),
                 )
             : ocean.progress
-              ? ocean.progress.opened === MARIANA_GATES.length
+              ? ocean.progress.opened === MARIANA_GATES.length &&
+                !ocean.progress.passage
                 ? [{ ...MARIANA_REFUGE, open: false, final: true }]
                 : MARIANA_GATES.map((g, i) => ({
                     x:
@@ -1376,7 +1378,10 @@ function updateSonar() {
                     guardian: Boolean(
                       g.guideToGuardian && i >= ocean.progress.opened,
                     ),
-                    open: i < ocean.progress.opened,
+                    name: g.name,
+                    passage: g === ocean.progress.passage,
+                    open:
+                      i < ocean.progress.opened && g !== ocean.progress.passage,
                   }))
               : objectiveState?.relicUnlocked && !objectiveState.relicCollected
                 ? [{ ...ATLANTIS_RELIC, open: false, relic: true }]
@@ -1863,6 +1868,10 @@ function seedPopulation() {
       );
       const school = {
         center,
+        leadsToArch:
+          expedition.region.id === "hawaii" &&
+          kind === "sardine" &&
+          group.index === 0,
         seed: random(0, 9),
         kind,
         species,
@@ -2081,12 +2090,18 @@ function handleEuropaRescueEvents(events) {
       offer(2, "集合完成 · 救生舱沿固定航线撤离，请沿途护航", 6, "mechanism");
     else if (event.kind === "rescue_encounter_approach")
       offer(1, "探测到沿线猎食者 · 靠近救生舱准备护航", 5, null);
-    else if (event.kind === "rescue_encounter_warning")
+    else if (
+      event.kind === "rescue_encounter_warning" &&
+      ocean.rescue?.status?.encounter?.threatCount > 0
+    )
       offer(3, "猎食者即将突袭救生舱 · 按住冲刺迎头拦截", 5, "mechanism");
     else if (event.kind === "rescue_intercepted") {
       effects.flash(event.entity.mesh.position, 0x7de5d5, 5);
       offer(4, "冲刺拦截成功 · 猎食者暂时退却", 4, "key");
-    } else if (event.kind === "rescue_encounter_cleared")
+    } else if (
+      event.kind === "rescue_encounter_cleared" &&
+      !ocean.rescue?.status?.encounter?.threatCount
+    )
       offer(2, "该航段威胁已解除 · 继续沿固定航线护航", 4, "mechanism");
     else if (event.kind === "rescue_capsule_hit") {
       effects.flash(ocean.rescue.escort.position, 0xffa561, 4);
@@ -3054,7 +3069,9 @@ function updateEntities(dt) {
     length: player.length,
     velocity: hunterPlayerVelocity,
   };
+  const lagoon = expedition.region.id === "hawaii" && isNursery(position);
   const flyingFishContext = {
+    allowLaunch: !lagoon || player.eaten > 0,
     surfaceMode: expedition.region.surfaceMode ?? surface.mode ?? "open",
     waterHeightAt: (x, z, time) =>
       surface.waterHeightAt?.(x, z, elapsed + time - player.elapsed) ??
@@ -3138,7 +3155,16 @@ function updateEntities(dt) {
       isNursery(position) &&
       mesh.position.distanceTo(position) < 32
     ) {
-      surfaceWildlifeHintUntil = elapsed + 8;
+      // 夏威夷的观察提示只响应主动抬头，留出成长目标和捕食通知的位置。
+      if (!lagoon) surfaceWildlifeHintUntil = elapsed + 8;
+      else if (
+        player.eaten > 0 &&
+        forward.y > 0.18 &&
+        elapsed >= notificationUntil
+      ) {
+        notify("表层有飞鱼群 · 向上游近，观察破水滑翔", 3);
+        surfaceWildlifeHintUntil = -1;
+      }
     }
     if (
       stepFlyingFish(
@@ -3335,6 +3361,7 @@ function updateEntities(dt) {
         Math.min(10, moveSpeed + (nurseryResident ? 0.8 : 1.5));
     } else if (entity.school) {
       const target = entityTarget.copy(entity.school.center);
+      if (entity.school.leadsToArch) guideLagoonSchool(target, player.elapsed);
       if (
         species.formation &&
         species.flying &&
@@ -4265,8 +4292,20 @@ function followCameraPose() {
       .sub(position)
       .normalize()
       .dot(forward);
-    offset.y -=
-      4.5 *
+    // 浅水时抬高视点，让前景主角与下方的远景巨鱼在画面中错开。
+    const rise = ocean.wreckPass.state.shelf
+      ? Math.min(
+          Math.max(0, -position.y - offset.y - 3),
+          5 *
+            THREE.MathUtils.smoothstep(
+              position.y - visitor.position.y,
+              -12,
+              34,
+            ),
+        )
+      : -4.5;
+    offset.y +=
+      rise *
       juvenileRatio *
       visitor.weight *
       THREE.MathUtils.smoothstep(alignment, 0.48, 0.82);
@@ -4352,9 +4391,30 @@ function updateCamera(dt) {
     titanState?.relicHeld && !titanState.escaped && !reducedMotionQuery.matches
       ? 9 * Math.max(0, 1 - titanState.wakeElapsed / 5)
       : 0;
+  const visitor = ocean.wreckPass;
+  let viewAngle = breach ? 57 : speed > 18 ? 69 : 60;
+  // 让横穿的完整侧影停在角色上方，转身脱离时平滑恢复冲刺视野。
+  if (
+    !breach &&
+    visitor?.state.shelf &&
+    visitor.focus.weight &&
+    camera.aspect > 1.2 &&
+    player.characterId !== "mechanical_shark"
+  ) {
+    const facing = wreckFacing
+      .copy(visitor.focus.position)
+      .sub(position)
+      .normalize()
+      .dot(forward);
+    const weight =
+      visitor.focus.weight *
+      THREE.MathUtils.smoothstep(facing, 0.7, 0.96) *
+      (1 - THREE.MathUtils.smoothstep(visitor.state.phase, 0.42, 0.75));
+    viewAngle = THREE.MathUtils.lerp(viewAngle, 51, weight);
+  }
   camera.fov = THREE.MathUtils.damp(
     camera.fov,
-    (breach ? 57 : speed > 18 ? 69 : 60) + awakeningFov,
+    viewAngle + awakeningFov,
     2.5,
     dt,
   );
@@ -4404,6 +4464,7 @@ function cameraAboveWater() {
 const amazonAtmosphereSample = {};
 const titanMoltenHaze = new THREE.Color(0x713a28);
 const wreckAtmosphereSample = {};
+const shelfWater = new THREE.Color(0x176076);
 function atmosphere(dt) {
   const aether = expedition.region.surfaceMode === "aether";
   const odyssey = expedition.region.id === "odyssey";
@@ -4459,6 +4520,14 @@ function atmosphere(dt) {
     color
       .set(aboveWater ? "#596970" : "#23434d")
       .lerp(new THREE.Color("#081a24"), aboveWater ? 0 : blend * 0.75);
+  if (storm && !aboveWater && ocean.wreckPass?.state.shelf) {
+    color.lerp(
+      shelfWater,
+      0.52 *
+        ocean.wreckPass.state.visibility *
+        (1 - THREE.MathUtils.smoothstep(effects.ink, 0, 0.2)),
+    );
+  }
   if (storm && ocean.weather?.flash)
     color.lerp(
       new THREE.Color("#91afbd"),
@@ -4972,13 +5041,15 @@ function updateHud() {
   )
     $("objective").textContent = t(activeObjectiveHint());
   if (ocean.progress) {
-    const { opened, next } = ocean.progress;
+    const { opened, next, passage } = ocean.progress;
     $("objective").textContent = t(
-      player.length < 25
-        ? "沿岩壁觅食 · 25米后挑战首位守卫"
-        : next
-          ? tr`击败守卫 ${opened + 1}/${MARIANA_GATES.length} · ${next.guideToGuardian ? "深水海德拉" : next.name}`
-          : "四道关卡已开 · 成长至30米，抵达海沟底部",
+      passage
+        ? tr`穿过${passage.name} · 沿微光继续下潜`
+        : player.length < 25
+          ? "沿岩壁觅食 · 25米后挑战首位守卫"
+          : next
+            ? tr`击败守卫 ${opened + 1}/${MARIANA_GATES.length} · ${next.guideToGuardian ? "深水海德拉" : next.name}`
+            : "四道关卡已开 · 成长至30米，抵达海沟底部",
     );
   }
   // 观察提示借用现有任务行，持续八秒，不被一次捕食通知立即覆盖。
@@ -5687,7 +5758,7 @@ function frame(now) {
       if (event === "washed")
         notify("种子仍在 · 按住缓游（K），绿环亮起时松手", 2);
       if (event === "planted") {
-        notify("第一处播种成功 1/2 · 前往②回流泥床，运送最后一粒", 5);
+        notify("第一处播种成功 1/2 · 先上浮到河心，过弯再下潜", 5);
         audio.quest("mechanism");
       }
       if (event === "restored") {

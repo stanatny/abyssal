@@ -13,7 +13,12 @@ export const PENGLAI_SKY_PROFILES = Object.freeze({
     fading: 5,
     speed: 6,
     damage: 18,
+    period: 5,
+    strikeStart: 3,
+    strikeEnd: 3.85,
+    chargeLead: 0.7,
     warning: "雷云正在聚集 · 留意移动雨幕，提前绕行或飞到云层上方",
+    activeWarning: "雷暴区 · 雨幕变亮时立即飞离，或躲到山后",
     hit: "雷暴放电 · 飞离雨幕，或借仙山实体遮挡",
   }),
   wind: Object.freeze({
@@ -28,6 +33,7 @@ export const PENGLAI_SKY_PROFILES = Object.freeze({
     speed: 14,
     damage: 18,
     warning: "云海阵风将至 · 观察风向，升降或从风幕侧面避开",
+    activeWarning: "罡风掠过 · 升降或从风幕侧面飞离",
     hit: "阵风掠过 · 飞离风幕，或借山体躲避",
   }),
 });
@@ -130,8 +136,35 @@ export function stepPenglaiWeather(pool, dt, player) {
 export function weatherDischarge(e) {
   if (e.phase !== "active") return -1;
   if (e.kind === "wind") return 0;
-  const phase = e.age % 5;
-  return phase >= 3 && phase < 3.85 ? Math.floor(e.age / 5) : -1;
+  const { period, strikeStart, strikeEnd } = e.profile;
+  const phase = e.age % period;
+  return phase >= strikeStart && phase < strikeEnd
+    ? Math.floor(e.age / period)
+    : -1;
+}
+// 末轮放电后仍有几秒雨幕，下一次放电恰好落在消散期，不应再蓄光或预警。
+function hasStormPulse(e) {
+  const { period, strikeStart, strikeEnd, active } = e.profile;
+  const cycle =
+    Math.floor(e.age / period) + (e.age % period >= strikeEnd ? 1 : 0);
+  return cycle * period + strikeStart < active;
+}
+export function weatherWarning(e) {
+  if (e.phase === "forming") return e.profile.warning;
+  if (e.phase !== "active") return "";
+  if (e.kind === "wind") return e.hitPulse === 0 ? "" : e.profile.activeWarning;
+  if (!hasStormPulse(e)) return "";
+  return weatherDischarge(e) >= 0 ? e.profile.hit : e.profile.activeWarning;
+}
+/** 用放电的同一时钟点亮云底，实际闪电和伤害仍只出现在放电窗口。 */
+export function stormCharge(e) {
+  if (e.phase !== "active" || e.kind !== "thunder" || !hasStormPulse(e))
+    return 0;
+  const { period, strikeStart, strikeEnd, chargeLead } = e.profile;
+  const phase = e.age % period;
+  if (phase >= strikeEnd) return 0;
+  const t = clamp((phase - (strikeStart - chargeLead)) / chargeLead, 0, 1);
+  return t * t * (3 - 2 * t);
 }
 export function weatherOpacity(e) {
   if (e.phase === "quiet") return 0;

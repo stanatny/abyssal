@@ -1,5 +1,8 @@
 export const AMAZON_SEED_HUD_EN = {
   洪林播种进度: "Seed-run progress",
+  "距②水平 {0}m": "Range to ② · {0}m",
+  "先上浮到河心，过弯再下潜": "Rise to midstream. Dive after the bend.",
+  "沿河心过弯，靠近②再下潜": "Stay midstream. Dive near ②.",
   "携带 {0} 粒 · 已播 {1}/2": "Seeds carried {0} · Sown {1}/2",
   "携带 {0} 粒 · 掉落 {1} 粒 · 已播 {2}/2":
     "Carrying {0} · Lost {1} · Sown {2}/2",

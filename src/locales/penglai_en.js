@@ -2,6 +2,12 @@ import { PENGLAI_EN as SPECIES_EN } from "../penglai_species.js";
 import "../penglai_lords.js";
 import "../penglai_transformation_species.js";
 export const PENGLAI_EN = Object.freeze({
+  "雷暴区 · 雨幕变亮时立即飞离，或躲到山后":
+    "Thunderstorm · Leave the brightening rain or shelter behind a peak",
+  "罡风掠过 · 升降或从风幕侧面飞离":
+    "Squall · Climb, dive or leave through the side",
+  "放电前，云芯和雨幕会提前约0.7秒变亮。立即飞离雨幕或躲到山后。雷云不会追踪角色，钢铁身躯可减伤。低于60米的低空与水下不受影响。":
+    "The clouds and rain brighten about 0.7 seconds before each strike. Leave the rain or take cover behind a peak. Storms do not follow you. Steel Body reduces damage. Air below 60m and underwater areas are safe from storms.",
   苍龙云阙: "Azure Cloud Gate",
   白虎镇山阙: "White Tiger Watchtowers",
   朱雀朝阳台: "Vermilion Sun Altar",

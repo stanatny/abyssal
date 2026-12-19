@@ -1,8 +1,14 @@
+import {
+  SHELF_PASS,
+  leavingShelf,
+  planShelfPass,
+} from "./bermuda_shelf_pass.js";
 import { createWreckSwim } from "./bermuda_wreck_swim.js";
 import * as THREE from "three";
 import { createCalderaSwimmer } from "./bermuda_caldera_swimmer.js";
 import {
   BERMUDA_WRECK_PASS,
+  bermudaWreckPassClear,
   canTriggerBermudaWreckPass,
   planBermudaWreckPass,
   sampleBermudaWreckPass,
@@ -20,6 +26,8 @@ export function createBermudaWreckPass(parent, options = {}) {
     direction = new THREE.Vector3(),
     previousCamera = new THREE.Vector3(),
     cameraStart = new THREE.Vector3(),
+    velocity = new THREE.Vector3(),
+    approach = {},
     projected = new THREE.Vector3(),
     localStart = new THREE.Vector3(),
     localEnd = new THREE.Vector3(),
@@ -29,14 +37,18 @@ export function createBermudaWreckPass(parent, options = {}) {
       rules.halfWidth,
     ),
     prior = {},
-    future = {},
-    horizon = 1.25,
+    forecast = Array.from({ length: 8 }, () => ({})),
+    future = forecast[forecast.length - 1],
+    horizon = 1.6,
     axis = new THREE.Vector3(0, 0, -1),
     sample = { position: [0, 0, 0], direction: [0, 0, -1] },
     state = {
       stage: "waiting",
+      shelf: false,
       phase: 0,
       age: 0,
+      lift: 0,
+      rate: 1,
       visibility: 0,
       started: false,
       prepared: false,
@@ -56,6 +68,9 @@ export function createBermudaWreckPass(parent, options = {}) {
     waitingAge = 0,
     retryAfter = 0,
     materialRetryAfter = 0,
+    breakaway = null,
+    swimTime = 0,
+    pursuit = 1,
     fadeRate = 0,
     fadeProgress = 0,
     fadeFrom = 0,
@@ -69,7 +84,16 @@ export function createBermudaWreckPass(parent, options = {}) {
       [dx, , dz] = pose.direction,
       px = point.x - x,
       pz = point.z - z;
-    return out.set(px * dx + pz * dz, point.y - y, pz * dx - px * dz);
+    const along = px * dx + pz * dz,
+      vertical = point.y - y;
+    if (!pose.pitch) return out.set(along, vertical, pz * dx - px * dz);
+    const c = Math.cos(pose.pitch),
+      s = Math.sin(pose.pitch);
+    return out.set(
+      along * c + vertical * s,
+      vertical * c - along * s,
+      pz * dx - px * dz,
+    );
   }
 
   // 对两帧之间的相对位移做三轴区间裁剪，覆盖镜头裁切点突变与高速穿越。
@@ -99,6 +123,83 @@ export function createBermudaWreckPass(parent, options = {}) {
     state.visibility = focus.weight = 0;
   }
 
+  // 只看玩家的实际位移。提前覆盖下一次抬头的余量，镜头摇摆不会惊动巨鱼。
+  function anticipate(position, radius) {
+    if (breakaway || fadeRate || state.phase >= rules.departurePhase) return;
+    velocity.subVectors(position, previous).divideScalar(frameStep);
+    const speedSq = velocity.lengthSq();
+    if ((speedSq < 16 ** 2 && velocity.y <= 2) || speedSq > 100 ** 2) return;
+    localPoint(localStart, previous, prior);
+    const along = THREE.MathUtils.clamp(
+      localStart.x,
+      -rules.halfLength,
+      rules.halfLength,
+    );
+    projected
+      .fromArray(prior.position)
+      .addScaledVector(direction.fromArray(prior.direction), along);
+    if (velocity.dot(projected.sub(previous)) <= 0) return;
+    for (let i = 1; i <= 9; i++) {
+      const t = i * 0.5;
+      projected.copy(previous).addScaledVector(velocity, t);
+      sampleBermudaWreckPass(plan, state.phase + t / rules.duration, approach);
+      localPoint(localEnd, projected, approach);
+      if (entryTime(localStart, localEnd, radius + 18) !== Infinity) {
+        // 不横移出探过地形的走廊，也不追随玩家反复改向。仅从下方赶来时上浮。
+        const y = prior.position[1];
+        breakaway = {
+          start: state.age,
+          lift:
+            previous.y < y - 12 ? THREE.MathUtils.clamp(-50 - y, 0, 100) : 0,
+        };
+        return;
+      }
+      localStart.copy(localEnd);
+    }
+  }
+
+  // 同一条解析曲线用于实际移动和前视检测，升速与上浮在两端平滑衔接。
+  function track(age, out) {
+    if (plan.shelf) {
+      // 预测也沿用加速积分，避免把短时喷射误判成会撞上尚未转身的鱼尾。
+      const dt = age - state.age;
+      const coast = THREE.MathUtils.smoothstep(state.phase, 0.39, 0.63);
+      const target = 1 + (pursuit - 1) * (1 - 0.54 * coast);
+      const rate = THREE.MathUtils.damp(state.rate, target, 4, dt);
+      const travel = target * dt + (state.rate - rate) / 4;
+      const phase = Math.min(1, state.phase + travel / SHELF_PASS.duration);
+      sampleBermudaWreckPass(plan, phase, out);
+      const d = out.direction;
+      out.pitch = Math.asin(d[1]);
+      const h = Math.hypot(d[0], d[2]);
+      d[0] /= h;
+      d[1] = 0;
+      d[2] /= h;
+      out.phase = phase;
+      out.rate = rate;
+      out.lift = 0;
+      return;
+    }
+    const t = breakaway ? Math.max(0, age - breakaway.start) : 0;
+    const ramp = Math.min(1, t / 2);
+    // 积分 smoothstep，满速后每秒多走 1.45 秒的航程。
+    const extra = 1.45 * (ramp ** 3 * (2 - ramp) + Math.max(0, t - 2));
+    const phase = Math.min(1, (age + extra) / rules.duration);
+    sampleBermudaWreckPass(plan, phase, out);
+    out.lift = breakaway
+      ? breakaway.lift * THREE.MathUtils.smoothstep(t, 0, 5.5)
+      : 0;
+    out.position[1] += out.lift;
+    // 抬头时尾端也要留在原有的安全水层内，临近水面前回正。
+    out.pitch = Math.min(
+      0.13 * Math.sin(Math.PI * Math.min(1, t / 5.5)),
+      out.lift / rules.halfLength,
+      Math.max(0, -50 - out.position[1]) / rules.halfLength,
+    );
+    out.phase = phase;
+    out.rate = 1 + 1.45 * THREE.MathUtils.smoothstep(ramp, 0, 1);
+  }
+
   function guard(before, point, radius) {
     if (state.stage === "complete") return;
     localPoint(localStart, before, prior);
@@ -108,23 +209,27 @@ export function createBermudaWreckPass(parent, options = {}) {
       return;
     }
     // 预判只启动一次淡出，回头或减速不再显形。硬边界另行逐帧检查。
-    projected
-      .subVectors(point, before)
-      .multiplyScalar(horizon / frameStep)
-      .add(point);
-    localPoint(localStart, projected, future);
-    const hit = entryTime(localEnd, localStart, radius + 5);
-    if (hit === Infinity) return;
-    if (!fadeRate) {
-      fadeRate = 1 / 0.9;
-      fadeFrom = state.visibility;
+    // 上浮时弧线中段可能比首尾连线更接近玩家。玩家和最终镜头复用每帧的分段预测。
+    velocity.subVectors(point, before).divideScalar(frameStep);
+    const segment = horizon / forecast.length;
+    for (let i = 0; i < forecast.length; i++) {
+      projected.copy(point).addScaledVector(velocity, (i + 1) * segment);
+      localPoint(localStart, projected, forecast[i]);
+      const hit = entryTime(localEnd, localStart, radius + 5);
+      if (hit !== Infinity) {
+        if (!fadeRate) {
+          fadeRate = 1 / 1.45;
+          fadeFrom = state.visibility;
+        }
+        const remaining = (i + hit) * segment;
+        fadeRate = Math.max(
+          fadeRate,
+          (1 - fadeProgress) / Math.max(frameStep, remaining * 0.66),
+        );
+        return;
+      }
+      localEnd.copy(localStart);
     }
-    // 冲刺转向后按触及硬边界的剩余时间加快淡出。只改变后续速率，不重算已走过的进度。
-    const contact = entryTime(localEnd, localStart, radius + 3);
-    fadeRate = Math.max(
-      fadeRate,
-      (1 - fadeProgress) / Math.max(frameStep, contact * horizon * 0.85),
-    );
   }
 
   // 跟随镜头完成插值、地形及船体裁切后，再检查渲染帧将使用的实际位置。
@@ -187,23 +292,33 @@ export function createBermudaWreckPass(parent, options = {}) {
       waitingAge += step;
       if (!state.prepared && waitingAge >= materialRetryAfter && !task)
         prepare();
-      if (
+      const ready =
         state.prepared &&
         hasPrevious &&
         waitingAge >= retryAfter &&
-        canTriggerBermudaWreckPass(position, previous, frame.forward)
+        frame.forward;
+      const shelf = ready && leavingShelf(position, previous, frame.forward);
+      if (
+        shelf ||
+        (ready && canTriggerBermudaWreckPass(position, previous, frame.forward))
       ) {
         retryAfter = waitingAge + 1;
-        plan = planBermudaWreckPass(position, {
-          forward: frame.forward,
-          cameraPosition: frame.cameraPosition,
-          playerLength: frame.playerLength,
-          heightAt: options.heightAt,
-          reducedMotion: frame.reducedMotion,
-        });
+        if (shelf)
+          plan = planShelfPass(position, frame.forward, (route) =>
+            bermudaWreckPassClear(route, options.heightAt),
+          );
+        else
+          plan = planBermudaWreckPass(position, {
+            forward: frame.forward,
+            cameraPosition: frame.cameraPosition,
+            playerLength: frame.playerLength,
+            heightAt: options.heightAt,
+            reducedMotion: frame.reducedMotion,
+          });
         if (plan) {
           state.stage = "passing";
           state.started = true;
+          state.shelf = !!plan.shelf;
 
           options.onStart?.(state);
         }
@@ -216,37 +331,56 @@ export function createBermudaWreckPass(parent, options = {}) {
     }
     if (state.stage === "complete") return;
     frameStep = step;
-    sampleBermudaWreckPass(plan, state.phase, prior);
-    state.age = Math.min(rules.duration, state.age + step);
-    state.phase = state.age / rules.duration;
-    state.stage = state.phase < rules.departurePhase ? "passing" : "departing";
-    sampleBermudaWreckPass(plan, state.phase, sample);
-    sampleBermudaWreckPass(
-      plan,
-      (state.age + horizon) / rules.duration,
-      future,
-    );
+    const radius = Math.max(2, Number(frame.playerLength) || 6) * 0.5;
+    track(state.age, prior);
+    // 用玩家实际靠近的速度带动划水，沿预检航线加快一次。转身、停游和镜头抖动都不会把它拉回来。
+    if (plan.shelf) {
+      velocity.subVectors(position, previous).divideScalar(step);
+      projected.fromArray(prior.position).sub(previous).normalize();
+      const closing =
+        velocity.dot(projected) > 0 ? Math.hypot(velocity.x, velocity.z) : 0;
+      const pace = THREE.MathUtils.clamp(
+        (closing * SHELF_PASS.duration) / 300,
+        1,
+        6,
+      );
+      pursuit = Math.max(pursuit, pace);
+    } else anticipate(position, radius);
+    track(state.age + step, sample);
+    state.age += step;
+    state.phase = sample.phase;
+    state.lift = sample.lift;
+    state.rate = sample.rate;
+    const depart = plan.shelf ? SHELF_PASS.depart : rules.departurePhase;
+    state.stage = state.phase < depart ? "passing" : "departing";
+    for (let i = 0; i < forecast.length; i++)
+      track(state.age + (horizon * (i + 1)) / forecast.length, forecast[i]);
     model.position.fromArray(sample.position);
     direction.fromArray(sample.direction);
     model.quaternion.setFromUnitVectors(axis, direction);
-    guard(
-      previous,
-      position,
-      Math.max(2, Number(frame.playerLength) || 6) * 0.5,
-    );
+    model.rotateX(sample.pitch);
+    guard(previous, position, radius);
     previous.copy(position);
     cameraStart.copy(previousCamera);
     guardCamera(frame.cameraPosition);
     if (state.stage === "complete") return;
     const bend =
       direction.z * future.direction[0] - direction.x * future.direction[2];
-    if (swim) swim.pose(state.age, bend * 8);
-    else model.userData.animate?.(state.age, 0.55);
+    // 先加快鳍和尾柄的划水，再让躯干跟上，避免突然改变骨骼相位。
+    const effort = plan.shelf
+      ? THREE.MathUtils.smoothstep(state.rate, 1, 3)
+      : breakaway
+        ? THREE.MathUtils.smoothstep(state.age - breakaway.start, 0, 1.15)
+        : 0;
+    swimTime += step * (1 + 0.65 * effort);
+    if (swim) swim.pose(swimTime, bend * 8);
+    else model.userData.animate?.(swimTime, 0.55);
     model.updateMatrixWorld(true);
     focus.position.copy(model.position);
     const onset = THREE.MathUtils.smoothstep(state.age, 0.5, 3),
       departure =
-        1 - THREE.MathUtils.smoothstep(state.phase, rules.departurePhase, 0.68);
+        1 -
+        THREE.MathUtils.smoothstep(state.phase, depart, plan.shelf ? 1 : 0.68);
     fadeProgress = Math.min(1, fadeProgress + step * fadeRate);
     state.visibility = onset * departure;
     if (fadeRate)
@@ -264,7 +398,11 @@ export function createBermudaWreckPass(parent, options = {}) {
     state.stage = "waiting";
     state.phase = state.age = 0;
     state.started = false;
+    state.shelf = false;
     plan = null;
+    breakaway = null;
+    state.lift = swimTime = 0;
+    state.rate = pursuit = 1;
     hasPrevious = false;
     waitingAge = retryAfter = 0;
     materialRetryAfter = 0;

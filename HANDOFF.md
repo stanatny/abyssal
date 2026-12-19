@@ -1,5 +1,11 @@
 # ABYSSAL Development Handoff
 
+v0.11.40 publication authorized — 2026-12-20. The user requests committing the current logic, pushing it to main and rebuilding Pages. Publish the Bermuda spectacle checkpoint `d6c7047`, the seven-map guidance follow-up and the shelf sighting with its distant call. Earlier local-only labels remain historical for their reviewed candidates. Use the existing GitHub Pages workflow and official game URL. Complete full tests, format/build, exact-commit deployment and compiled-site checks. Preserve other worktrees, prior preview services and evidence. See [the release record](docs/release_v0_11_40.md).
+
+Bermuda shelf sighting — 2026-12-20. [Local review and recording](docs/bermuda_shelf_pass_20261220.md). Test a normal outward crossing, Sprint, the turn toward the north cave entrance and a restart. Keep the older wreck encounter as a fallback sharing the same once-per-run state. No release or deployment.
+
+Regional playtest — 2026-12-19. The [follow-up](docs/regional_playtest_20261219.md) covers rushing the liner visitor and all seven regional improvements. Reproduce at the wreck by swimming straight, sprinting after the reveal and pitching up. Preserve the dedicated trial entry separately from production.
+
 Bermuda local checkpoint — 2026-12-19. The user authorized one local commit of the wreck encounter, storm surface and sleeping guardian through the pickup revision. This supersedes earlier no-commit notes for this slice. Keep v0.11.39, the temporary trial and the published site unchanged. The subsequent seven-map review is exploratory.
 
 Bermuda sleeping guardian — 2026-12-19. The [guard and pickup follow-up](docs/bermuda_spectacle_20261218.md#sleeping-guardian-and-pickup) refines the shared creature and cave cues locally. Preserve the original pickup rules. The existing temporary trial still serves the earlier build below.

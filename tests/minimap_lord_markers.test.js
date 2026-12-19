@@ -8,6 +8,10 @@ import {
   hitBoss,
 } from "../src/boss_rules.js";
 import { createPlayer } from "../src/simulation.js";
+import { ODYSSEY_WORLD } from "../src/odyssey_config.js";
+import { createWindTrialRuntime } from "../src/odyssey_wind_trial.js";
+import { atlantisKeyNavigation } from "../src/atlantis_key_guidance.js";
+import { t as translate } from "../src/i18n.js";
 import { WORLD } from "../src/world_config.js";
 import { setLanguage, getLanguage } from "../src/i18n.js";
 import { createAmazonSeedRun } from "../src/amazon_seed_run.js";
@@ -128,6 +132,112 @@ const common = {
   sonarActive: false,
   contacts: [],
 };
+
+test("each Odyssey board and the final arch show their own localized name and signed depth", (t) => {
+  const prior = getLanguage();
+  t.after(() => setLanguage(prior));
+  const { root, map } = radar(t);
+  const runtime = createWindTrialRuntime({ seed: 3 });
+  const label = root.querySelector(".minimap-depth-label");
+  const draw = (position) => {
+    const snapshot = map.update({
+      ...common,
+      world: ODYSSEY_WORLD,
+      position,
+      waypoints: runtime.waypoints(),
+    });
+    assert.equal(label.textContent, snapshot.depthLabel);
+    assert.ok(root.getAttribute("aria-label").includes(label.textContent));
+    return label.textContent;
+  };
+  for (const [lang, names] of [
+    ["zh-CN", ["石柱之门", "浅礁之门", "回声风门", "涡心之门", "归航拱门"]],
+    [
+      "en",
+      ["Pillar Gate", "Reef Gate", "Echo Gate", "Vortex Gate", "Homeward Arch"],
+    ],
+  ]) {
+    setLanguage(lang);
+    runtime.reset();
+    for (const [i, p] of runtime.waypoints().entries()) {
+      assert.equal(draw({ ...p, y: p.y - 5 }), names[i] + " ↑ 20m");
+      assert.equal(draw({ ...p, y: p.y + 6 }), names[i] + " ↓ 24m");
+    }
+    const first = runtime.waypoints()[0];
+    runtime.state.gates.reef_gate.defeated = true;
+    assert.ok(draw(first).startsWith(names[1]));
+    runtime.state.gates.reef_gate.solved = true;
+    assert.ok(draw(first).startsWith(names[0]));
+    runtime.state.unlocked = true;
+    assert.equal(draw({ x: -210, y: -135, z: -690 }), names[4] + " ↑ 360m");
+    assert.equal(draw({ x: -160, y: -35, z: -600 }), names[4] + " ↓ 40m");
+    assert.equal(
+      draw({ x: -160, y: -45, z: -600 }),
+      names[4] + (lang === "en" ? " · Level" : " · 同层"),
+    );
+  }
+  map.reset();
+  assert.equal(root.dataset.routeCaption, undefined);
+});
+
+test("an open Mariana passage keeps a descent cue after reaching the lip, not an arrow back to the mouth", (t) => {
+  const prior = getLanguage();
+  t.after(() => setLanguage(prior));
+  const { root, map } = radar(t);
+  const waypoint = {
+    x: -65,
+    y: -650,
+    z: -350,
+    name: "潮汐之门",
+    passage: true,
+    open: false,
+  };
+  const draw = (y) => {
+    map.update({
+      ...common,
+      position: { ...waypoint, y },
+      waypoints: [waypoint],
+    });
+    return root.querySelector(".minimap-depth-label").textContent;
+  };
+  setLanguage("zh-CN");
+  assert.equal(draw(-630), "潮汐之门 ↓ 80m");
+  assert.equal(draw(-647), "潮汐之门 · 继续下潜");
+  assert.equal(draw(-683), "潮汐之门 · 继续下潜");
+  setLanguage("en");
+  assert.equal(draw(-669), "Tidal Threshold · Dive");
+});
+
+test("Atlantis key entry card, radar and accessible depth agree at both sides of the level tolerance", (t) => {
+  const prior = getLanguage();
+  t.after(() => setLanguage(prior));
+  const { root, map } = radar(t);
+  const entry = {
+    x: 0,
+    y: -300,
+    z: -670,
+    key: true,
+    open: false,
+    name: "纪念圣厅",
+    entry: "下层大厅入口",
+  };
+  for (const lang of ["zh-CN", "en"]) {
+    setLanguage(lang);
+    for (const gap of [-9, -8, -5, 0, 5, 8, 9]) {
+      const position = { ...entry, y: entry.y + gap };
+      const snapshot = map.update({ ...common, position, waypoints: [entry] });
+      const expected = translate(
+        atlantisKeyNavigation(entry, position).vertical,
+      );
+      assert.equal(
+        root.querySelector(".minimap-depth-label").textContent,
+        expected,
+      );
+      assert.equal(snapshot.depthLabel, expected);
+      assert.ok(root.getAttribute("aria-label").includes(expected));
+    }
+  }
+});
 
 test("actual battle discovery persists without sonar and defeat changes the marker shape", (t) => {
   const { root, map } = radar(t),
@@ -323,7 +433,10 @@ test("numbered seed beds stay fixed and turn into persistent checks after real s
     run.step(0.7, { player: {}, position, slow: true, blocked: () => false }),
     "planted",
   );
-  update();
+  const crossing = update();
+  assert.equal(crossing.depthLabel, translate(run.bendHint(position)));
+  assert.ok(root.getAttribute("aria-label").includes(crossing.depthLabel));
+  assert.equal(root.dataset.routeCaption, "bend");
   assert.equal(first.dataset.status, "complete");
   assert.equal(first.children[1].textContent, "✓");
   assert.equal(first.getAttribute("transform"), fixed);

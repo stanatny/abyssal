@@ -1548,6 +1548,9 @@ export function createOdysseyWindEnvironment({
       cliffPrepare();
     }
     const finishChannels = [];
+    const vaultStreams = [];
+    const pathBeads = 64,
+      vaultBeadsPerSide = 10;
     let threshold = null;
     if (finish && monumentSite) {
       threshold = new THREE.Group();
@@ -1562,6 +1565,23 @@ export function createOdysseyWindEnvironment({
       group.add(threshold);
       const offset =
         monumentSite.position[1] - (monumentSite.height ?? 180) / 2 - 16;
+      // 两排琥珀流光从拱顶内沿汇向终点上方，与原水路共用实例和开门条件。
+      const roof = AEOLUS_ARCH.roofY + offset - 1.6;
+      for (const side of [-1, 1]) {
+        const edge = side * (AEOLUS_ARCH.halfWidth - 4);
+        const start = -AEOLUS_ARCH.halfDepth + 3;
+        const local = (x, y, z) =>
+          new THREE.Vector3(x, y, z)
+            .applyQuaternion(threshold.quaternion)
+            .add(threshold.position);
+        vaultStreams.push(
+          new THREE.QuadraticBezierCurve3(
+            local(edge, roof - 4, start),
+            local(edge * 0.76, roof, 0),
+            local(side * 0.9, roof, finish.center[2] - threshold.position.z),
+          ),
+        );
+      }
       // 归航嵌纹落在真正的拱内侧墙与底板上，撤去会阻挡新入口的远端四柱。
       for (let i = 0; i < 4; i++) {
         const m = keep(
@@ -1648,12 +1668,13 @@ export function createOdysseyWindEnvironment({
             depthWrite: false,
           }),
         ),
-        64,
+        pathBeads + vaultStreams.length * vaultBeadsPerSide,
       );
       homewardBeads.name = "aeolus_homeward_direction_beads";
       homewardBeads.frustumCulled = false;
       homewardRoot.add(homewardBeads);
     }
+    const beadTangent = new THREE.Vector3();
     let monumentTask = null;
     function prepareMonument() {
       if (
@@ -2029,16 +2050,32 @@ export function createOdysseyWindEnvironment({
         if (threshold) threshold.visible = state.homewardReady;
         if (homewardCurve && homewardBeads && homewardRoot.visible) {
           const speed = 22 / Math.max(1, homewardCurve.getLength());
-          for (let i = 0; i < 64; i++) {
-            const t = (i / 64 + activeTime * speed) % 1;
-            dummy.position.copy(homewardCurve.getPointAt(t));
+          const flowTime = reduced ? 0 : activeTime;
+          for (let i = 0; i < pathBeads; i++) {
+            const t = (i / pathBeads + flowTime * speed) % 1;
+            homewardCurve.getPointAt(t, dummy.position);
             dummy.quaternion.setFromUnitVectors(
               UP,
-              homewardCurve.getTangentAt(t),
+              homewardCurve.getTangentAt(t, beadTangent),
             );
             dummy.scale.set(0.8, 3.5, 0.8);
             dummy.updateMatrix();
             homewardBeads.setMatrixAt(i, dummy.matrix);
+          }
+          let index = pathBeads;
+          for (const stream of vaultStreams) {
+            for (let i = 0; i < vaultBeadsPerSide; i++) {
+              const t = ((i + 0.5) / vaultBeadsPerSide + flowTime * 0.32) % 1;
+              stream.getPoint(t, dummy.position);
+              dummy.quaternion.setFromUnitVectors(
+                UP,
+                stream.getTangent(t, beadTangent),
+              );
+              const width = 0.6 * Math.sin(Math.PI * t);
+              dummy.scale.set(width, 2.6, width);
+              dummy.updateMatrix();
+              homewardBeads.setMatrixAt(index++, dummy.matrix);
+            }
           }
           homewardBeads.instanceMatrix.needsUpdate = true;
         }

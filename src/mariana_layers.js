@@ -131,6 +131,8 @@ export function createMarianaLayer(parent, keep, { gate, material, bounds }) {
 
 /** 波纹只留在自然椭圆入口，边缘渐隐，不绘制矩形平台或强烈同心靶标。 */
 export function createMarianaSeal(parent, keep, gate, time) {
+  // 每座门只绘制一张曲面。解锁时沿用相同几何和材质，把帘面收成随水流下沉的余辉。
+  const opening = { value: -1 };
   const mat = keep(
     new THREE.MeshBasicMaterial({
       color: gate.color,
@@ -143,16 +145,18 @@ export function createMarianaSeal(parent, keep, gate, time) {
   );
   mat.onBeforeCompile = (s) => {
     s.uniforms.pressureTime = time;
+    s.uniforms.pressureOpening = opening;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 sealUv;")
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nsealUv=uv;",
+        // 曲面绕 X 轴旋转后局部 Y 指向负 Z，反向一次才能贴合岩唇的不对称轮廓。
+        "#include <begin_vertex>\ntransformed.y=-transformed.y;sealUv=uv;",
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec2 sealUv;uniform float pressureTime;",
+        "#include <common>\nvarying vec2 sealUv;uniform float pressureTime;uniform float pressureOpening;",
       )
       .replace(
         "#include <color_fragment>",
@@ -160,10 +164,20 @@ export function createMarianaSeal(parent, keep, gate, time) {
       vec2 q=(sealUv-.5)*2.;float r=length(q);
       float veil=.5+.5*sin(q.x*13.+sin(q.y*9.-pressureTime*.35)*2.+pressureTime*.5);
       float edge=smoothstep(.62,.91,r)*(1.-smoothstep(.91,1.,r));
-      diffuseColor.a*=((.13+veil*.12)*(1.-smoothstep(.75,1.,r))+edge*.7);`,
+      float curtain=(.13+veil*.12)*(1.-smoothstep(.75,1.,r))+edge*.7;
+      if(pressureOpening>=0.) {
+        float sweep = smoothstep(0.,.29,pressureOpening);
+        float jitter = sin(9.*q.x+6.*q.y+pressureTime*1.8)*.018;
+        float front = .89*sweep+jitter;
+        float foam = 1.-smoothstep(.012,.115,abs(r-front));
+        curtain *= smoothstep(front-.06,front+.08,r)*(1.-sweep);
+        curtain += foam*(1.3+veil)*smoothstep(0.,.08,pressureOpening);
+        curtain *= 1.-smoothstep(.44,1.,pressureOpening);
+      }
+      diffuseColor.a*=curtain;`,
       );
   };
-  mat.customProgramCacheKey = () => "mariana_organic_seal_v2";
+  mat.customProgramCacheKey = () => "mariana_organic_seal_v3";
   const curtain = keep(new THREE.CircleGeometry(1, 96));
   const vertices = curtain.attributes.position;
   for (let i = 1; i < vertices.count; i++) {
@@ -189,5 +203,34 @@ export function createMarianaSeal(parent, keep, gate, time) {
     z: gate.z,
     axes: new THREE.Vector3(gate.width * 0.61, 3, gate.depthSize * 0.61),
   };
-  return { gate, membrane, barrier };
+  const wake = membrane.clone();
+  wake.name = `pressure_wake_${gate.id}`;
+  let elapsed = 0;
+  function open() {
+    if (!membrane.visible) return;
+    membrane.visible = false;
+    opening.value = 0;
+    parent.add(wake);
+  }
+  function update(dt, reducedMotion) {
+    if (!wake.parent) return;
+    if (Number.isFinite(dt) && dt > 0) elapsed += dt;
+    const progress = Math.min(1, elapsed / 3.2);
+    // 减少动态时直接显示洞缘，只淡出而不扫过洞口或移动表面。
+    opening.value = reducedMotion
+      ? THREE.MathUtils.lerp(0.29, 1, progress)
+      : progress;
+    if (!reducedMotion)
+      wake.position.y =
+        -gate.depth - 14 * THREE.MathUtils.smoothstep(progress, 0.22, 1);
+    if (progress >= 1) wake.removeFromParent();
+  }
+  function reset() {
+    wake.removeFromParent();
+    wake.position.copy(membrane.position);
+    elapsed = 0;
+    opening.value = -1;
+    membrane.visible = true;
+  }
+  return { gate, membrane, barrier, open, update, reset };
 }

@@ -176,12 +176,18 @@
     font-size: 9px;
   }
   #amazon-seed-hud .seed-hud-timing {
-    padding: 3px 5px;
+    position: relative;
+    padding: 3px 5px 5px;
     margin-top: 0;
     font-size: 9px;
   }
+  /* 复用操作卡底边，保持横屏雷达位置及缓游按钮的触控范围。 */
   #amazon-seed-hud .seed-hud-meter {
-    display: none;
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    overflow: hidden;
   }
   #hud:has(#amazon-seed-hud:not([hidden])[data-complete="false"])
     #combat-status {

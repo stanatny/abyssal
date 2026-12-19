@@ -6,7 +6,7 @@
 
 A single-player 3D survival and exploration game. Feed, grow, escape predators and challenge sea monsters across eight worlds, from sunlit reefs to alien oceans and mythic skies.
 
-**v0.11.39**: Explore richer seabeds across seven ocean worlds, with HF-generated surface textures, local sand ridges and habitat-aware 3D benthic life. Bermuda’s giant also gains a refined hide. [Release notes](docs/release_v0_11_39.md).
+**v0.11.40**: Meet a vast swimming guardian beyond Bermuda’s shallows, hear its distant call and chase it toward the deep. Storm waves, the sleeping guardian and regional exploration cues also improve. [Release notes](docs/release_v0_11_40.md).
 
 Deep beds use sponges, branching forms or mineral debris according to depth and terrain; Europa’s fictional siphons cluster near its vents. Shared assets, distance limits and bounded detail levels keep the added scenery contained.
 
@@ -91,12 +91,13 @@ npm run build
 - [Amazon ecology density — local audit and findings](docs/amazon_density_audit_20261130.md)
 - [Layered landmark medallions and theme colors — local review](docs/guide_landmark_depth_20261130.md)
 - [Distinct Guide landmarks and Squid passive — local review](docs/guide_landmark_symbols_20261130.md)
+- [Bermuda shelf encounter and giant pursuit — local review](docs/bermuda_shelf_pass_20261220.md)
 - [Sprint control and current-lane feedback — local review](docs/bermuda_sprint_feedback_20261130.md)
 - [Europa fixed-route rescue and protected evacuation — local review](docs/europa_rescue_fixed_route_20261130.md)
 - [Three-map runtime and performance review — local candidate](docs/three_map_runtime_review_20261127.md)
 - [Scylla navigation and turning — local review](docs/odyssey_scylla_navigation_fix_20261126.md)
 
-- [Current release — v0.11.39](docs/release_v0_11_39.md) · [Previous release — v0.11.38](docs/release_v0_11_38.md)
+- [Current release — v0.11.40](docs/release_v0_11_40.md) · [Previous release — v0.11.39](docs/release_v0_11_39.md)
 - [Odyssean Sea expansion — design and validation](docs/odyssey_map_expansion_20261124.md)
 - [Four Winds trial — confirmed design](docs/odyssey_four_winds_trial_plan_20261124.md) · [implementation and validation](docs/odyssey_four_winds_implementation_20261124.md)
 - [Amazon river redesign — local review candidate](docs/amazon_river_redesign.md)
