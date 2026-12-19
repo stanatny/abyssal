@@ -69,8 +69,12 @@ export function createBermudaTitanRelic() {
     triangle = new THREE.Triangle(),
     nearest = new THREE.Vector3();
   let disposed = false;
-  let carriedMesh;
+  let carriedMesh,
+    transferring = false;
+  const intake = new THREE.Vector3(),
+    start = new THREE.Vector3();
   function clearCarrier() {
+    transferring = false;
     carriedMesh?.removeFromParent();
   }
   return {
@@ -82,8 +86,29 @@ export function createBermudaTitanRelic() {
       carriedMesh.name = "carried_amber_heart";
       // 石台上的晶簇以米建模；角色局部空间按一条体长归一化。
       carriedMesh.scale.setScalar(0.011);
-      carriedMesh.position.set(0.025, -0.018, intakeOffset);
+      intake.set(0.025, -0.018, intakeOffset);
+      carriedMesh.position.copy(intake);
+      root.getWorldPosition(start);
+      transferring = true;
       avatar.add(carriedMesh);
+    },
+    // Collection has already settled. Move the same carried mesh out of the
+    // recess toward the live intake, even if the swimmer turns immediately.
+    updateCarry(age, reducedMotion) {
+      if (!transferring || !carriedMesh.parent) return;
+      const avatar = carriedMesh.parent;
+      const t = reducedMotion ? 1 : THREE.MathUtils.smoothstep(age, 0, 0.46);
+      if (t >= 1) {
+        carriedMesh.position.copy(intake);
+        carriedMesh.scale.setScalar(0.011);
+        transferring = false;
+        return;
+      }
+      const p = carriedMesh.position.copy(start);
+      p.y += 2.1 * Math.sin(Math.PI * t);
+      avatar.worldToLocal(p).lerp(intake, t);
+      const scale = Math.max(0.001, avatar.matrixWorld.getMaxScaleOnAxis());
+      carriedMesh.scale.setScalar(THREE.MathUtils.lerp(1 / scale, 0.011, t));
     },
     clearCarrier,
     getPickupSurfacePoints(intakePoint, target = []) {

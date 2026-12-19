@@ -100,8 +100,11 @@ export function stepSurface(
   if (previous.y <= previousWaterline - diveDepth) state.divingRequired = false;
   const crossed =
     previous.y < previousWaterline - 0.001 && proposed.y >= waterline;
+  // 用前后身体到水面的相对间距求交点；下降的浪面不能把已蓄满的水下段截成零。
+  const previousGap = previousWaterline - previous.y;
+  const currentGap = waterline - proposed.y;
   const underwaterFraction = crossed
-    ? clamp((waterline - previous.y) / (proposed.y - previous.y), 0, 1)
+    ? clamp(previousGap / (previousGap - currentGap), 0, 1)
     : proposed.y < waterline
       ? 1
       : 0;

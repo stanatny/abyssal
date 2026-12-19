@@ -21,6 +21,7 @@ export function createVisualPipeline(renderer, scene, camera) {
     createMarineEnvironment(renderer, {
       night: kind === "night",
       ice: kind === "ice",
+      storm: kind === "storm",
     }),
   );
   scene.environment = environments.select();
@@ -59,12 +60,13 @@ export function createVisualPipeline(renderer, scene, camera) {
       ink = 0,
       night = false,
       ice = false,
+      storm = false,
     }) {
       if (disposed) return;
       // 天空高度不是负水深，不能向辉光与颗粒着色器传入负强度。
       depth = aboveWater ? 0 : Math.max(0, Number.isFinite(depth) ? depth : 0);
       const reflection = environments.select(
-        ice ? "ice" : night ? "night" : "day",
+        ice ? "ice" : night ? "night" : storm ? "storm" : "day",
       );
       if (scene.environment !== reflection) scene.environment = reflection;
       particles.points.position.copy(position);
@@ -165,7 +167,7 @@ export function createVisualPipeline(renderer, scene, camera) {
  */
 export function createMarineEnvironment(
   renderer,
-  { night = false, ice = false } = {},
+  { night = false, ice = false, storm = false } = {},
 ) {
   const backdrop = new THREE.Scene();
   const geometry = new THREE.SphereGeometry(20, 32, 20);
@@ -178,7 +180,9 @@ export function createMarineEnvironment(
             ? [0.025, 0.055, 0.065]
             : night
               ? [0.025, 0.05, 0.075]
-              : [0.075, 0.11, 0.105]),
+              : storm
+                ? [0.035, 0.052, 0.06]
+                : [0.075, 0.11, 0.105]),
         ),
       },
       upperTone: {
@@ -187,7 +191,9 @@ export function createMarineEnvironment(
             ? [0.11, 0.18, 0.21]
             : night
               ? [0.09, 0.17, 0.26]
-              : [0.46, 0.67, 0.74]),
+              : storm
+                ? [0.24, 0.3, 0.34]
+                : [0.46, 0.67, 0.74]),
         ),
       },
       keyDirection: {
@@ -197,17 +203,26 @@ export function createMarineEnvironment(
       },
       keyTone: {
         value: new THREE.Vector3(
-          ...(ice ? [0, 0, 0] : night ? [0.9, 1.3, 1.8] : [2.8, 2.65, 2.15]),
+          ...(ice
+            ? [0, 0, 0]
+            : night
+              ? [0.9, 1.3, 1.8]
+              : storm
+                ? [0.45, 0.52, 0.57]
+                : [2.8, 2.65, 2.15]),
         ),
       },
-      keyPower: { value: night ? 96 : 24 },
+      keyPower: { value: night ? 96 : storm ? 5 : 24 },
+      stormMix: { value: storm ? 1 : 0 },
       fillTone: {
         value: new THREE.Vector3(
           ...(ice
             ? [0.13, 0.21, 0.22]
             : night
               ? [0.12, 0.22, 0.32]
-              : [0.32, 0.5, 0.58]),
+              : storm
+                ? [0.3, 0.37, 0.4]
+                : [0.32, 0.5, 0.58]),
         ),
       },
     },
@@ -215,13 +230,16 @@ export function createMarineEnvironment(
       void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `varying vec3 vDirection;
       uniform vec3 lowerTone, upperTone, keyDirection, keyTone, fillTone;
-      uniform float keyPower;
+      uniform float keyPower, stormMix;
       void main() {
         vec3 d = normalize(vDirection);
         vec3 color = mix(lowerTone, upperTone, smoothstep(-0.2, 0.85, d.y));
         float key = pow(max(0.0, dot(d, keyDirection)), keyPower);
         float softbox = pow(max(0.0, dot(d, normalize(vec3(0.75, 0.38, -0.4)))), 7.0);
         color += keyTone * key + fillTone * softbox;
+        float cloud = .5 + .24*sin(d.x*11.0+d.z*7.0)*sin(d.z*13.0-d.y*9.0)
+          + .12*sin(d.x*29.0-d.z*17.0+d.y*11.0);
+        color *= mix(1.0, .56 + cloud*.7, stormMix);
         gl_FragColor = vec4(color, 1.0);
       }`,
   });

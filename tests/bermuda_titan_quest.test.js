@@ -932,3 +932,50 @@ test("sleeping volleys deliver individual warned hits without lava or repeated q
     false,
   );
 });
+
+test("The amber ring distinguishes a locked lift, open pickup, warning, impact and carried state", (t) => {
+  const { quest, parent } = create(t);
+  const relic = parent.getObjectByName("sleeping_titan_relic");
+  const ring = relic.children.find((n) => n.geometry?.type === "TorusGeometry");
+  const surge = parent.getObjectByName("titan_waking_seabed_surge");
+  const away = new T.Vector3(0, -100, -35);
+  const advance = (seconds, reducedMotion = false) => {
+    tick(quest, away, seconds);
+    quest.update(quest.state.clock, away, { reducedMotion });
+  };
+  advance(2);
+  assert.ok(quest.state.guardOpen && !quest.state.barrierOpen);
+  assert.equal(ring.scale.x, 1);
+  for (const { point } of quest.records.seals)
+    quest.step(0, { position: point, previous: point });
+  advance(0.1);
+  assert.ok(quest.state.barrierOpen && quest.state.guardOpen);
+  assert.ok(ring.scale.x > 1);
+  const green = ring.material.color.getHex();
+  advance(6.4);
+  assert.ok(quest.state.guardOpen && quest.state.guardClosing);
+  assert.notEqual(ring.material.color.getHex(), green);
+  assert.equal(surge.visible, false);
+  advance(1.25);
+  assert.equal(quest.state.guardOpen, false);
+  advance(1.2);
+  assert.equal(surge.visible, true);
+  assert.equal(surge.geometry.instanceCount, 42);
+  advance(0, true);
+  assert.equal(surge.visible, false);
+  advance(2.15);
+  assert.equal(quest.state.guardOpen, true);
+  assert.equal(ring.material.color.getHex(), green);
+  assert.equal(surge.visible, false);
+  quest.step(0.01, { position: quest.records.relic });
+  advance(0.6);
+  assert.ok(quest.state.relicHeld);
+  assert.equal(quest.lightSources[1].intensity, 0);
+  assert.equal(relic.visible, false);
+  assert.ok(surge.visible);
+  assert.equal(surge.geometry.instanceCount, 264);
+  quest.reset();
+  advance(0.1);
+  assert.equal(surge.visible, false);
+  assert.ok(quest.lightSources[1].intensity > 0);
+});

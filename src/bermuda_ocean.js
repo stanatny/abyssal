@@ -1,3 +1,4 @@
+import { createWreckLight } from "./bermuda_wreck_light.js";
 import { createSeabedDeposits } from "./seabed_deposits.js";
 import { addSeabedSurface } from "./seabed_material.js";
 import * as THREE from "three";
@@ -27,6 +28,7 @@ import { createBermudaWreck } from "./bermuda_wreck.js";
 import { createBermudaWeather } from "./bermuda_weather.js";
 import { createBermudaGeology } from "./bermuda_geology.js";
 import { createBermudaColonies } from "./bermuda_colonies.js";
+import { createBermudaWreckPass } from "./bermuda_wreck_pass.js";
 
 /** 风暴海域独立海床、育幼礁与可进入的邮轮沉船。 */
 export function createBermudaOcean(parent, options = {}) {
@@ -76,7 +78,7 @@ export function createBermudaOcean(parent, options = {}) {
   Object.defineProperty(contactSurface, "stats", {
     get: () => seabedContactSurface.stats,
   });
-  const { material: waterMat } = createStormWater(root, keep, time);
+  const { water, material: waterMat } = createStormWater(root, keep, time);
   const shelfArt = createBermudaGeology(root, {
     heightAt: bermudaSeabedHeight,
     shelf: true,
@@ -105,6 +107,20 @@ export function createBermudaOcean(parent, options = {}) {
   // 三角岩壳可能超过浏览器的函数参数上限，逐项追加仍保留原顺序与实体身份。
   for (const collider of caves.colliders) colliders.push(collider);
   titan = createBermudaSleepingTitan(root, { heightAt: seabedContactSurface });
+  const wreckPass = createBermudaWreckPass(root, {
+    heightAt: bermudaSeabedHeight,
+    titan,
+    onStart() {
+      // 复用有限水流拟音，不改变探索/战斗音乐的真实触发。
+      options.audio?.bossAbility("leviathan", "water", {
+        owner: wreckPass,
+        distance: 100,
+        duration: 4,
+        strength: 0.45,
+      });
+    },
+  });
+  const wreckLight = createWreckLight(root, wreckPass, keep);
   for (const collider of titan.colliders) colliders.push(collider);
   const lairLighting = createBermudaTitanLairLighting(root, {
     cave: caves.records[0],
@@ -268,6 +284,7 @@ export function createBermudaOcean(parent, options = {}) {
     escapeExit: northRoute.outsideSafe,
     lairLighting,
     wreck,
+    wreckPass,
     weather,
     update(
       elapsed,
@@ -276,9 +293,11 @@ export function createBermudaOcean(parent, options = {}) {
       highQuality = true,
       cameraPosition = position,
       reducedMotion = false,
+      ink = 0,
     ) {
       if (disposed) return;
       seabedDeposits.update(cameraPosition, highQuality);
+      wreckLight?.update(elapsed, cameraPosition, reducedMotion, ink);
       time.value = elapsed;
       biomes.update(elapsed, position, highQuality);
       outerBiomes.update(elapsed, position, highQuality);
@@ -292,7 +311,15 @@ export function createBermudaOcean(parent, options = {}) {
       lairLighting.update(elapsed, cameraPosition, highQuality, reducedMotion);
       nurseryArt.update(elapsed, position);
       shelfArt.update(elapsed, position);
-      waterMat.opacity = cameraPosition.y > WORLD.surfaceY ? 0.94 : 0.62;
+      waterMat.userData.setQuality?.(highQuality);
+      waterMat.userData.setView?.(cameraPosition, highQuality);
+      water.renderOrder = cameraPosition.y < -90 ? -14 : 0;
+      waterMat.opacity =
+        cameraPosition.y >
+        WORLD.surfaceY +
+          stormWaveHeight(cameraPosition.x, cameraPosition.z, elapsed)
+          ? 0.94
+          : 0.62;
       weather.update(
         elapsed,
         position,
@@ -323,6 +350,8 @@ export function createBermudaOcean(parent, options = {}) {
       });
     },
     reset() {
+      options.audio?.stopBossAbility(wreckPass);
+      wreckPass.reset();
       weather.reset();
       lairPursuer.reset();
       titanQuest.reset();
@@ -332,6 +361,9 @@ export function createBermudaOcean(parent, options = {}) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      options.audio?.stopBossAbility(wreckPass);
+      wreckLight?.dispose();
+      wreckPass.dispose();
       lairPursuer.reset();
       weather.dispose();
       wreck.dispose();

@@ -176,6 +176,8 @@ import { createReward, REWARDS } from "./rewards.js";
 import { REWARD_BOB_AMPLITUDE, rewardSlots } from "./reward_config.js";
 import { randomRewardPosition } from "./reward_placement.js";
 import { createSurface } from "./surface.js";
+import { sampleBermudaWreckAtmosphere } from "./bermuda_wreck_atmosphere.js";
+import { frameBermudaWreckPass } from "./bermuda_wreck_framing.js";
 import { createEncounters } from "./encounters.js";
 import { createCombatEffects } from "./combat_effects.js";
 import { createFeedingTransition } from "./feeding_transition.js";
@@ -869,6 +871,7 @@ async function selectRegion(region) {
                       })
                     : createOcean(container);
     await nextOcean.windEnvironment?.prepare();
+    await nextOcean.wreckPass?.prepare();
     attachDeepVents(nextOcean, region.id, {
       heightAt: nextOcean.heightAt || baseSeabedHeight,
     });
@@ -964,6 +967,7 @@ async function selectRegion(region) {
       position,
       night: region.id === "atlantis",
       ice: region.surfaceMode === "ice",
+      storm: region.id === "bermuda",
     });
     regionLoader.stage("正在准备光影…", 82);
     await regionLoader.paint();
@@ -4216,6 +4220,7 @@ function updatePickups(dt) {
     }
   }
 }
+const wreckFacing = new THREE.Vector3();
 function followCameraPose() {
   const ratio = player.length / 6;
   const aimContext = mechanicalAimContext();
@@ -4248,6 +4253,24 @@ function followCameraPose() {
     offset.multiplyScalar(
       1 + (camera.aspect < 1 ? 0.32 : 0.1) * birthFrame.weight,
     );
+  // 巨影从头顶横穿时降低跟随视点，把头部留在抬头显示器下方。
+  const visitor = ocean.wreckPass?.focus;
+  if (
+    visitor?.weight &&
+    !reducedMotionQuery.matches &&
+    player.characterId !== "mechanical_shark"
+  ) {
+    const alignment = wreckFacing
+      .copy(visitor.position)
+      .sub(position)
+      .normalize()
+      .dot(forward);
+    offset.y -=
+      4.5 *
+      juvenileRatio *
+      visitor.weight *
+      THREE.MathUtils.smoothstep(alignment, 0.48, 0.82);
+  }
   const desired = position.clone().add(offset);
   desired.y = Math.max(desired.y, floorAt(desired.x, desired.z, 2));
   shortenCamera(desired);
@@ -4263,6 +4286,10 @@ function followCameraPose() {
       position.clone().lerp(birthFrame.position, 0.45),
       birthFrame.weight * 0.65,
     );
+  frameBermudaWreckPass(target, desired, ocean.wreckPass?.focus, {
+    reducedMotion: reducedMotionQuery.matches,
+    aiming: player.characterId === "mechanical_shark",
+  });
   return { position: desired, target };
 }
 function clipCameraToScenery(point) {
@@ -4307,7 +4334,16 @@ function updateCamera(dt) {
   // 插值前移除上一帧的表现偏移，避免震颤累积漂移。
   camera.position.sub(titanCameraOffset);
   const desired = followCameraPose();
-  camera.position.lerp(desired.position, 1 - Math.exp(-3.5 * dt));
+  const breach =
+    expedition.region.id === "bermuda" &&
+    surface.airborne &&
+    !reducedMotionQuery.matches &&
+    player.characterId !== "mechanical_shark";
+  if (breach) desired.position.lerp(position, 0.24);
+  camera.position.lerp(
+    desired.position,
+    1 - Math.exp(-(breach ? 5.8 : 3.5) * dt),
+  );
   shortenCamera(camera.position);
   lookTarget.lerp(desired.target, 1 - Math.exp(-5 * dt));
   const titanState = ocean.titanQuest?.state;
@@ -4318,7 +4354,7 @@ function updateCamera(dt) {
       : 0;
   camera.fov = THREE.MathUtils.damp(
     camera.fov,
-    (speed > 18 ? 69 : 60) + awakeningFov,
+    (breach ? 57 : speed > 18 ? 69 : 60) + awakeningFov,
     2.5,
     dt,
   );
@@ -4354,12 +4390,12 @@ function updateCamera(dt) {
   // HUD在渲染前投影；旋转后的视图逆矩阵不能等到渲染器下一帧才更新。
   camera.updateMatrixWorld();
 }
-/** 奥德赛水面渲染、雾与后处理共用真实波高，避免出水前后状态不一致。 */
+/** 动态海面渲染、雾与后处理共用真实波高，避免波峰处提前切换介质。 */
 function cameraAboveWater() {
   return (
     expedition.region.surfaceMode !== "ice" &&
     camera.position.y >
-      (expedition.region.id === "odyssey"
+      (["odyssey", "bermuda"].includes(expedition.region.id)
         ? ocean.waterHeightAt(camera.position.x, camera.position.z, elapsed)
         : WORLD.surfaceY)
   );
@@ -4367,6 +4403,7 @@ function cameraAboveWater() {
 
 const amazonAtmosphereSample = {};
 const titanMoltenHaze = new THREE.Color(0x713a28);
+const wreckAtmosphereSample = {};
 function atmosphere(dt) {
   const aether = expedition.region.surfaceMode === "aether";
   const odyssey = expedition.region.id === "odyssey";
@@ -4382,6 +4419,9 @@ function atmosphere(dt) {
   const blend = Clamp((depth - 25) / 350, 0, 1);
   const night = expedition.region.id === "atlantis";
   const storm = expedition.region.id === "bermuda";
+  const wreckOptics = storm
+    ? sampleBermudaWreckAtmosphere(position, wreckAtmosphereSample)
+    : null;
   // 洞中稍清的冷水勾出远处的肩背，墨汁仍能遮蔽视线。
   const titanLair =
     storm && ocean.titan
@@ -4444,7 +4484,12 @@ function atmosphere(dt) {
         : 0.008 + blend * 0.003) + (aboveWater ? 0 : effects.ink * 0.115);
   if (storm)
     scene.fog.density =
-      (aboveWater ? 0.0028 : 0.0065 - blend * 0.0023 - titanLair * 0.00145) +
+      (aboveWater
+        ? 0.0028
+        : 0.0065 -
+          blend * 0.0023 -
+          titanLair * 0.00145 -
+          wreckOptics.fogReduction) +
       (aboveWater ? 0 : effects.ink * 0.115) +
       lavaHeat * 0.009;
   if (trench) {
@@ -4527,7 +4572,9 @@ function atmosphere(dt) {
       : 1.3 - blend * 0.35 + titanLair * 0.24;
     sun.color.set(0xb8ced7);
     sun.intensity =
-      (aboveWater ? 1.25 : 1.5 - blend * 0.9 + titanLair * 0.57) +
+      (aboveWater
+        ? 1.25
+        : 1.5 - blend * 0.9 + titanLair * 0.57 + wreckOptics.sunBoost) +
       (ocean.weather?.flash || 0) * 0.7;
   }
   if (trench && aboveWater) {
@@ -4567,11 +4614,15 @@ function atmosphere(dt) {
       : (2.1 - blend * 1.1) * riverOptics.sunMultiplier;
   }
   rim.intensity = night ? 0.55 + city * 0.55 : 0.85 - blend * 0.35;
+  if (storm && aboveWater) rim.intensity = 1.2;
+  if (storm && !aboveWater) rim.intensity += wreckOptics.rimBoost;
   if (night) sun.position.copy(position).addScaledVector(MOON_DIRECTION, 140);
   else sun.position.set(position.x - 50, position.y + 105, position.z + 50);
   sun.target.position.copy(position);
   sun.castShadow = highQuality && depth < 100;
   playerLight.intensity = 7 + blend * 21;
+  // 出水后由风暴天空照亮角色，避免随身灯在海面上留下人造青色光柱。
+  if (storm && aboveWater) playerLight.intensity = 0.8;
   if (ice) {
     ambient.color.set(0xa1bdcf);
     ambient.groundColor.set(0x33415a);
@@ -4729,6 +4780,13 @@ function updateTorpedoAim() {
 }
 
 function updateHud() {
+  const passState = ocean.wreckPass?.state;
+  $("hud-overview").classList.toggle(
+    "wreck-crossing",
+    reducedMotionQuery.matches &&
+      passState?.stage === "passing" &&
+      passState.visibility > 0.1,
+  );
   if (mode !== "playing" || player.dead || player.timedOut || player.won) {
     ocean.lightSeal?.hide();
     ocean.muralPath?.hide();
@@ -5738,7 +5796,17 @@ function frame(now) {
       resolvePlayerMotion(beforeEncounter, true);
     avatar.position.copy(position);
     avatar.scale.setScalar(player.length);
+    ocean.wreckPass?.update(dt, elapsed, position, {
+      active: !player.dead && !player.won && !player.timedOut,
+      highQuality,
+      reducedMotion: reducedMotionQuery.matches,
+      cameraPosition: camera.position,
+      playerLength: player.length,
+      playerSpeed: speed,
+      forward,
+    });
     updateCamera(dt);
+    ocean.wreckPass?.guardCamera(camera.position);
     surface.update(dt, elapsed, player, position, camera, true, highQuality);
     avatar.userData.setCaptureTarget?.(null);
     feeding.update(dt, {
@@ -5772,6 +5840,7 @@ function frame(now) {
       highQuality,
       camera.position,
       reducedMotionQuery.matches,
+      effects.ink,
     );
     if (player.dead || player.won || player.timedOut) lordLockFeedback.reset();
     else
@@ -5927,6 +5996,7 @@ function frame(now) {
     ink: effects.ink,
     night: expedition.region.id === "atlantis",
     ice: expedition.region.surfaceMode === "ice",
+    storm: expedition.region.id === "bermuda",
   });
   visuals.render();
   worldRenderDirty = false;

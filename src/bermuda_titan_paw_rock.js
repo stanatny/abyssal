@@ -8,6 +8,43 @@ import { addSurfaceDetail } from "./ocean_visuals.js";
 import { createTerrainSurface } from "./terrain_surface.js";
 import heightFit from "./assets/models/bermuda_titan_paw_jewel_fit.json" with { type: "json" };
 
+// The ledge is built in world coordinates. Use the actual wrist pose for the
+// moving penumbra and the same pickup state that removes the crystal.
+function seatLighting(material, relicPoint) {
+  const stone = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  const seat = { value: relicPoint };
+  const pressure = { value: 1 };
+  const amber = { value: 1 };
+  material.onBeforeCompile = (shader, renderer) => {
+    stone.call(material, shader, renderer);
+    Object.assign(shader.uniforms, { seat, pressure, amber });
+    shader.fragmentShader =
+      "uniform vec3 seat; uniform float pressure, amber;\n" +
+      shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        `
+        #include <emissivemap_fragment>
+        vec3 delta = vSurfaceDetail - seat;
+        vec2 patchPos = delta.xz + vec2(4. - 4.*pressure, 1.);
+        float palm = length(patchPos / vec2(23., 14.));
+        float penumbra = 1.-smoothstep(.16, 1.55-.54*pressure,palm);
+        float pad = 1.-smoothstep(.18, .72, palm);
+        float contact = smoothstep(.48, 1., pressure);
+        diffuseColor.rgb *= 1.-penumbra*(.17+.42*pressure)-pad*.28*contact;
+        float glow = max(0.,1.-dot(delta,delta)/110.);
+        totalEmissiveRadiance += vec3(.12,.044,.008)*amber*glow*glow*
+          (.29+.71*max(0.,dot(normalize(-delta+vec3(0.,.8,0.)), normalize(normal * mat3(viewMatrix)))));
+      `,
+      );
+  };
+  material.customProgramCacheKey = () => key + "_wrist_v1";
+  return (guard, held) => {
+    pressure.value = guard;
+    amber.value = held ? 0 : 1;
+  };
+}
+
 // 以真实四足最低承重点定一个宽缓玄武岩阶，不追踪HF孔洞；整块台岩闭合到底面。
 export function createBermudaTitanPawRock(
   parent,
@@ -284,6 +321,7 @@ export function createBermudaTitanPawRock(
       roughness: 0.96,
     });
     addSurfaceDetail(material, "stone", 0.8);
+    const setGuardLight = seatLighting(material, relicPoint);
     const body = new T.Mesh(geometry, material);
     body.name = "whole_titan_smooth_solid_basalt_ledge_and_open_jewel_recess";
     parent.add(body);
@@ -360,6 +398,7 @@ export function createBermudaTitanPawRock(
     let disposed = false;
     return {
       mesh: body,
+      setGuardLight,
       sourceGeometry: geometry,
       renderCull: render.stats,
       contacts,

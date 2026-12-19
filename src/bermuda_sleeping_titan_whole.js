@@ -143,6 +143,7 @@ export function createBermudaSleepingWholeTitan(parent, { heightAt }) {
   }
   function setPose(state = {}) {
     guard = state.guardAmount ?? 1;
+    treasureRock.setGuardLight(guard, state.relicHeld);
     front.setGuard(guard);
     front.setWakeState(state);
     syncAnchors();

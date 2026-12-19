@@ -91,3 +91,37 @@ test("The carried heart follows the avatar after pickup and leaves it on reset o
   heart.dispose();
   assert.equal(carried.parent, null);
 });
+
+test("The real carried crystal leaves its seat and settles at the moving intake, even with a scaled avatar", () => {
+  const heart = createBermudaTitanRelic();
+  try {
+    const avatar = new T.Group();
+    avatar.position.set(-4, 2, 5);
+    avatar.scale.setScalar(6);
+    heart.root.position.set(-6, 0, 9);
+    heart.showCarriedBy(avatar, -0.35);
+    const mesh = avatar.getObjectByName("carried_amber_heart");
+    const world = () => mesh.getWorldPosition(new T.Vector3());
+    heart.updateCarry(0, false);
+    assert.ok(world().distanceTo(heart.root.position) < 1e-6);
+    assert.ok(Math.abs(mesh.scale.x * 6 - 1) < 1e-6);
+    avatar.position.x += 8;
+    avatar.rotation.y = 1;
+    heart.updateCarry(0.23, false);
+    const local = new T.Vector3(0.025, -0.018, -0.35);
+    const end = avatar.localToWorld(local.clone());
+    assert.ok(world().y > (heart.root.position.y + end.y) * 0.5);
+    assert.ok(world().distanceTo(end) < heart.root.position.distanceTo(end));
+    heart.updateCarry(0.47, false);
+    assert.ok(mesh.position.distanceTo(local) < 1e-6);
+    assert.equal(mesh.scale.x, 0.011);
+    heart.showCarriedBy(avatar, -0.35);
+    heart.updateCarry(0.1, true);
+    assert.ok(mesh.position.distanceTo(local) < 1e-6);
+    heart.clearCarrier();
+    heart.updateCarry(0.2, false);
+    assert.equal(mesh.parent, null);
+  } finally {
+    heart.dispose();
+  }
+});

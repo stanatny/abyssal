@@ -3,8 +3,8 @@ import { ODYSSEY_LORE } from "./odyssey_lore.js";
 export const CREATURE_LORE = [
   [
     "bermuda_caldera_titan",
-    "后来潜入的人带回了另一处标记。那只巨爪松开的一刻，掌底透出一点琥珀色。自此，潜水图上多了一根向北的铅笔线。它从爪边一直画到洞外，线头旁边只写着“回程”。",
-    "A later diver brought back a second mark. When the great forepaw eased its grip, a fleck of amber shone underneath. A pencil line now runs north on the dive chart, from the edge of that paw to open water. The word “Home” sits beside its tip.",
+    "她认出了那排刀锋般的黑色背棘。上次在失落邮轮上方，巨兽展开一对长鳍掠过她头顶，甲缝里透出的熔岩红光扫过整片甲板。如今它伏在洞底，前爪下露出晶核的一角。她在图上从爪边往北画了一条线，线头写着“回程”。",
+    "She knew those black, blade-like spines. At the wreck of the lost liner, the titan had spread a pair of long flippers and glided overhead. The molten glow between its plates swept across the deck. Now it lay on the cavern floor, one forepaw covering all but a sliver of the amber heart. On her chart she drew a line north from the paw and wrote “Home” at its tip.",
   ],
   [
     "ipupiara",

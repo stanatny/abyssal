@@ -12,6 +12,7 @@ import { consumePrey } from "./simulation.js";
 import { createSurfaceState, stepSurface } from "./surface_rules.js";
 import { createShips } from "./ships.js";
 import { createFluidTexture } from "./effect_textures.js";
+import { createBermudaSurfaceEffects } from "./bermuda_surface_effects.js";
 
 /**
  * 创建破水、海鸥、船舶与水面效果；第四参数可提供 onEat(point, length, bird) 与吞食过渡占用查询。
@@ -54,6 +55,19 @@ export function createSurface(
   let movementTime = 0;
   const night = regionId === "atlantis";
   const storm = regionId === "bermuda";
+  const motionQuery =
+    storm && globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const impactDirection = storm ? new THREE.Vector3() : null;
+  const stormPrevious = storm ? new THREE.Vector3() : null;
+  const stormFrame = storm
+    ? {
+        playing: true,
+        highQuality: true,
+        airborne: false,
+        length: 6,
+        reducedMotion: false,
+      }
+    : null;
   const trench = regionId === "mariana";
   const fleetOptions = {
     worldColliders,
@@ -107,6 +121,13 @@ export function createSurface(
   const discGeometry = keep(new THREE.CircleGeometry(1, 48));
   const streakTexture = keep(makeStreakTexture());
   const foamTexture = keep(createFluidTexture("foam"));
+  const stormEffects = storm
+    ? createBermudaSurfaceEffects(root, {
+        foamTexture,
+        streakTexture,
+        waterHeightAt,
+      })
+    : null;
   const localAnchors = [
     [0, 8, 57],
     [-10, 8.4, 50],
@@ -199,11 +220,13 @@ export function createSurface(
     new THREE.MeshBasicMaterial({
       color: 0xe4fbff,
       transparent: true,
-      opacity: 0.75,
+      opacity: storm ? 0.54 : 0.75,
       depthWrite: false,
     }),
   );
   const dripCount = 26;
+  const dripAxis = new THREE.Vector3(0, 1, 0);
+  const dripVelocity = new THREE.Vector3();
   const drips = new THREE.InstancedMesh(
     dropletGeometry,
     dripMaterial,
@@ -227,7 +250,23 @@ export function createSurface(
   let dripCursor = 0,
     dripEmit = 0;
 
-  function splash(point, length, landing, presentationScale = 1) {
+  function splash(
+    point,
+    length,
+    landing,
+    presentationScale = 1,
+    direction = null,
+    speed = 0,
+  ) {
+    if (stormEffects)
+      return stormEffects.emitSplash(
+        point,
+        length * presentationScale,
+        landing,
+        direction,
+        speed,
+        movementTime,
+      );
     const material = new THREE.MeshBasicMaterial({
       color: 0xd8fbff,
       transparent: true,
@@ -325,6 +364,11 @@ export function createSurface(
     // 空中落点按本帧水平惯性预估，采样与GPU水面相同的相位。
     const x = state.airborne ? previous.x + state.velocityX * dt : position.x;
     const z = state.airborne ? previous.z + state.velocityZ * dt : position.z;
+    // 落水帧可能只剩垂直位移，保留入水前朝向和水平惯性供视觉使用。
+    const impactSpeed =
+      storm && state.airborne
+        ? impactDirection.set(state.velocityX, 0, state.velocityZ).length()
+        : 0;
     const result = stepSurface(state, dt, {
       previousPosition: previous,
       position,
@@ -352,15 +396,24 @@ export function createSurface(
     if (position.z !== result.position.z) state.velocityZ = 0;
     result.position = position;
     if (result.launched) {
-      splash(position, length, false);
+      splash(position, length, false, 1, forward, speed);
       audio.breach?.();
       notify("破浪跃起 · 空中保持惯性，接近海鸥即可捕食", 2.4);
     }
     if (result.landed) {
-      splash(position, length, true);
+      splash(
+        position,
+        length,
+        true,
+        1,
+        impactSpeed > 0 ? impactDirection : forward,
+        impactSpeed ||
+          Math.hypot(position.x - previous.x, position.z - previous.z) /
+            Math.max(0.0001, dt),
+      );
       audio.splash?.();
     }
-    lastPosition = position.clone();
+    lastPosition = storm ? stormPrevious.copy(position) : position.clone();
     return result;
   }
 
@@ -436,7 +489,16 @@ export function createSurface(
         );
       }
     }
-    foam.visible = position.y > -38;
+    const reducedMotion = Boolean(motionQuery?.matches);
+    if (stormEffects) {
+      stormFrame.playing = playing;
+      stormFrame.highQuality = highQuality;
+      stormFrame.airborne = state.airborne;
+      stormFrame.length = player.length;
+      stormFrame.reducedMotion = reducedMotion;
+      stormEffects.update(dt, time, position, stormFrame);
+    }
+    foam.visible = !storm && position.y > -38;
     if (foam.visible) {
       const originX = Math.floor(position.x / 24) * 24;
       const originZ = Math.floor(position.z / 24) * 24;
@@ -517,11 +579,44 @@ export function createSurface(
       }
     }
     // 空中时从玩家位置散落水滴，落水后剩余水滴自然坠完。
-    if (playing && state.airborne && position.y > WORLD.surfaceY + 0.4) {
+    if (
+      playing &&
+      state.airborne &&
+      position.y >
+        (storm ? waterHeightAt(position.x, position.z, time) : WORLD.surfaceY) +
+          0.4
+    ) {
       dripEmit -= dt;
       while (dripEmit <= 0) {
-        dripEmit += 0.045;
+        dripEmit += storm
+          ? reducedMotion
+            ? 0.075
+            : highQuality
+              ? 0.019
+              : 0.034
+          : 0.045;
         const d = dripData[dripCursor++ % dripCount];
+        if (storm) {
+          // 从尾部两侧散落，保留前冲惯性；只更新水滴池。
+          const speed = Math.hypot(state.velocityX, state.velocityZ);
+          const fx = speed > 0.001 ? state.velocityX / speed : 0;
+          const fz = speed > 0.001 ? state.velocityZ / speed : 1;
+          const seed = (dripCursor * 0.618033989) % 1;
+          const side = Math.sin(dripCursor * 2.39996);
+          const scale = THREE.MathUtils.clamp(player.length, 1, 12);
+          const rear = scale * (0.19 + seed * 0.24);
+          const lateral = side * scale * 0.13;
+          d.x = position.x - rear * fx + lateral * fz;
+          d.y = position.y - scale * (0.064 + 0.035 * side);
+          d.z = position.z - rear * fz - lateral * fx;
+          const carry = speed * (0.35 + 0.38 * seed);
+          d.vx = fx * carry + fz * side * 5.2;
+          d.vy = state.velocityY * 0.25 + seed * 3.4 - 2.6;
+          d.vz = fz * carry - fx * side * 5.2;
+          d.life = 0.29 + seed * 0.19;
+          d.size = 0.16 + seed * 0.18;
+          continue;
+        }
         d.x = position.x + (Math.random() - 0.5) * 1.4;
         d.y = position.y - 0.4 - Math.random() * 0.8;
         d.z = position.z + (Math.random() - 0.5) * 1.4;
@@ -533,23 +628,42 @@ export function createSurface(
       }
     }
     let dripsActive = false;
+    const dripDt = storm && !playing ? 0 : dt;
     for (let i = 0; i < dripCount; i += 1) {
       const d = dripData[i];
+      dummy.rotation.set(0, 0, 0);
       if (d.life <= 0) {
         dummy.position.set(0, -999, 0);
         dummy.scale.setScalar(0.001);
       } else {
         dripsActive = true;
-        d.life -= dt;
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
-        d.z += d.vz * dt;
-        d.vy -= 9 * dt;
-        if (d.y < WORLD.surfaceY - 0.25) d.life = 0;
+        d.life -= dripDt;
+        d.x += d.vx * dripDt;
+        d.y += d.vy * dripDt;
+        d.z += d.vz * dripDt;
+        d.vy -= 9 * dripDt;
+        if (
+          d.y <
+          (storm ? waterHeightAt(d.x, d.z, time) : WORLD.surfaceY) - 0.25
+        )
+          d.life = 0;
         dummy.position.set(d.x, d.y, d.z);
-        dummy.scale.setScalar(Math.max(0.05, Math.min(1, d.life)) * d.size);
+        if (storm) {
+          const width = Math.max(
+            0.001,
+            d.size * THREE.MathUtils.smoothstep(d.life, 0, 0.23),
+          );
+          dripVelocity.set(d.vx, d.vy, d.vz);
+          const stretch = 2.2 + 0.18 * dripVelocity.length();
+          dummy.quaternion.setFromUnitVectors(
+            dripAxis,
+            dripVelocity.normalize(),
+          );
+          dummy.scale.set(width, width * stretch, width);
+        } else {
+          dummy.scale.setScalar(Math.max(0.05, Math.min(1, d.life)) * d.size);
+        }
       }
-      dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       drips.setMatrixAt(i, dummy.matrix);
     }
@@ -573,19 +687,27 @@ export function createSurface(
     }
     splashes.length = 0;
     for (const d of dripData) d.life = 0;
+    if (storm) dripCursor = 0;
     drips.visible = false;
     dripEmit = 0;
+    stormEffects?.reset();
     fleet.reset();
   }
 
   return {
     waterHeightAt,
     // 小型生物复用既有出入水效果；密集鱼群共用上限，暂停与清理仍由原生命周期负责。
-    creatureSplash(point, length, landing) {
+    creatureSplash(point, length, landing, direction = null) {
       if (splashes.length >= 12 || !Number.isFinite(length) || length <= 0)
         return false;
       // 环纹扩散、薄幕和液滴轨迹一起按体长缩放，避免小鱼激起玩家尺寸的水花。
-      splash(point, 6, landing, THREE.MathUtils.clamp(length / 6, 0.025, 1));
+      splash(
+        point,
+        6,
+        landing,
+        THREE.MathUtils.clamp(length / 6, 0.025, 1),
+        direction,
+      );
       return true;
     },
     launchImpulse(velocity, position, length) {
@@ -636,6 +758,7 @@ export function createSurface(
       // 海鸟共享外观资源，但骨骼纹理属于每个飞行实例。
       for (const bird of birds) bird.mesh.userData.disposeLocalMotion?.();
       nightSky?.dispose();
+      stormEffects?.dispose();
       scene.remove(root);
       foam.dispose();
       // 实例矩阵缓冲独立释放，共享水滴几何仍由资源集合统一管理。

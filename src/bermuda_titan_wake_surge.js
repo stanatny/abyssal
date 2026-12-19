@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 // 两次受力传到海床：先是前足撑起，再是咆哮时从颏下推开的水和泥沙。
-// 同一批四边形随镜头转动，起止位置只在玩家首次取宝时贴合海床。
+// 落爪时只借用池的前段。取宝后换成完整的苏醒喷涌，两种布置只各采样一次。
 export function createTitanWakeSurge(parent, heightAt) {
   const count = 264;
   const base = new THREE.PlaneGeometry(1, 1);
@@ -88,21 +88,37 @@ export function createTitanWakeSurge(parent, heightAt) {
   mesh.frustumCulled = false;
   mesh.visible = false;
   parent.add(mesh);
-  let placed = false;
-  function place(paw, mouth) {
+  let placed = null,
+    impact = -Infinity,
+    previousGuard = 1;
+  const siltCount = 42;
+  function place(paw, mouth, settling) {
     const angle = Math.atan2(paw.z - mouth.z, paw.x - mouth.x);
-    for (let i = 0; i < count; i++) {
+    geometry.instanceCount = settling ? siltCount : count;
+    for (let i = 0; i < geometry.instanceCount; i++) {
       const r = ((i + 1) * 0.754877666) % 1;
       const v = ((i + 1) * 0.569840291) % 1;
-      const brace = i % 3 === 0;
-      const kind = i % 8 < 4 ? 0 : i % 8 < 6 ? 1 : 2;
+      const brace = settling || i % 3 === 0;
+      const kind = settling
+        ? i % 3
+          ? 0
+          : 1
+        : i % 8 < 4
+          ? 0
+          : i % 8 < 6
+            ? 1
+            : 2;
       const anchor = brace ? paw : mouth;
       const dir =
         angle + (((i * 0.618033989) % 1) - 0.5) * (brace ? 6.28 : 3.9);
       const dx = Math.cos(dir),
         dz = Math.sin(dir);
-      const radius = (brace ? 3 : 7) + 8 * v;
-      const spread = kind === 2 ? 3 : (brace ? 12 : 21) * (0.4 + r);
+      const radius = settling ? 8 + 3 * v : (brace ? 3 : 7) + 8 * v;
+      const spread = settling
+        ? 3 + 6 * r
+        : kind === 2
+          ? 3
+          : (brace ? 12 : 21) * (0.4 + r);
       const x = anchor.x + dx * radius,
         z = anchor.z + dz * radius;
       const ex = x + dx * spread,
@@ -110,16 +126,43 @@ export function createTitanWakeSurge(parent, heightAt) {
       from.set([x, heightAt(x, z) + 0.12, z], i * 3);
       to.set([ex, heightAt(ex, ez) + 0.12, ez], i * 3);
       traits.set(
-        [kind, r, (brace ? 0.42 : 1.45) + v * 0.65, 1.6 + 2.3 * r],
+        settling
+          ? [kind, r, v * 0.16, 0.58 + 0.72 * r]
+          : [kind, r, (brace ? 0.42 : 1.45) + v * 0.65, 1.6 + 2.3 * r],
         i * 4,
       );
     }
     for (const name of ["fromBed", "toBed", "traits"])
       geometry.attributes[name].needsUpdate = true;
-    placed = true;
+    placed = settling ? "silt" : "wake";
   }
   return {
     update(state, near, reducedMotion, paw, mouth) {
+      if (
+        near &&
+        !reducedMotion &&
+        state.barrierOpen &&
+        state.guardClosing &&
+        state.guardAmount >= 0.93 &&
+        previousGuard < 0.93
+      )
+        impact = state.clock;
+      previousGuard = state.guardAmount;
+      const age = state.clock - impact;
+      if (
+        near &&
+        !reducedMotion &&
+        state.sleeping &&
+        !state.relicHeld &&
+        age >= 0 &&
+        age < 1.46
+      ) {
+        if (placed !== "silt") place(paw, mouth, true);
+        material.uniforms.uTime.value = age;
+        material.uniforms.uMotion.value = 0.6;
+        mesh.visible = true;
+        return;
+      }
       mesh.visible = !!(
         near &&
         state.relicHeld &&
@@ -129,12 +172,14 @@ export function createTitanWakeSurge(parent, heightAt) {
         state.wakeElapsed <= 6.05
       );
       if (!mesh.visible) return;
-      if (!placed) place(paw, mouth);
+      if (placed !== "wake") place(paw, mouth, false);
       material.uniforms.uTime.value = state.wakeElapsed;
       material.uniforms.uMotion.value = reducedMotion ? 0.45 : 1;
     },
     reset() {
-      placed = false;
+      placed = null;
+      impact = -Infinity;
+      previousGuard = 1;
       mesh.visible = false;
     },
     dispose() {

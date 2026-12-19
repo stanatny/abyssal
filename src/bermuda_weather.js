@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createWaterspoutVisuals } from "./bermuda_waterspout_visuals.js";
 import { BERMUDA_WORLD as WORLD } from "./bermuda_config.js";
+import { stormWaveHeight } from "./bermuda_water.js";
 import {
   createWaterspoutState,
   stepWaterspout,
@@ -49,7 +50,7 @@ export function createBermudaWeather(parent, { audio, notify, onDamage } = {}) {
     for (let end = 0; end < 2; end++) {
       const n = i * 6 + end * 3;
       p[n] = ((i * 17.73) % 160) - 80 + end * 0.18;
-      p[n + 1] = ((i * 7.31) % 95) - end * 1.7;
+      p[n + 1] = (i * 7.31) % 95;
       p[n + 2] = ((i * 21.27) % 160) - 80;
     }
   const rainGeometry = keep(new THREE.BufferGeometry());
@@ -59,7 +60,7 @@ export function createBermudaWeather(parent, { audio, notify, onDamage } = {}) {
       transparent: true,
       depthWrite: false,
       uniforms: { uTime: time },
-      vertexShader: `uniform float uTime;varying float fade;void main(){vec3 p=position;p.y=mod(p.y-uTime*48.0,95.0);p.x+=sin(uTime*.2)*p.y*.1;vec4 view=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*view;gl_PointSize=clamp(120.0/-view.z,1.0,3.0);fade=.32;}`,
+      vertexShader: `uniform float uTime;varying float fade;void main(){vec3 p=position;p.y=mod(p.y-uTime*48.0,95.0)-float(gl_VertexID % 2)*1.7;p.x+=sin(uTime*.2)*p.y*.1;vec4 view=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*view;gl_PointSize=clamp(120.0/-view.z,1.0,3.0);fade=.30*smoothstep(2.,14.,-view.z);}`,
       fragmentShader:
         "varying float fade;void main(){gl_FragColor=vec4(.68,.79,.81,fade*.7);}",
     }),
@@ -124,10 +125,14 @@ export function createBermudaWeather(parent, { audio, notify, onDamage } = {}) {
   ) {
     if (disposed) return;
     time.value = elapsed;
+    const aboveWater =
+      cameraPosition.y >
+      WORLD.surfaceY +
+        stormWaveHeight(cameraPosition.x, cameraPosition.z, elapsed);
     dome.position.set(position.x, 0, position.z);
-    dome.visible = cameraPosition.y > WORLD.surfaceY;
+    dome.visible = aboveWater;
     rain.position.set(cameraPosition.x, cameraPosition.y - 8, cameraPosition.z);
-    rain.visible = cameraPosition.y > WORLD.surfaceY;
+    rain.visible = aboveWater;
     rainGeometry.setDrawRange(0, highQuality ? rainCount * 2 : 650 * 2);
     const cycle = Math.floor(elapsed / 17),
       phase = elapsed % 17;
@@ -139,7 +144,7 @@ export function createBermudaWeather(parent, { audio, notify, onDamage } = {}) {
           ? (0.3 - phase) * 2
           : 0;
     boltMaterial.opacity = flash.value * 2;
-    bolt.visible = cameraPosition.y > WORLD.surfaceY && flash.value > 0;
+    bolt.visible = aboveWater && flash.value > 0;
     if (phase > 0.8 && cycle !== lastThunder) {
       lastThunder = cycle;
       if (cameraPosition.y > -50)

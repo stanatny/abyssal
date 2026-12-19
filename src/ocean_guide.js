@@ -470,7 +470,7 @@ export function buildOceanCatalog(regionId) {
       kind: "bermuda_caldera_titan",
       name: "沉眠巨兽",
       latin: "BERMUDA CALDERA TITAN",
-      keywords: "Sleeping Titan",
+      keywords: "Sleeping Titan Wreck giant Lost liner",
       category: "lord",
       role: "晶核守护者 · 不可击败",
       regionIds: ["bermuda"],
@@ -564,6 +564,9 @@ export function buildOceanCatalog(regionId) {
       searchText: [
         entry.name,
         entry.ability,
+        ...(entry.kind === "bermuda_caldera_titan"
+          ? ["沉船巨鱼", "邮轮巨影", "失落邮轮"]
+          : []),
         entry.passiveSkill?.name || "",
         ...(entry.skills || []).map((skill) => skill.name),
       ]

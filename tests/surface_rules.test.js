@@ -262,6 +262,121 @@ test("无效或零时间不推进飞行状态", () => {
   assert.deepEqual(trip.state, before);
 });
 
+test("A falling moving waterline cannot erase a fully charged underwater approach", () => {
+  const previous = { x: 100, y: 4.473576696933662, z: -240 },
+    dt = 1 / 60,
+    speed = 41.596972299200615,
+    forward = { x: 0, y: Math.sin(0.8), z: -Math.cos(0.8) };
+  const ready = () =>
+    Object.assign(createSurfaceState(), {
+      divingRequired: false,
+      chargeTime: 3.116666666666655,
+      chargeDistance: 100,
+    });
+  const input = {
+    previousPosition: previous,
+    position: {
+      x: previous.x,
+      y: previous.y + forward.y * speed * dt,
+      z: previous.z + forward.z * speed * dt,
+    },
+    forward,
+    speed,
+    boosting: true,
+    length: 6,
+    previousSurfaceY: 4.529913912830807 + 0.9,
+    surfaceY: 4.449777285916207 + 0.9,
+  };
+  assert.ok(input.surfaceY - 0.9 < previous.y);
+  const result = stepSurface(ready(), dt, input);
+  assert.equal(result.launched, true);
+  assert.equal(result.airborne, true);
+  assert.ok(result.velocityY > 0);
+  for (const change of [
+    { boosting: false },
+    { speed: SURFACE_RULES.minimumLaunchSpeed - 0.1 },
+    {
+      forward: { x: 0, y: SURFACE_RULES.minimumUpwardDirection - 0.01, z: -1 },
+    },
+  ]) {
+    const r = stepSurface(ready(), dt, { ...input, ...change });
+    assert.equal(r.launched, false);
+  }
+  const uncharged = ready();
+  uncharged.chargeTime = uncharged.chargeDistance = 0;
+  assert.equal(stepSurface(uncharged, dt, input).launched, false);
+  const requiresDive = ready();
+  requiresDive.divingRequired = true;
+  assert.equal(stepSurface(requiresDive, dt, input).launched, false);
+});
+
+test("Static, rising and falling plane crossings use relative distance and agree with two real substeps", () => {
+  for (const waterChange of [0, 0.4, -0.4]) {
+    const ready = () =>
+        Object.assign(createSurfaceState(), {
+          divingRequired: false,
+          chargeTime: 2,
+          chargeDistance: 50,
+        }),
+      previous = { x: 0, y: getSurfaceWaterline(6, 4) - 3, z: 0 },
+      speed = 32,
+      dt = 0.2;
+    const positionAfter = (p, d) => ({
+      x: p.x,
+      y: p.y + UP.y * speed * d,
+      z: p.z + UP.z * speed * d,
+    });
+    const coarse = stepSurface(ready(), dt, {
+      previousPosition: previous,
+      position: positionAfter(previous, dt),
+      forward: UP,
+      speed,
+      boosting: true,
+      length: 6,
+      previousSurfaceY: 4,
+      surfaceY: 4 + waterChange,
+    });
+    assert.equal(coarse.launched, true);
+    const fraction = 3 / (UP.y * speed * dt - waterChange);
+    close(
+      coarse.velocityY,
+      UP.y * speed - SURFACE_RULES.gravity * dt * (1 - fraction),
+    );
+    if (waterChange === 0) {
+      const oldFraction =
+        (getSurfaceWaterline(6, 4) - previous.y) /
+        (positionAfter(previous, dt).y - previous.y);
+      close(fraction, oldFraction);
+    }
+    const state = ready(),
+      first = stepSurface(state, dt / 2, {
+        previousPosition: previous,
+        position: positionAfter(previous, dt / 2),
+        forward: UP,
+        speed,
+        boosting: true,
+        length: 6,
+        previousSurfaceY: 4,
+        surfaceY: 4 + waterChange / 2,
+      });
+    assert.equal(first.launched, false);
+    const second = stepSurface(state, dt / 2, {
+      previousPosition: first.position,
+      position: positionAfter(first.position, dt / 2),
+      forward: UP,
+      speed,
+      boosting: true,
+      length: 6,
+      previousSurfaceY: 4 + waterChange / 2,
+      surfaceY: 4 + waterChange,
+    });
+    assert.equal(second.launched, true);
+    close(second.velocityY, coarse.velocityY);
+    close(second.position.y, coarse.position.y);
+    close(second.position.z, coarse.position.z);
+  }
+});
+
 test("A floating body follows crests and troughs while submerged divers retain their depth", () => {
   for (const length of [3, 15, 30]) {
     const s = createSurfaceState();

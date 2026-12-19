@@ -260,7 +260,13 @@ export function createBermudaTitanQuest(
   };
   const lightSources = [
     { position: mouthPoint, color: 0xff6926, intensity: 0, distance: 82 },
-    { position: relic.position, color: 0xffbf5e, intensity: 12, distance: 45 },
+    {
+      position: relic.position,
+      color: 0xffbf5e,
+      intensity: 14,
+      distance: 45,
+      amberHeart: true,
+    },
     ...seals.map((s) => ({
       position: s.point,
       color: 0x65bde0,
@@ -842,9 +848,18 @@ export function createBermudaTitanQuest(
       }
       tablet.visible = p.distanceTo(tablet.position) < 220;
       relic.visible = near && !state.relicHeld;
+      if (state.relicHeld)
+        heartAsset.updateCarry(state.wakeElapsed, reducedMotion);
       barrier.visible = !state.barrierOpen;
-      relicRingMaterial.color.set(state.guardOpen ? 0x9ef2cd : 0xe0ae68);
-      relicRingMaterial.opacity = state.guardOpen ? 0.9 : 0.35;
+      const available = state.barrierOpen && state.guardOpen;
+      const warning = state.barrierOpen && state.guardClosing;
+      relicRingMaterial.color.set(
+        warning ? 0xff5431 : available ? 0x39ffcb : 0xe0ae68,
+      );
+      relicRingMaterial.opacity = warning || available ? 0.96 : 0.32;
+      relicRing.scale.setScalar(
+        state.barrierOpen ? 1 + 0.58 * (1 - state.guardAmount) : 1,
+      );
       barrierMaterial.opacity = reducedMotion
         ? 0.06
         : 0.06 + Math.sin(elapsed * 1.2) * 0.015;
@@ -873,7 +888,11 @@ export function createBermudaTitanQuest(
         bedGlow.position.copy(pool.center).addScaledVector(pool.normal, 2.8);
         bedGlow.intensity = 112 * pool.incandescence;
       }
-      lightSources[1].intensity = state.relicHeld ? 0 : 12;
+      lightSources[1].intensity = state.relicHeld
+        ? 0
+        : (14 + 8 * (1 - state.guardAmount)) *
+          (1 -
+            THREE.MathUtils.smoothstep(p.distanceTo(relic.position), 30, 45));
     },
     reset({ seed = makeSeed() } = {}) {
       clearFloorMemo();

@@ -355,3 +355,27 @@ test("Local background wash shares the three-light budget with the head and acti
     head,
   ]);
 });
+
+test("A live nearby crystal borrows a light slot without evicting the head and active mouth", () => {
+  const source = (x) => ({
+    position: new THREE.Vector3(x, 0, 0),
+    intensity: 10,
+    distance: 45,
+  });
+  const head = source(60),
+    mouth = source(5),
+    backdrop = { ...source(12), lairBackdrop: true },
+    amber = { ...source(20), amberHeart: true };
+  const select = () =>
+    selectBermudaLairLights(
+      [head, mouth, backdrop, amber],
+      new THREE.Vector3(),
+      { local: true, headSource: head, mouthSource: mouth },
+    );
+  assert.deepEqual(select(), [head, mouth, amber]);
+  amber.intensity = 0;
+  assert.deepEqual(select(), [head, mouth, backdrop]);
+  amber.intensity = 5;
+  amber.position.x = 47;
+  assert.deepEqual(select(), [head, mouth, backdrop]);
+});

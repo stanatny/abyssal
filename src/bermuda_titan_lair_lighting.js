@@ -154,7 +154,7 @@ export function selectBermudaLairLights(
       if (eligible(source) && !selected.includes(source)) selected.push(source);
     const pool = ordered.find(
       (source) =>
-        source.moltenBed &&
+        (source.moltenBed || source.amberHeart) &&
         eligible(source) &&
         source.position.distanceToSquared(position) <
           source.distance * source.distance,

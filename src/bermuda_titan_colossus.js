@@ -18,7 +18,7 @@ const pivots = [
 ];
 const parentJoints = [null, 0, 1, 0, 0, 1, 1, 1, 1];
 const vector = (a) => new T.Vector3(...a);
-function makeMaterials() {
+export function createCalderaMaterials() {
   const materials = Array.from(
     { length: 10 },
     () =>
@@ -30,6 +30,10 @@ function makeMaterials() {
       }),
   );
   const [skin, , horn, lining, vents, , palate] = materials;
+  materials[1].name = "caldera ivory";
+  materials[1].roughness = 0.51;
+  materials[1].metalness = 0.02;
+
   skin.name = "ventral wrist pad";
   skin.color.setRGB(0.033, 0.122, 0.16);
   horn.name = "basalt horn with sandstone wear";
@@ -65,7 +69,7 @@ export function createBermudaTitanColossus(
   if (position) root.position.copy(position);
   if (rotation) root.quaternion.copy(rotation);
   parent.add(root);
-  const { materials, open, vents, palate } = makeMaterials(),
+  const { materials, open, vents, palate } = createCalderaMaterials(),
     heat = { value: 0 },
     texture = prepareColossusSurfaces(materials.slice(7), open, heat);
   const high = sculptTitan(),
@@ -254,7 +258,8 @@ export function createBermudaTitanColossus(
     },
     setBreathLean(y, p) {
       yaw = clamp(y || 0, -0.17, 0.17);
-      pitch = clamp(p || 0, -0.12, 0.12);
+      // The long mandible has to clear the right-hand shelf even at full gape.
+      pitch = clamp(p || 0, -0.074, 0.12);
       pose();
     },
     getMouthPose() {

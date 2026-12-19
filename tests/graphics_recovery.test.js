@@ -11,7 +11,7 @@ function event(canvas, type) {
   canvas.dispatchEvent(e);
   return e;
 }
-test("generated environments rebuild the selected night/ice target and retire stale GPU contents", () => {
+test("generated environments rebuild the selected night, ice or storm target and retire stale GPU contents", () => {
   const made = [];
   const cache = createEnvironmentCache((kind) => {
     const target = {
@@ -37,6 +37,10 @@ test("generated environments rebuild the selected night/ice target and retire st
   );
   cache.select("ice");
   assert.equal(cache.restore().kind, "ice");
+  const storm = cache.select("storm");
+  assert.equal(cache.select("storm"), storm);
+  assert.equal(cache.restore().kind, "storm");
+  assert.notEqual(cache.select("storm"), storm);
   cache.dispose();
   cache.dispose();
   assert.ok(made.every((t) => t.retired === 1));
